@@ -1,0 +1,95 @@
+import { createContext, useContext, useEffect, useMemo, useState } from 'react';
+import { STALE_AFTER_MS, wsManager } from '../lib/wsManager';
+
+const RoverConnectionContext = createContext(null);
+
+export const IS_SIMULATED = import.meta.env.VITE_SIMULATED !== 'false';
+export const SIM_CONTROL_URL =
+  import.meta.env.VITE_SIM_CONTROL_URL ?? 'http://127.0.0.1:4001';
+
+/**
+ * Provides ONE shared WebSocket connection across all 19 pages.
+ * Mounted ONLY when the user is authenticated.
+ */
+export function RoverConnectionProvider({ children }) {
+  const [snapshot, setSnapshot] = useState(() => wsManager.getSnapshot());
+  const [nowMs, setNowMs] = useState(() => Date.now());
+
+  useEffect(() => {
+    const unsubscribe = wsManager.subscribe(setSnapshot);
+    wsManager.connect();
+
+    // Hydrate latched server Emergency state across browser reloads.
+    fetch('/api/emergency/status', { credentials: 'same-origin' })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (data) wsManager.applyServerEmergencyStatus(data);
+      })
+      .catch(() => {});
+
+    const handleBeforeUnload = () => {
+      wsManager.disconnect();
+    };
+    window.addEventListener('beforeunload', handleBeforeUnload);
+
+    return () => {
+      window.removeEventListener('beforeunload', handleBeforeUnload);
+      unsubscribe();
+    };
+  }, []);
+
+  useEffect(() => {
+    const timer = setInterval(() => {
+      setNowMs(Date.now());
+    }, 250);
+    return () => clearInterval(timer);
+  }, []);
+
+  const value = useMemo(() => {
+    const activeAlertCount = Object.keys(snapshot.activeAlertCodes).length;
+
+    function getStreamMeta(streamName) {
+      const entry = snapshot.streams[streamName];
+      if (!entry) {
+        return { entry: null, ageMs: null, stale: false };
+      }
+      const ageMs = Math.max(0, nowMs - entry.receivedAt);
+      const stale = streamName !== 'alerts' && ageMs > STALE_AFTER_MS;
+      return { entry, ageMs, stale };
+    }
+
+    return {
+      ...snapshot,
+      nowMs,
+      staleAfterMs: STALE_AFTER_MS,
+      isSimulated: IS_SIMULATED,
+      activeAlertCount,
+      getStreamMeta,
+      connect: () => wsManager.connect(),
+      disconnect: () => wsManager.disconnect(),
+      sendPing: (target) => wsManager.sendPing(target),
+      requestTelemetry: (streams, target) => wsManager.requestTelemetry(streams, target),
+      setMode: (mode, reason) => wsManager.setMode(mode, reason),
+      sendStop: (reason) => wsManager.sendStop(reason),
+      sendTestMove: (dir, speed, lease) => wsManager.sendTestMove(dir, speed, lease),
+      triggerEstop: (reason, note) => wsManager.triggerEstop(reason, note),
+      resetEstop: (confirm, reason) => wsManager.resetEstop(confirm, reason),
+      clearResetNotice: () => wsManager.clearResetNotice(),
+      resetBatterySession: () => wsManager.resetBatterySession(),
+    };
+  }, [snapshot, nowMs]);
+
+  return (
+    <RoverConnectionContext.Provider value={value}>
+      {children}
+    </RoverConnectionContext.Provider>
+  );
+}
+
+export function useRoverConnection() {
+  const ctx = useContext(RoverConnectionContext);
+  if (!ctx) {
+    throw new Error('useRoverConnection must be used within RoverConnectionProvider');
+  }
+  return ctx;
+}

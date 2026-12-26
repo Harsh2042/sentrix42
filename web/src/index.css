@@ -1,0 +1,94 @@
+@import "tailwindcss";
+
+/*
+ * Placeholder theme tokens for Phase 3 layout.
+ * Replace colours and fonts here once AGENTS.md is provided.
+ * All foreground/background pairs are chosen for WCAG AA (>= 4.5:1) contrast.
+ */
+@theme {
+  --font-sans: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+
+  --color-canvas: #f1f5f9;
+  --color-surface: #ffffff;
+  --color-surface-subtle: #f8fafc;
+  --color-border: #cbd5e1;
+  --color-border-strong: #64748b;
+
+  --color-ink: #0f172a;
+  --color-ink-muted: #475569;
+
+  --color-sidebar: #0f172a;
+  --color-sidebar-hover: #1e293b;
+  --color-sidebar-border: #334155;
+  --color-sidebar-ink: #f1f5f9;
+  --color-sidebar-muted: #94a3b8;
+  --color-sidebar-active: #1d4ed8;
+  --color-sidebar-focus: #93c5fd;
+
+  --color-accent: #1d4ed8;
+  --color-accent-hover: #1e40af;
+  --color-focus: #2563eb;
+
+  --color-loading-bg: #eff6ff;
+  --color-loading-border: #2563eb;
+  --color-loading-ink: #1e3a8a;
+
+  --color-empty-bg: #f8fafc;
+  --color-empty-border: #94a3b8;
+  --color-empty-ink: #334155;
+
+  --color-unavailable-bg: #f1f5f9;
+  --color-unavailable-border: #64748b;
+  --color-unavailable-ink: #334155;
+
+  --color-stale-bg: #fffbeb;
+  --color-stale-border: #b45309;
+  --color-stale-ink: #78350f;
+
+  --color-error-bg: #fef2f2;
+  --color-error-border: #b91c1c;
+  --color-error-ink: #7f1d1d;
+
+  --color-estop-disabled-bg: #fee2e2;
+  --color-estop-disabled-border: #b91c1c;
+  --color-estop-disabled-ink: #7f1d1d;
+}
+
+@layer base {
+  html,
+  body {
+    height: 100%;
+    background-color: var(--color-canvas);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* High-visibility keyboard focus indicator across all controls */
+  :focus-visible {
+    outline: 3px solid var(--color-focus);
+    outline-offset: 2px;
+  }
+
+  [data-theme="dark-nav"] :focus-visible {
+    outline: 3px solid var(--color-sidebar-focus);
+    outline-offset: 2px;
+  }
+}
+
+.skip-link {
+  position: absolute;
+  left: -9999px;
+  top: 0;
+  z-index: 60;
+  background-color: var(--color-accent);
+  color: #ffffff;
+  padding: 0.75rem 1.25rem;
+  font-weight: 600;
+  border-radius: 0 0 0.5rem 0;
+}
+
+.skip-link:focus {
+  left: 0;
+}

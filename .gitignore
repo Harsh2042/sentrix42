@@ -1,0 +1,32 @@
+# Dependencies & builds
+node_modules/
+dist/
+
+# Environment & secrets
+.env
+.env.local
+.env.*.local
+!.env.example
+secrets.h
+
+# Runtime user, audit, alert, settings & database files
+server/data/
+*.db
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm
+
+# Camera / recorded media files
+recordings/
+snapshots/
+*.mp4
+*.avi
+*.mkv
+*.mov
+*.webm
+*.h264
+*.mjpeg
+
+# OS / editor noise
+.DS_Store
+Thumbs.db
