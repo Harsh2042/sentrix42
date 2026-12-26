@@ -217,7 +217,7 @@ export function AlertsPage({ page, headingRef }) {
       if (!res.ok) {
         setActionErr(data.error || `HTTP ${res.status}`);
       } else {
-        await fetchAlerts();
+        await Promise.all([fetchAlerts(), conn.refreshUnreadAlerts()]);
       }
     } finally {
       setBusyId(null);
@@ -236,7 +236,7 @@ export function AlertsPage({ page, headingRef }) {
       if (!res.ok) {
         setActionErr(data.error || `HTTP ${res.status}`);
       } else {
-        await fetchAlerts();
+        await Promise.all([fetchAlerts(), conn.refreshUnreadAlerts()]);
       }
     } finally {
       setBusyId(null);

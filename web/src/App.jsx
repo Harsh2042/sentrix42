@@ -106,9 +106,8 @@ function AuthenticatedShell() {
       ? `${batData.soc_pct != null ? `${batData.soc_pct}%` : 'Unknown'} (Stale)`
       : `${batData.soc_pct != null ? `${batData.soc_pct}%` : 'Unknown'} · ${batData.voltage_v != null ? `${batData.voltage_v}V` : 'Unknown'}${batData.low_voltage_warning ? ' Low' : ''}`;
 
-  const unreadAlertsLabel = conn.hasReceivedAlertsSync
-    ? String(conn.activeAlertCount)
-    : 'Unknown';
+  const unreadAlertsLabel =
+    conn.unreadAlertCount !== null ? String(conn.unreadAlertCount) : 'Unknown';
 
   const operatorLabel = user ? `${user.username} (${user.role})` : 'Unknown';
 

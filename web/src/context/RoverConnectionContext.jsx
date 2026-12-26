@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useMemo, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { STALE_AFTER_MS, wsManager } from '../lib/wsManager';
 
 const RoverConnectionContext = createContext(null);
@@ -14,6 +14,27 @@ export const SIM_CONTROL_URL =
 export function RoverConnectionProvider({ children }) {
   const [snapshot, setSnapshot] = useState(() => wsManager.getSnapshot());
   const [nowMs, setNowMs] = useState(() => Date.now());
+  const [unreadAlertCount, setUnreadAlertCount] = useState(null);
+
+  const refreshUnreadAlerts = useCallback(async () => {
+    try {
+      const res = await fetch('/api/alerts', { credentials: 'same-origin' });
+      if (res.ok) {
+        const data = await res.json();
+        if (typeof data.unreadCount === 'number') {
+          setUnreadAlertCount(data.unreadCount);
+        }
+      }
+    } catch {
+      // keep previous value or null on unreachable server
+    }
+  }, []);
+
+  useEffect(() => {
+    refreshUnreadAlerts();
+    const id = setInterval(refreshUnreadAlerts, 4000);
+    return () => clearInterval(id);
+  }, [refreshUnreadAlerts, snapshot.streams.alerts?.seq]);
 
   useEffect(() => {
     const unsubscribe = wsManager.subscribe(setSnapshot);
@@ -64,6 +85,8 @@ export function RoverConnectionProvider({ children }) {
       staleAfterMs: STALE_AFTER_MS,
       isSimulated: IS_SIMULATED,
       activeAlertCount,
+      unreadAlertCount,
+      refreshUnreadAlerts,
       getStreamMeta,
       connect: () => wsManager.connect(),
       disconnect: () => wsManager.disconnect(),
