@@ -1,0 +1,8 @@
+{
+  "name": "sentrix-2",
+  "private": true,
+  "version": "0.1.0",
+  "scripts": {
+    "test": "npm --prefix pretend-rover test && npm --prefix server test && npm --prefix web test"
+  }
+}
