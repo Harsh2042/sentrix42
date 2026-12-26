@@ -18,7 +18,7 @@ import {
   SIM_CONTROL_URL,
   useRoverConnection,
 } from '../context/RoverConnectionContext';
-import { TAB_ID } from '../lib/wsManager';
+import { TAB_ID, wsManager } from '../lib/wsManager';
 import {
   ErrorBox,
   LoadingBox,
@@ -432,13 +432,13 @@ export function RobotControlPage({ page, headingRef }) {
   const sendMoveOnce = useCallback(
     async (direction, pct) => {
       const clamped = Math.max(0, Math.min(maxSpeedPct, Math.round(pct)));
-      const reply = await conn.sendTestMove(direction, clamped, MOVE_LEASE_MS);
+      const reply = await wsManager.sendTestMove(direction, clamped, MOVE_LEASE_MS);
       setLastMoveInfo(reply);
       if (reply.status === 'timeout') {
         setTimeoutCount((c) => c + 1);
       }
     },
-    [conn, maxSpeedPct]
+    [maxSpeedPct]
   );
 
   const stopHold = useCallback(
@@ -453,10 +453,10 @@ export function RobotControlPage({ page, headingRef }) {
       setActiveDirection(null);
       setActiveSpeedApplied(0);
       if (sendStopCmd && wasHolding) {
-        conn.sendStop(reason).then((reply) => setLastMoveInfo(reply));
+        wsManager.sendStop(reason).then((reply) => setLastMoveInfo(reply));
       }
     },
-    [conn]
+    []
   );
 
   const startHold = useCallback(
@@ -501,7 +501,7 @@ export function RobotControlPage({ page, headingRef }) {
     }
   }, [driveDisabled, fullyConnected, canRoleControl, controlStatus.isOwner, stopHold]);
 
-  // Safety stop listeners: tab hidden, window blur, global pointerup, unmount.
+  // Safety stop listeners: tab hidden, window blur, global pointerup, true unmount ONLY.
   useEffect(() => {
     const handleBlur = () => stopHold(true, 'operator_release');
     const handleVisibility = () => {
@@ -521,11 +521,11 @@ export function RobotControlPage({ page, headingRef }) {
       window.removeEventListener('pointercancel', handlePointerUp);
       if (holdTimerRef.current) clearInterval(holdTimerRef.current);
       if (activeHoldRef.current) {
-        conn.sendStop('operator_release');
+        wsManager.sendStop('operator_release');
         activeHoldRef.current = null;
       }
     };
-  }, [conn, stopHold]);
+  }, [stopHold]);
 
   // Arrow keys + Space stop handler.
   useEffect(() => {
