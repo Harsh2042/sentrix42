@@ -36,8 +36,10 @@ test('full safety suite: speed limit, estop latch, 300ms stop, RBAC, single driv
   let rover, server;
   const sockets = [];
 
-  async function openWs(cookie) {
-    const ws = new WebSocket(WS_URL, { headers: cookie ? { Cookie: cookie } : {} });
+  async function openWs(cookie, tabId) {
+    const ws = new WebSocket(`${WS_URL}?tabId=${encodeURIComponent(tabId)}`, {
+      headers: cookie ? { Cookie: cookie } : {},
+    });
     const acks = new Map();
     const telemetry = {};
     let seq = 0;
@@ -103,18 +105,21 @@ test('full safety suite: speed limit, estop latch, 300ms stop, RBAC, single driv
     const op2Cookie = getCookie(await fetch(`${BASE}/api/auth/login`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username: 'op2', password: op2Pw }) }));
     const viewCookie = getCookie(await fetch(`${BASE}/api/auth/login`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username: 'view1', password: viewPw }) }));
 
-    const op1Ws = await openWs(op1Cookie);
-    const op2Ws = await openWs(op2Cookie);
-    const viewWs = await openWs(viewCookie);
+    const op1Tab = 'op1-tab-11111111';
+    const op2Tab = 'op2-tab-22222222';
+    const viewTab = 'view-tab-33333333';
+    const op1Ws = await openWs(op1Cookie, op1Tab);
+    const op2Ws = await openWs(op2Cookie, op2Tab);
+    const viewWs = await openWs(viewCookie, viewTab);
 
     // 1. Viewer cannot drive (HTTP + direct WS)
-    assert.equal((await fetch(`${BASE}/api/control/take`, { method: 'POST', headers: { Cookie: viewCookie } })).status, 403);
+    assert.equal((await fetch(`${BASE}/api/control/take`, { method: 'POST', headers: { Cookie: viewCookie, 'X-Sentrix-Tab-Id': viewTab } })).status, 403);
     assert.equal((await viewWs.send('control.move', { direction: 'forward', speed_pct: 20, lease_ms: 300 })).payload.error_code, 'UNAUTHORIZED');
     assert.equal((await viewWs.send('mode.set', { mode: 'manual' })).payload.error_code, 'UNAUTHORIZED');
 
     // 2. Second driver refused
-    assert.equal((await fetch(`${BASE}/api/control/take`, { method: 'POST', headers: { Cookie: op1Cookie } })).status, 200);
-    assert.equal((await fetch(`${BASE}/api/control/take`, { method: 'POST', headers: { Cookie: op2Cookie } })).status, 409);
+    assert.equal((await fetch(`${BASE}/api/control/take`, { method: 'POST', headers: { Cookie: op1Cookie, 'X-Sentrix-Tab-Id': op1Tab } })).status, 200);
+    assert.equal((await fetch(`${BASE}/api/control/take`, { method: 'POST', headers: { Cookie: op2Cookie, 'X-Sentrix-Tab-Id': op2Tab } })).status, 409);
     assert.equal((await op2Ws.send('control.move', { direction: 'forward', speed_pct: 20, lease_ms: 300 })).payload.error_code, 'NOT_CONTROLLER');
 
     // 3. Starts in standby; no movement in standby or monitoring
@@ -204,6 +209,162 @@ test('full safety suite: speed limit, estop latch, 300ms stop, RBAC, single driv
       assert.equal(csv.includes(pw), false);
     }
     assert.ok(csv.startsWith('"timestamp_utc"'));
+  } finally {
+    for (const s of sockets) { try { s.close(); } catch {} }
+    if (server) server.kill();
+    if (rover) rover.kill();
+    await wait(300);
+    fs.rmSync(tempDir, { recursive: true, force: true });
+  }
+});
+
+test('two tabs with the same login: only one tab may drive; other tab can watch and press Emergency Stop; closing driving tab stops and releases', async () => {
+  const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'sentrix2-twotab-'));
+  const admPw = crypto.randomBytes(12).toString('base64url');
+  const ROVER_PORT = '4193';
+  const SERVER_PORT = '3193';
+  const BASE = `http://127.0.0.1:${SERVER_PORT}`;
+  const WS_URL = `ws://127.0.0.1:${SERVER_PORT}/ws/client`;
+
+  const serverEnv = {
+    ...process.env,
+    DATA_DIR: tempDir,
+    PORT: SERVER_PORT,
+    ROVER_URL: `ws://127.0.0.1:${ROVER_PORT}/ws/rover`,
+    ROVER_MAX_SPEED_PCT: '80',
+  };
+
+  let rover, server;
+  const sockets = [];
+  const tab1Id = 'tab-one-aaaaaaaa';
+  const tab2Id = 'tab-two-bbbbbbbb';
+
+  async function openTabWs(cookie, tabId) {
+    const ws = new WebSocket(`${WS_URL}?tabId=${encodeURIComponent(tabId)}`, {
+      headers: { Cookie: cookie },
+    });
+    const acks = new Map();
+    const telemetry = {};
+    let seq = 0;
+    await new Promise((resolve, reject) => {
+      ws.once('open', resolve);
+      ws.once('unexpected-response', (_req, res) => reject(new Error(`WS_HTTP_${res.statusCode}`)));
+      ws.once('error', reject);
+    });
+    ws.on('message', (buf) => {
+      const msg = JSON.parse(buf.toString('utf8'));
+      if (msg.type === 'command.ack' && msg.request_id) acks.set(msg.request_id, msg);
+      if (msg.type.startsWith('telemetry.') && !(msg.type === 'telemetry.network' && msg.source === 'server')) {
+        telemetry[msg.type.slice(10)] = msg.payload;
+      }
+    });
+    sockets.push(ws);
+    return {
+      ws,
+      telemetry,
+      send: async (type, payload) => {
+        seq += 1;
+        const reqId = `tt-${Date.now().toString(36)}-${Math.random().toString(16).slice(2, 8)}`;
+        ws.send(JSON.stringify({
+          version: '1.0', type, seq, timestamp: Date.now(),
+          source: 'web_app', target: 'rover', request_id: reqId, payload,
+        }));
+        const end = Date.now() + 2000;
+        while (Date.now() < end) {
+          if (acks.has(reqId)) return acks.get(reqId);
+          await wait(20);
+        }
+        throw new Error(`Ack timeout for ${type}`);
+      },
+    };
+  }
+
+  try {
+    const setup = spawnSync(process.execPath, ['src/setup-admin.js'], {
+      env: { ...serverEnv, ADMIN_USERNAME: 'adm_tab', ADMIN_PASSWORD: admPw },
+      encoding: 'utf8',
+    });
+    assert.equal(setup.status, 0, setup.stderr);
+
+    rover = spawn(process.execPath, ['../pretend-rover/src/index.js'], {
+      env: { ...process.env, PORT: ROVER_PORT, MAX_SPEED_PCT: '80' },
+      stdio: 'ignore',
+    });
+    server = spawn(process.execPath, ['src/index.js'], { env: serverEnv, stdio: 'ignore' });
+    await wait(1200);
+
+    // ONE login session shared by BOTH tabs!
+    const cookie = getCookie(await fetch(`${BASE}/api/auth/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ username: 'adm_tab', password: admPw }),
+    }));
+    const tab1 = await openTabWs(cookie, tab1Id);
+    const tab2 = await openTabWs(cookie, tab2Id);
+
+    // Tab 1 takes control
+    const take1 = await fetch(`${BASE}/api/control/take`, {
+      method: 'POST',
+      headers: { Cookie: cookie, 'X-Sentrix-Tab-Id': tab1Id },
+    });
+    assert.equal(take1.status, 200);
+    assert.equal((await take1.json()).isOwner, true);
+
+    // Tab 2 (same login!) MUST see isOwner=false, movementLocked=true, and get 409 on take
+    const st2 = await (await fetch(`${BASE}/api/control/status`, {
+      headers: { Cookie: cookie, 'X-Sentrix-Tab-Id': tab2Id },
+    })).json();
+    assert.equal(st2.isOwner, false, 'Second tab with same login must NOT show isOwner=true');
+    assert.equal(st2.movementLocked, true, 'Second tab with same login must see movementLocked=true');
+
+    const take2 = await fetch(`${BASE}/api/control/take`, {
+      method: 'POST',
+      headers: { Cookie: cookie, 'X-Sentrix-Tab-Id': tab2Id },
+    });
+    assert.equal(take2.status, 409, 'Second tab with same login must be refused control (409)');
+
+    // Tab 1 switches to Manual and drives; Tab 2 cannot drive or release
+    assert.equal((await tab1.send('mode.set', { mode: 'manual' })).payload.status, 'accepted');
+    assert.equal((await tab1.send('control.move', { direction: 'forward', speed_pct: 30, lease_ms: 300 })).payload.status, 'accepted');
+
+    const move2 = await tab2.send('control.move', { direction: 'backward', speed_pct: 30, lease_ms: 300 });
+    assert.equal(move2.payload.status, 'rejected');
+    assert.equal(move2.payload.error_code, 'NOT_CONTROLLER');
+
+    const rel2 = await fetch(`${BASE}/api/control/release`, {
+      method: 'POST',
+      headers: { Cookie: cookie, 'X-Sentrix-Tab-Id': tab2Id },
+    });
+    assert.equal(rel2.status, 403);
+
+    // Tab 2 CAN press Emergency Stop even while locked!
+    const estop2 = await tab2.send('control.estop', { reason: 'operator_estop' });
+    assert.equal(estop2.payload.status, 'accepted');
+    // Tab 1 resets Emergency Stop so we can test closing Tab 1 mid-motion
+    assert.equal((await tab1.send('control.estop_reset', { confirm: true })).payload.status, 'accepted');
+    assert.equal((await tab1.send('mode.set', { mode: 'manual' })).payload.status, 'accepted');
+    assert.equal((await tab1.send('control.move', { direction: 'forward', speed_pct: 30, lease_ms: 300 })).payload.status, 'accepted');
+
+    // Close Tab 1 (the driving tab) while Tab 2 stays open -> rover stops AND control releases
+    tab1.ws.close();
+    await wait(350);
+    await tab2.send('telemetry.request', { streams: ['motors'] });
+    await wait(100);
+    assert.equal(tab2.telemetry.motors.commanded_speed_pct, 0, 'Rover must stop when driving tab closes');
+
+    const st2After = await (await fetch(`${BASE}/api/control/status`, {
+      headers: { Cookie: cookie, 'X-Sentrix-Tab-Id': tab2Id },
+    })).json();
+    assert.equal(st2After.owner, null, 'Control must be released when driving tab closes');
+    assert.equal(st2After.movementLocked, false);
+
+    // Now Tab 2 can take control cleanly
+    const take2After = await fetch(`${BASE}/api/control/take`, {
+      method: 'POST',
+      headers: { Cookie: cookie, 'X-Sentrix-Tab-Id': tab2Id },
+    });
+    assert.equal(take2After.status, 200);
+    assert.equal((await take2After.json()).isOwner, true);
   } finally {
     for (const s of sockets) { try { s.close(); } catch {} }
     if (server) server.kill();

@@ -147,9 +147,38 @@ async function syncSpeedLimitToRover(limitPct) {
   }
 }
 
-function getPublicControlStatus(session = null) {
-  const isOwner = Boolean(
-    controlOwner && session && controlOwner.tokenHash === session.tokenHash
+const TAB_ID_RE = /^[A-Za-z0-9_-]{8,80}$/;
+
+function extractTabId(raw) {
+  if (typeof raw !== 'string') return null;
+  const trimmed = raw.trim();
+  return TAB_ID_RE.test(trimmed) ? trimmed : null;
+}
+
+function getHttpTabId(req, url) {
+  return (
+    extractTabId(req.headers['x-sentrix-tab-id']) ||
+    extractTabId(url?.searchParams?.get('tabId'))
+  );
+}
+
+function isTabControlOwner(tokenHash, tabId) {
+  return Boolean(
+    controlOwner &&
+    tokenHash &&
+    tabId &&
+    controlOwner.tokenHash === tokenHash &&
+    controlOwner.tabId === tabId
+  );
+}
+
+function getPublicControlStatus(session = null, tabId = null) {
+  const isOwner = Boolean(session && isTabControlOwner(session.tokenHash, tabId));
+  const sameUserOtherTab = Boolean(
+    controlOwner &&
+    session &&
+    controlOwner.tokenHash === session.tokenHash &&
+    !isOwner
   );
   return {
     owner: controlOwner
@@ -160,6 +189,7 @@ function getPublicControlStatus(session = null) {
         }
       : null,
     isOwner,
+    sameUserOtherTab,
     movementLocked: Boolean(controlOwner && !isOwner),
     maxSpeedPct: getEffectiveMaxSpeedPct(),
     hardwareMaxSpeedPct: config.roverMaxSpeedPct,
@@ -1026,11 +1056,16 @@ function handleClientMessage(client, rawData) {
     msg.type === 'mode.set';
 
   if (controllerOnly) {
-    const isOwner = Boolean(controlOwner && controlOwner.tokenHash === client.tokenHash);
+    const isOwner = isTabControlOwner(client.tokenHash, client.tabId);
     const allowResetUnclaimed = msg.type === 'control.estop_reset' && controlOwner === null;
     if (!isOwner && !allowResetUnclaimed) {
+      const sameUserOtherTab = Boolean(
+        controlOwner && controlOwner.tokenHash === client.tokenHash && !isOwner
+      );
       const errorMsg = controlOwner
-        ? `Movement locked: control is currently held by ${controlOwner.username}.`
+        ? sameUserOtherTab
+          ? `Movement locked: control is currently held by ${controlOwner.username} in another tab.`
+          : `Movement locked: control is currently held by ${controlOwner.username}.`
         : 'Take control before sending movement, stop, or mode commands.';
       if (msg.type === 'mode.set') {
         recordModeEvent({
@@ -1657,30 +1692,41 @@ const httpServer = http.createServer(async (req, res) => {
     return;
   }
 
-  // Single-person control ownership status (touch: false so polling won't keep idle session alive).
+  // Single-person, single-tab control ownership status (touch: false so polling won't keep idle session alive).
   if (req.method === 'GET' && url.pathname === '/api/control/status') {
     const auth = requireHttpSession(req, res, action, null, { touch: false });
     if (!auth) return;
-    sendJson(res, 200, getPublicControlStatus(auth.session));
+    sendJson(res, 200, getPublicControlStatus(auth.session, getHttpTabId(req, url)));
     return;
   }
 
   if (req.method === 'POST' && url.pathname === '/api/control/take') {
     const auth = requireHttpSession(req, res, action, ['Admin', 'Operator']);
     if (!auth) return;
-    if (controlOwner && controlOwner.tokenHash !== auth.session.tokenHash) {
+    const tabId = getHttpTabId(req, url);
+    if (!tabId) {
+      sendJson(res, 400, {
+        error: 'Missing or invalid X-Sentrix-Tab-Id header.',
+        ...getPublicControlStatus(auth.session, null),
+      });
+      return;
+    }
+    if (controlOwner && !isTabControlOwner(auth.session.tokenHash, tabId)) {
+      const sameUser = controlOwner.tokenHash === auth.session.tokenHash;
       recordAudit({
         event: 'rejected_action',
         username: auth.session.username,
         role: auth.session.role,
         channel: 'http',
         action,
-        reason: `locked_by:${controlOwner.username}`,
+        reason: sameUser ? `locked_other_tab:${controlOwner.username}` : `locked_by:${controlOwner.username}`,
         ip,
       });
       sendJson(res, 409, {
-        error: `Control is currently held by ${controlOwner.username} (${controlOwner.role}).`,
-        ...getPublicControlStatus(auth.session),
+        error: sameUser
+          ? `Control is currently held by ${controlOwner.username} in another tab.`
+          : `Control is currently held by ${controlOwner.username} (${controlOwner.role}).`,
+        ...getPublicControlStatus(auth.session, tabId),
       });
       return;
     }
@@ -1690,6 +1736,7 @@ const httpServer = http.createServer(async (req, res) => {
         username: auth.session.username,
         role: auth.session.role,
         tokenHash: auth.session.tokenHash,
+        tabId,
         acquiredAt: Date.now(),
       };
       recordAudit({
@@ -1702,31 +1749,35 @@ const httpServer = http.createServer(async (req, res) => {
         ip,
       });
     }
-    sendJson(res, 200, getPublicControlStatus(auth.session));
+    sendJson(res, 200, getPublicControlStatus(auth.session, tabId));
     return;
   }
 
   if (req.method === 'POST' && url.pathname === '/api/control/release') {
     const auth = requireHttpSession(req, res, action, ['Admin', 'Operator']);
     if (!auth) return;
-    if (controlOwner && controlOwner.tokenHash !== auth.session.tokenHash) {
+    const tabId = getHttpTabId(req, url);
+    if (controlOwner && !isTabControlOwner(auth.session.tokenHash, tabId)) {
+      const sameUser = controlOwner.tokenHash === auth.session.tokenHash;
       recordAudit({
         event: 'rejected_action',
         username: auth.session.username,
         role: auth.session.role,
         channel: 'http',
         action,
-        reason: `not_owner:${controlOwner.username}`,
+        reason: sameUser ? `not_owner_tab:${controlOwner.username}` : `not_owner:${controlOwner.username}`,
         ip,
       });
       sendJson(res, 403, {
-        error: `Only ${controlOwner.username} can release control.`,
-        ...getPublicControlStatus(auth.session),
+        error: sameUser
+          ? 'Only the tab holding control can release it.'
+          : `Only ${controlOwner.username} can release control.`,
+        ...getPublicControlStatus(auth.session, tabId),
       });
       return;
     }
     releaseControlOwner({ reason: 'operator_release', ip, auditEvent: 'control_released' });
-    sendJson(res, 200, getPublicControlStatus(auth.session));
+    sendJson(res, 200, getPublicControlStatus(auth.session, tabId));
     return;
   }
 
@@ -1939,10 +1990,13 @@ httpServer.on('upgrade', (req, socket, head) => {
 });
 
 wss.on('connection', (ws, req, session, rawToken) => {
+  const wsUrl = new URL(req.url || '/', `http://${config.host}:${config.port}`);
+  const tabId = extractTabId(wsUrl.searchParams.get('tabId'));
   const client = {
     ws,
     rawToken,
     tokenHash: session.tokenHash,
+    tabId,
     username: session.username,
     role: session.role,
     ip: getClientIp(req),
@@ -1976,7 +2030,7 @@ wss.on('connection', (ws, req, session, rawToken) => {
     for (const [reqId, pending] of pendingRequests.entries()) {
       if (pending.client === client) pendingRequests.delete(reqId);
     }
-    if (controlOwner && controlOwner.tokenHash === client.tokenHash) {
+    if (isTabControlOwner(client.tokenHash, client.tabId)) {
       releaseControlOwner({ reason: 'link_loss', ip: client.ip, auditEvent: 'control_auto_released' });
     }
     console.log(`[server] WS client "${client.username}" disconnected (total: ${clients.size})`);

@@ -42,6 +42,9 @@ function createId(prefix) {
   return `${prefix}-${rand}`;
 }
 
+// In-memory per-tab identifier (never stored in localStorage/sessionStorage so duplicated tabs stay distinct).
+export const TAB_ID = createId('tab');
+
 const MAX_HISTORY_POINTS = 40;
 
 function createEmptyHistory() {
@@ -271,7 +274,8 @@ class RoverWsManager {
 
     let ws;
     try {
-      ws = new WebSocket(this.url);
+      const sep = this.url.includes('?') ? '&' : '?';
+      ws = new WebSocket(`${this.url}${sep}tabId=${encodeURIComponent(TAB_ID)}`);
     } catch (err) {
       this.updateState({
         connectionState: 'disconnected',

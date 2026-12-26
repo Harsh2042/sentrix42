@@ -14,6 +14,7 @@ import {
   SIM_CONTROL_URL,
   useRoverConnection,
 } from '../context/RoverConnectionContext';
+import { TAB_ID } from '../lib/wsManager';
 import { EmptyBox, ErrorBox, LoadingBox, StaleBox, UnavailableBox } from '../components/StateBox';
 import { MiniChart } from '../components/MiniChart';
 
@@ -184,7 +185,10 @@ export function MotorManagementPage({ page, headingRef }) {
     try {
       const [sRes, cRes] = await Promise.all([
         fetch('/api/settings/motors', { credentials: 'same-origin' }),
-        fetch('/api/control/status', { credentials: 'same-origin' }),
+        fetch('/api/control/status', {
+          credentials: 'same-origin',
+          headers: { 'X-Sentrix-Tab-Id': TAB_ID },
+        }),
       ]);
       if (sRes.status === 401 || cRes.status === 401) {
         await refreshSession();

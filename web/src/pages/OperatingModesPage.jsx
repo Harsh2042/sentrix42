@@ -18,6 +18,7 @@ import {
   IS_SIMULATED,
   useRoverConnection,
 } from '../context/RoverConnectionContext';
+import { TAB_ID } from '../lib/wsManager';
 import {
   EmptyBox,
   ErrorBox,
@@ -141,7 +142,10 @@ export function OperatingModesPage({ page, headingRef, onNavigate }) {
     try {
       const [histRes, ctrlRes] = await Promise.all([
         fetch('/api/modes/history', { credentials: 'same-origin' }),
-        fetch('/api/control/status', { credentials: 'same-origin' }),
+        fetch('/api/control/status', {
+          credentials: 'same-origin',
+          headers: { 'X-Sentrix-Tab-Id': TAB_ID },
+        }),
       ]);
       if (histRes.status === 401 || ctrlRes.status === 401) {
         await refreshSession();
@@ -174,6 +178,7 @@ export function OperatingModesPage({ page, headingRef, onNavigate }) {
       const res = await fetch('/api/control/take', {
         method: 'POST',
         credentials: 'same-origin',
+        headers: { 'X-Sentrix-Tab-Id': TAB_ID },
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {

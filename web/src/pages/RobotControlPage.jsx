@@ -18,6 +18,7 @@ import {
   SIM_CONTROL_URL,
   useRoverConnection,
 } from '../context/RoverConnectionContext';
+import { TAB_ID } from '../lib/wsManager';
 import {
   ErrorBox,
   LoadingBox,
@@ -348,7 +349,10 @@ export function RobotControlPage({ page, headingRef }) {
 
   const fetchControlStatus = useCallback(async () => {
     try {
-      const res = await fetch('/api/control/status', { credentials: 'same-origin' });
+      const res = await fetch('/api/control/status', {
+        credentials: 'same-origin',
+        headers: { 'X-Sentrix-Tab-Id': TAB_ID },
+      });
       if (res.status === 401) {
         await refreshSession();
         return;
@@ -402,7 +406,9 @@ export function RobotControlPage({ page, headingRef }) {
   if (canRoleControl && !controlStatus.isOwner) {
     lockReasons.push(
       controlStatus.owner
-        ? `Movement locked by ${controlStatus.owner.username}`
+        ? controlStatus.sameUserOtherTab
+          ? `Movement locked by ${controlStatus.owner.username} (another tab)`
+          : `Movement locked by ${controlStatus.owner.username}`
         : 'Take control first'
     );
   }
@@ -570,6 +576,7 @@ export function RobotControlPage({ page, headingRef }) {
       const res = await fetch('/api/control/take', {
         method: 'POST',
         credentials: 'same-origin',
+        headers: { 'X-Sentrix-Tab-Id': TAB_ID },
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
@@ -592,6 +599,7 @@ export function RobotControlPage({ page, headingRef }) {
       const res = await fetch('/api/control/release', {
         method: 'POST',
         credentials: 'same-origin',
+        headers: { 'X-Sentrix-Tab-Id': TAB_ID },
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
