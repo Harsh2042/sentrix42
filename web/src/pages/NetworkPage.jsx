@@ -376,7 +376,7 @@ export function NetworkPage({ page, headingRef }) {
               type="button"
               onClick={runConnectionTest}
               disabled={testing}
-              className="inline-flex min-h-10 items-center gap-2 rounded-md bg-accent px-4 py-2 text-sm font-semibold text-white hover:bg-accent-hover cursor-pointer disabled:opacity-60"
+              className="inline-flex min-h-10 items-center gap-2 rounded-md bg-accent px-4 py-2 text-sm font-semibold text-on-solid hover:bg-accent-hover cursor-pointer disabled:opacity-60"
             >
               <Activity className="h-4 w-4" aria-hidden="true" />
               {testing ? 'Testing...' : 'Test Connection'}
@@ -406,7 +406,7 @@ export function NetworkPage({ page, headingRef }) {
               <button
                 type="button"
                 onClick={toggleWeakSignal}
-                className="inline-flex min-h-10 items-center gap-2 rounded-md border border-stale-border bg-stale-bg px-3 py-2 text-xs font-bold text-stale-ink hover:bg-amber-200 cursor-pointer"
+                className="inline-flex min-h-10 items-center gap-2 rounded-md border border-stale-border bg-stale-bg px-3 py-2 text-xs font-bold text-stale-ink hover:bg-warning-bg-hover cursor-pointer"
               >
                 <SignalLow className="h-4 w-4" aria-hidden="true" />
                 <FlaskConical className="h-3.5 w-3.5" aria-hidden="true" />

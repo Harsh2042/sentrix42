@@ -84,15 +84,15 @@ const STATUS_STYLE = {
   disconnected: {
     badge: 'Disconnected',
     icon: WifiOff,
-    card: 'border-slate-800 border-2 bg-slate-200 text-slate-900',
-    pill: 'border-slate-800 bg-surface text-slate-900',
+    card: 'border-status-muted-border-800 border-2 bg-status-muted-bg-200 text-status-muted-ink-900',
+    pill: 'border-status-muted-border-800 bg-surface text-status-muted-ink-900',
     note: 'Server or rover link is disconnected; live updates stopped.',
   },
   unavailable: {
     badge: 'Unavailable',
     icon: CloudOff,
-    card: 'border-dashed border-slate-500 border-2 bg-slate-100 text-slate-700',
-    pill: 'border-slate-500 bg-surface text-slate-700',
+    card: 'border-dashed border-status-muted-border-500 border-2 bg-status-muted-bg-100 text-status-muted-ink-700',
+    pill: 'border-status-muted-border-500 bg-surface text-status-muted-ink-700',
     note: 'Sensor is not fitted or not reported by the rover.',
   },
 };
@@ -441,7 +441,7 @@ export function SensorMonitoringPage({ page, headingRef }) {
             source="rover"
             freshnessLabel={sensorMeta.entry ? formatAge(sensorMeta.ageMs) : 'Unavailable'}
             stale={sensorMeta.stale}
-            strokeColor="#0f766e"
+            strokeColor="var(--color-chart-2)"
           />
         </SensorCard>
 
@@ -529,7 +529,7 @@ export function SensorMonitoringPage({ page, headingRef }) {
             source="rover"
             freshnessLabel={sensorMeta.entry ? formatAge(sensorMeta.ageMs) : 'Unavailable'}
             stale={sensorMeta.stale}
-            strokeColor="#c2410c"
+            strokeColor="var(--color-chart-4)"
           />
         </SensorCard>
 
@@ -560,7 +560,7 @@ export function SensorMonitoringPage({ page, headingRef }) {
             source="rover"
             freshnessLabel={batMeta.entry ? formatAge(batMeta.ageMs) : 'Unavailable'}
             stale={batMeta.stale}
-            strokeColor="#1d4ed8"
+            strokeColor="var(--color-chart-1)"
           />
         </SensorCard>
 

@@ -53,6 +53,51 @@
   --color-estop-disabled-bg: #fee2e2;
   --color-estop-disabled-border: #b91c1c;
   --color-estop-disabled-ink: #7f1d1d;
+
+  /* Foreground on solid buttons/badges and translucent scrim */
+  --color-on-solid: #ffffff;
+  --color-scrim-soft: rgb(0 0 0 / 0.15);
+
+  /* Safety, emergency stop, and critical severity */
+  --color-danger-bg-soft: oklch(97.1% 0.013 17.38);
+  --color-danger-bg-pinned: oklch(93.6% 0.032 17.717);
+  --color-danger-solid: oklch(50.5% 0.213 27.518);
+  --color-danger-solid-hover: oklch(44.4% 0.177 26.899);
+  --color-danger-solid-active: oklch(39.6% 0.141 25.723);
+  --color-danger-border-strong: oklch(25.8% 0.092 26.042);
+  --color-danger-ink-strong: oklch(39.6% 0.141 25.723);
+  --color-danger-ink-deep: oklch(25.8% 0.092 26.042);
+
+  /* Warning, notice, and manual-action highlights */
+  --color-warning-bg-soft: oklch(96.2% 0.059 95.617);
+  --color-warning-bg-hover: oklch(92.4% 0.12 95.746);
+  --color-warning-border-strong: oklch(41.4% 0.112 45.904);
+  --color-warning-ink-strong: oklch(27.9% 0.077 45.635);
+
+  /* Info hover and dashed unavailable accents */
+  --color-info-bg-hover: oklch(93.2% 0.032 255.585);
+  --color-info-border-dashed: oklch(70.7% 0.165 254.624);
+
+  /* Neutral sensor and subsystem health states */
+  --color-status-muted-bg-50: oklch(98.4% 0.003 247.858);
+  --color-status-muted-bg-100: oklch(96.8% 0.007 247.896);
+  --color-status-muted-bg-200: oklch(92.9% 0.013 255.508);
+  --color-status-muted-border-400: oklch(70.4% 0.04 256.788);
+  --color-status-muted-border-500: oklch(55.4% 0.046 257.417);
+  --color-status-muted-border-600: oklch(44.6% 0.043 257.281);
+  --color-status-muted-border-800: oklch(27.9% 0.041 260.031);
+  --color-status-muted-ink-700: oklch(37.2% 0.044 257.287);
+  --color-status-muted-ink-800: oklch(27.9% 0.041 260.031);
+  --color-status-muted-ink-900: oklch(20.8% 0.042 265.755);
+
+  /* Chart series and gridlines */
+  --color-chart-grid: #cbd5e1;
+  --color-chart-stale: #b45309;
+  --color-chart-1: #1d4ed8;
+  --color-chart-2: #0f766e;
+  --color-chart-3: #4338ca;
+  --color-chart-4: #c2410c;
+  --color-chart-5: #7c3aed;
 }
 
 @layer base {
@@ -83,7 +128,7 @@
   top: 0;
   z-index: 60;
   background-color: var(--color-accent);
-  color: #ffffff;
+  color: var(--color-on-solid);
   padding: 0.75rem 1.25rem;
   font-weight: 600;
   border-radius: 0 0 0.5rem 0;

@@ -75,7 +75,7 @@ function SimBadge() {
 }
 
 const LEVEL_BADGE = {
-  fatal: 'border-red-950 bg-red-800 text-white',
+  fatal: 'border-danger-border-strong bg-danger-solid-hover text-on-solid',
   critical: 'border-error-border bg-error-bg text-error-ink',
   warning: 'border-stale-border bg-stale-bg text-stale-ink',
   info: 'border-border-strong bg-canvas text-ink',
@@ -281,7 +281,7 @@ export function AlertsPage({ page, headingRef }) {
         key={`${pinned ? 'pin-' : ''}${al.id}`}
         className={`rounded-lg border p-4 space-y-2 ${
           pinned
-            ? 'border-2 border-red-900 bg-red-50 text-ink'
+            ? 'border-2 border-danger-solid-active bg-danger-bg-soft text-ink'
             : al.status === 'resolved'
               ? 'border-border bg-surface-subtle text-ink-muted'
               : al.status === 'acknowledged'
@@ -316,7 +316,7 @@ export function AlertsPage({ page, headingRef }) {
                 type="button"
                 disabled={busyId === al.id}
                 onClick={() => handleAck(al.id)}
-                className="inline-flex min-h-8 items-center gap-1 rounded border border-stale-border bg-stale-bg px-2.5 py-1 text-xs font-bold text-stale-ink hover:bg-amber-200 cursor-pointer disabled:opacity-50"
+                className="inline-flex min-h-8 items-center gap-1 rounded border border-stale-border bg-stale-bg px-2.5 py-1 text-xs font-bold text-stale-ink hover:bg-warning-bg-hover cursor-pointer disabled:opacity-50"
               >
                 <Check className="h-3.5 w-3.5" aria-hidden="true" />
                 Acknowledge
@@ -327,7 +327,7 @@ export function AlertsPage({ page, headingRef }) {
                 type="button"
                 disabled={busyId === al.id}
                 onClick={() => handleResolve(al.id)}
-                className="inline-flex min-h-8 items-center gap-1 rounded border border-accent bg-loading-bg px-2.5 py-1 text-xs font-bold text-loading-ink hover:bg-blue-100 cursor-pointer disabled:opacity-50"
+                className="inline-flex min-h-8 items-center gap-1 rounded border border-accent bg-loading-bg px-2.5 py-1 text-xs font-bold text-loading-ink hover:bg-info-bg-hover cursor-pointer disabled:opacity-50"
               >
                 <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
                 Resolve
@@ -470,9 +470,9 @@ export function AlertsPage({ page, headingRef }) {
       {pinnedSafetyAlerts.length > 0 && (
         <section
           aria-label="Critical safety alerts (cannot be hidden)"
-          className="space-y-2 rounded-lg border-2 border-red-900 bg-red-100 p-4"
+          className="space-y-2 rounded-lg border-2 border-danger-solid-active bg-danger-bg-pinned p-4"
         >
-          <h2 className="flex items-center gap-2 text-sm font-extrabold uppercase tracking-wide text-red-950">
+          <h2 className="flex items-center gap-2 text-sm font-extrabold uppercase tracking-wide text-danger-ink-deep">
             <AlertOctagon className="h-5 w-5" aria-hidden="true" />
             Pinned Critical Safety Alerts ({pinnedSafetyAlerts.length}) — Cannot Be Hidden
           </h2>

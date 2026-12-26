@@ -69,7 +69,7 @@ const PARTS = [
 const LEVELS = ['info', 'warning', 'error', 'critical'];
 
 const LEVEL_BADGE = {
-  critical: 'border-red-950 bg-red-800 text-white',
+  critical: 'border-danger-border-strong bg-danger-solid-hover text-on-solid',
   error: 'border-error-border bg-error-bg text-error-ink',
   warning: 'border-stale-border bg-stale-bg text-stale-ink',
   info: 'border-border-strong bg-canvas text-ink',
@@ -221,7 +221,7 @@ export function LogsHistoryPage({ page, headingRef }) {
             <a
               href={exportUrl}
               download="sentrix-logs-utc.csv"
-              className="inline-flex min-h-9 items-center gap-1.5 rounded-md bg-accent px-3 py-1.5 text-sm font-semibold text-white hover:bg-accent-hover"
+              className="inline-flex min-h-9 items-center gap-1.5 rounded-md bg-accent px-3 py-1.5 text-sm font-semibold text-on-solid hover:bg-accent-hover"
             >
               <Download className="h-4 w-4" aria-hidden="true" />
               Export CSV
@@ -436,7 +436,7 @@ export function LogsHistoryPage({ page, headingRef }) {
                 </div>
                 <button
                   type="submit"
-                  className="inline-flex min-h-9 items-center rounded-md bg-accent px-4 py-1.5 text-sm font-semibold text-white hover:bg-accent-hover cursor-pointer"
+                  className="inline-flex min-h-9 items-center rounded-md bg-accent px-4 py-1.5 text-sm font-semibold text-on-solid hover:bg-accent-hover cursor-pointer"
                 >
                   Save Retention
                 </button>

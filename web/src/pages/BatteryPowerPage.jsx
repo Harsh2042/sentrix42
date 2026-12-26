@@ -398,7 +398,7 @@ export function BatteryPowerPage({ page, headingRef }) {
             source="rover"
             freshnessLabel={batMeta.entry ? formatAge(batMeta.ageMs) : 'Unknown'}
             stale={batMeta.stale}
-            strokeColor="#1d4ed8"
+            strokeColor="var(--color-chart-1)"
             badge={<SimBadge />}
           />
           {hasCurrentSensor && (
@@ -411,7 +411,7 @@ export function BatteryPowerPage({ page, headingRef }) {
                 source="rover"
                 freshnessLabel={batMeta.entry ? formatAge(batMeta.ageMs) : 'Unknown'}
                 stale={batMeta.stale}
-                strokeColor="#0f766e"
+                strokeColor="var(--color-chart-2)"
                 badge={<SimBadge />}
               />
               <MiniChart
@@ -422,7 +422,7 @@ export function BatteryPowerPage({ page, headingRef }) {
                 source="rover"
                 freshnessLabel={batMeta.entry ? formatAge(batMeta.ageMs) : 'Unknown'}
                 stale={batMeta.stale}
-                strokeColor="#4338ca"
+                strokeColor="var(--color-chart-3)"
                 badge={<SimBadge />}
               />
             </>
@@ -584,7 +584,7 @@ export function BatteryPowerPage({ page, headingRef }) {
             <button
               type="submit"
               disabled={savingLimits}
-              className="inline-flex min-h-9 items-center rounded-md bg-accent px-4 py-1.5 text-sm font-semibold text-white hover:bg-accent-hover cursor-pointer disabled:opacity-60"
+              className="inline-flex min-h-9 items-center rounded-md bg-accent px-4 py-1.5 text-sm font-semibold text-on-solid hover:bg-accent-hover cursor-pointer disabled:opacity-60"
             >
               {savingLimits ? 'Saving...' : 'Save Limits'}
             </button>

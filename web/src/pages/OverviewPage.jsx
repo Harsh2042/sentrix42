@@ -423,7 +423,7 @@ export function OverviewPage({ page, headingRef, onNavigate }) {
         aria-label="Robot overall status"
         className={`rounded-xl border-2 p-5 ${
           emergencyLatched
-            ? 'border-red-900 bg-red-700 text-white'
+            ? 'border-danger-solid-active bg-danger-solid text-on-solid'
             : isOnline
               ? 'border-accent bg-surface text-ink'
               : 'border-error-border bg-error-bg text-error-ink'
@@ -435,10 +435,10 @@ export function OverviewPage({ page, headingRef, onNavigate }) {
               <span
                 className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-extrabold uppercase tracking-wide ${
                   emergencyLatched
-                    ? 'bg-white text-red-900'
+                    ? 'bg-on-solid text-danger-ink-strong'
                     : isOnline
-                      ? 'bg-accent text-white'
-                      : 'bg-error-border text-white'
+                      ? 'bg-accent text-on-solid'
+                      : 'bg-error-border text-on-solid'
                 }`}
               >
                 {isOnline ? (
@@ -705,7 +705,7 @@ export function OverviewPage({ page, headingRef, onNavigate }) {
             source={sourceLabel(batMeta.entry?.source || 'rover')}
             freshnessLabel={batMeta.entry ? formatAge(batMeta.ageMs) : 'Unknown'}
             stale={batMeta.stale}
-            strokeColor="#1d4ed8"
+            strokeColor="var(--color-chart-1)"
             badge={<SimBadge />}
           />
           <MiniChart
@@ -716,7 +716,7 @@ export function OverviewPage({ page, headingRef, onNavigate }) {
             source={sourceLabel(sensorMeta.entry?.source || 'rover')}
             freshnessLabel={sensorMeta.entry ? formatAge(sensorMeta.ageMs) : 'Unknown'}
             stale={sensorMeta.stale}
-            strokeColor="#0f766e"
+            strokeColor="var(--color-chart-2)"
             badge={<SimBadge />}
           />
           <MiniChart
@@ -727,7 +727,7 @@ export function OverviewPage({ page, headingRef, onNavigate }) {
             source={sourceLabel(netMeta.entry?.source || 'rover')}
             freshnessLabel={netMeta.entry ? formatAge(netMeta.ageMs) : 'Unknown'}
             stale={netMeta.stale}
-            strokeColor="#4338ca"
+            strokeColor="var(--color-chart-3)"
             badge={<SimBadge />}
           />
         </div>
@@ -898,7 +898,7 @@ export function OverviewPage({ page, headingRef, onNavigate }) {
                 <button
                   type="button"
                   onClick={conn.connect}
-                  className="inline-flex min-h-9 items-center gap-1.5 rounded-md bg-accent px-3 py-1.5 text-xs font-semibold text-white hover:bg-accent-hover cursor-pointer"
+                  className="inline-flex min-h-9 items-center gap-1.5 rounded-md bg-accent px-3 py-1.5 text-xs font-semibold text-on-solid hover:bg-accent-hover cursor-pointer"
                 >
                   <Wifi className="h-3.5 w-3.5" aria-hidden="true" />
                   Connect

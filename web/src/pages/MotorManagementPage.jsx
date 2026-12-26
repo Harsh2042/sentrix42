@@ -552,7 +552,7 @@ export function MotorManagementPage({ page, headingRef }) {
             type="button"
             disabled={!isAuthorized || !controlStatus.isOwner}
             onClick={() => conn.sendStop('operator_button')}
-            className="inline-flex min-h-10 items-center gap-1.5 rounded-md border border-amber-900 bg-amber-100 px-3 py-2 text-sm font-bold text-amber-950 hover:bg-amber-200 cursor-pointer disabled:cursor-not-allowed disabled:opacity-50"
+            className="inline-flex min-h-10 items-center gap-1.5 rounded-md border border-warning-border-strong bg-warning-bg-soft px-3 py-2 text-sm font-bold text-warning-ink-strong hover:bg-warning-bg-hover cursor-pointer disabled:cursor-not-allowed disabled:opacity-50"
           >
             <Square className="h-4 w-4" aria-hidden="true" />
             Stop
@@ -578,7 +578,7 @@ export function MotorManagementPage({ page, headingRef }) {
             source="rover"
             freshnessLabel={motorMeta.entry ? formatAge(motorMeta.ageMs) : 'Unknown'}
             stale={motorMeta.stale}
-            strokeColor="#1d4ed8"
+            strokeColor="var(--color-chart-1)"
             badge={<SimBadge />}
           />
           <MiniChart
@@ -589,7 +589,7 @@ export function MotorManagementPage({ page, headingRef }) {
             source="rover"
             freshnessLabel={motorMeta.entry ? formatAge(motorMeta.ageMs) : 'Unknown'}
             stale={motorMeta.stale}
-            strokeColor="#0f766e"
+            strokeColor="var(--color-chart-2)"
             badge={<SimBadge />}
           />
           {hasEncoders && (
@@ -602,7 +602,7 @@ export function MotorManagementPage({ page, headingRef }) {
                 source="rover"
                 freshnessLabel={motorMeta.entry ? formatAge(motorMeta.ageMs) : 'Unknown'}
                 stale={motorMeta.stale}
-                strokeColor="#4338ca"
+                strokeColor="var(--color-chart-3)"
                 badge={<SimBadge />}
               />
               <MiniChart
@@ -613,7 +613,7 @@ export function MotorManagementPage({ page, headingRef }) {
                 source="rover"
                 freshnessLabel={motorMeta.entry ? formatAge(motorMeta.ageMs) : 'Unknown'}
                 stale={motorMeta.stale}
-                strokeColor="#7c3aed"
+                strokeColor="var(--color-chart-5)"
                 badge={<SimBadge />}
               />
             </>
@@ -677,7 +677,7 @@ export function MotorManagementPage({ page, headingRef }) {
             <button
               type="submit"
               disabled={saving}
-              className="inline-flex min-h-9 items-center rounded-md bg-accent px-4 py-1.5 text-sm font-semibold text-white hover:bg-accent-hover cursor-pointer disabled:opacity-60"
+              className="inline-flex min-h-9 items-center rounded-md bg-accent px-4 py-1.5 text-sm font-semibold text-on-solid hover:bg-accent-hover cursor-pointer disabled:opacity-60"
             >
               {saving ? 'Saving...' : 'Save Settings'}
             </button>

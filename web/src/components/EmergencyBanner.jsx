@@ -56,10 +56,10 @@ export function EmergencyBanner({ emergency, userRole, onOpenReset, onDismissNot
       aria-live="assertive"
       className={`border-b-2 px-4 py-3 sm:px-6 ${
         isUnconfirmed
-          ? 'border-red-950 bg-red-800 text-white'
+          ? 'border-danger-border-strong bg-danger-solid-hover text-on-solid'
           : isStopSent
-            ? 'border-amber-900 bg-amber-100 text-amber-950'
-            : 'border-red-950 bg-red-700 text-white'
+            ? 'border-warning-border-strong bg-warning-bg-soft text-warning-ink-strong'
+            : 'border-danger-border-strong bg-danger-solid text-on-solid'
       }`}
     >
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -81,13 +81,13 @@ export function EmergencyBanner({ emergency, userRole, onOpenReset, onDismissNot
           <button
             type="button"
             onClick={onOpenReset}
-            className="inline-flex min-h-10 shrink-0 items-center gap-2 rounded-md border-2 border-white bg-white px-4 py-2 text-sm font-bold text-red-900 hover:bg-red-50 cursor-pointer"
+            className="inline-flex min-h-10 shrink-0 items-center gap-2 rounded-md border-2 border-on-solid bg-on-solid px-4 py-2 text-sm font-bold text-danger-ink-strong hover:bg-danger-bg-soft cursor-pointer"
           >
             <RotateCcw className="h-4 w-4" aria-hidden="true" />
             Reset Emergency
           </button>
         ) : (
-          <p className="rounded-md border border-current/40 bg-black/15 px-3 py-1.5 text-xs font-semibold">
+          <p className="rounded-md border border-current/40 bg-scrim-soft px-3 py-1.5 text-xs font-semibold">
             Only Admin or Operator can reset Emergency.
           </p>
         )}

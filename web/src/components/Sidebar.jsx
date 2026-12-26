@@ -72,7 +72,7 @@ export function Sidebar({
             className={`flex min-w-0 items-center gap-2.5 ${collapsed ? 'lg:justify-center lg:w-full' : ''}`}
           >
             <div
-              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md bg-sidebar-active text-white"
+              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md bg-sidebar-active text-on-solid"
               aria-hidden="true"
             >
               <Bot className="h-5 w-5" />
@@ -120,7 +120,7 @@ export function Sidebar({
                       'group flex min-h-10 items-center gap-3 rounded-md px-3 py-2 text-sm font-medium transition-colors',
                       collapsed ? 'lg:justify-center lg:px-2' : '',
                       isActive
-                        ? 'bg-sidebar-active text-white'
+                        ? 'bg-sidebar-active text-on-solid'
                         : 'text-sidebar-ink hover:bg-sidebar-hover',
                     ].join(' ')}
                   >

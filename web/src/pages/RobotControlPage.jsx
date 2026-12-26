@@ -185,7 +185,7 @@ function VirtualJoystick({ disabled, onDirectionChange, onRelease }) {
             disabled
               ? 'border-border-strong bg-border text-ink-muted'
               : activeDir
-                ? 'border-accent bg-accent text-white'
+                ? 'border-accent bg-accent text-on-solid'
                 : 'border-accent bg-surface text-accent'
           }`}
           aria-hidden="true"
@@ -671,7 +671,7 @@ export function RobotControlPage({ page, headingRef }) {
           driveDisabled
             ? 'cursor-not-allowed border-border bg-canvas text-ink-muted opacity-60'
             : pressed
-              ? 'border-accent bg-accent text-white'
+              ? 'border-accent bg-accent text-on-solid'
               : 'cursor-pointer border-border-strong bg-surface text-ink hover:bg-surface-subtle'
         } ${extraClass}`}
       >
@@ -755,7 +755,7 @@ export function RobotControlPage({ page, headingRef }) {
               type="button"
               disabled={controlBusy || !canRoleControl || controlStatus.isOwner || controlStatus.movementLocked}
               onClick={handleTakeControl}
-              className="inline-flex min-h-10 items-center gap-2 rounded-md bg-accent px-4 py-2 text-sm font-semibold text-white hover:bg-accent-hover cursor-pointer disabled:cursor-not-allowed disabled:opacity-50"
+              className="inline-flex min-h-10 items-center gap-2 rounded-md bg-accent px-4 py-2 text-sm font-semibold text-on-solid hover:bg-accent-hover cursor-pointer disabled:cursor-not-allowed disabled:opacity-50"
             >
               <UserCheck className="h-4 w-4" aria-hidden="true" />
               Take Control
@@ -800,7 +800,7 @@ export function RobotControlPage({ page, headingRef }) {
               onClick={() => handleSwitchMode('idle')}
               className={`min-h-11 rounded-md border-2 px-4 py-2 text-sm font-bold cursor-pointer disabled:cursor-not-allowed disabled:opacity-50 ${
                 !emergencyLatched && rawMode === 'idle'
-                  ? 'border-accent bg-accent text-white'
+                  ? 'border-accent bg-accent text-on-solid'
                   : 'border-border-strong bg-surface text-ink hover:bg-surface-subtle'
               }`}
             >
@@ -813,7 +813,7 @@ export function RobotControlPage({ page, headingRef }) {
               onClick={() => handleSwitchMode('manual')}
               className={`min-h-11 rounded-md border-2 px-4 py-2 text-sm font-bold cursor-pointer disabled:cursor-not-allowed disabled:opacity-50 ${
                 !emergencyLatched && rawMode === 'manual'
-                  ? 'border-accent bg-accent text-white'
+                  ? 'border-accent bg-accent text-on-solid'
                   : 'border-border-strong bg-surface text-ink hover:bg-surface-subtle'
               }`}
             >
@@ -880,7 +880,7 @@ export function RobotControlPage({ page, headingRef }) {
               className={`flex min-h-16 flex-col items-center justify-center gap-1 rounded-lg border-2 px-3 py-2 text-xs font-extrabold uppercase tracking-wide ${
                 stopDisabled
                   ? 'cursor-not-allowed border-border bg-canvas text-ink-muted opacity-60'
-                  : 'cursor-pointer border-amber-900 bg-amber-100 text-amber-950 hover:bg-amber-200'
+                  : 'cursor-pointer border-warning-border-strong bg-warning-bg-soft text-warning-ink-strong hover:bg-warning-bg-hover'
               }`}
             >
               <Square className="h-5 w-5" aria-hidden="true" />
@@ -947,7 +947,7 @@ export function RobotControlPage({ page, headingRef }) {
                 onClick={() => setSpeedPct(preset.value)}
                 className={`min-h-10 rounded-md border px-2 py-1.5 text-xs font-bold cursor-pointer disabled:cursor-not-allowed disabled:opacity-50 ${
                   speedPct === preset.value
-                    ? 'border-accent bg-accent text-white'
+                    ? 'border-accent bg-accent text-on-solid'
                     : 'border-border-strong bg-surface text-ink hover:bg-surface-subtle'
                 }`}
               >
@@ -1045,7 +1045,7 @@ export function RobotControlPage({ page, headingRef }) {
               <button
                 type="button"
                 onClick={toggleSimEncoders}
-                className="rounded border border-stale-border bg-stale-bg px-2 py-1 text-[11px] font-bold text-stale-ink hover:bg-amber-200 cursor-pointer"
+                className="rounded border border-stale-border bg-stale-bg px-2 py-1 text-[11px] font-bold text-stale-ink hover:bg-warning-bg-hover cursor-pointer"
               >
                 Sim Encoders: {simEncoders ? 'Fitted' : 'Removed'}
               </button>

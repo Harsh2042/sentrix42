@@ -344,7 +344,7 @@ export function SecurityPage({ page, headingRef, onOpenChangePassword }) {
               <button
                 type="submit"
                 disabled={creating}
-                className="inline-flex min-h-9 items-center gap-2 rounded-md bg-accent px-3 py-1.5 text-sm font-semibold text-white hover:bg-accent-hover cursor-pointer disabled:opacity-60"
+                className="inline-flex min-h-9 items-center gap-2 rounded-md bg-accent px-3 py-1.5 text-sm font-semibold text-on-solid hover:bg-accent-hover cursor-pointer disabled:opacity-60"
               >
                 <UserPlus className="h-4 w-4" aria-hidden="true" />
                 {creating ? 'Creating...' : 'Create User'}

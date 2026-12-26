@@ -12,7 +12,7 @@ export function MiniChart({
   source = 'rover',
   freshnessLabel = 'Unknown',
   stale = false,
-  strokeColor = '#1d4ed8',
+  strokeColor = 'var(--color-chart-1)',
   badge = null,
 }) {
   const validPoints = samples.filter(
@@ -102,7 +102,7 @@ export function MiniChart({
           y1={height / 2}
           x2={width - padX}
           y2={height / 2}
-          stroke="#cbd5e1"
+          stroke="var(--color-chart-grid)"
           strokeWidth="1"
           strokeDasharray="4 4"
         />
@@ -110,7 +110,7 @@ export function MiniChart({
           <polyline
             key={idx}
             fill="none"
-            stroke={stale ? '#b45309' : strokeColor}
+            stroke={stale ? 'var(--color-chart-stale)' : strokeColor}
             strokeWidth="2.5"
             strokeLinecap="round"
             strokeLinejoin="round"
@@ -124,7 +124,7 @@ export function MiniChart({
               cx={lastPt.x}
               cy={lastPt.y}
               r="3.5"
-              fill={stale ? '#b45309' : strokeColor}
+              fill={stale ? 'var(--color-chart-stale)' : strokeColor}
             />
           ) : null;
         })()}

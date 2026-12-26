@@ -75,14 +75,14 @@ const HEALTH_STYLE = {
   not_installed: {
     label: 'Not Installed',
     icon: PackageX,
-    card: 'border-dashed border-slate-400 border-2 bg-slate-50 text-slate-700',
-    pill: 'border-slate-500 bg-surface text-slate-700',
+    card: 'border-dashed border-status-muted-border-400 border-2 bg-status-muted-bg-50 text-status-muted-ink-700',
+    pill: 'border-status-muted-border-500 bg-surface text-status-muted-ink-700',
   },
   unavailable: {
     label: 'Unavailable',
     icon: CloudOff,
-    card: 'border-dashed border-blue-400 border-2 bg-slate-100 text-slate-800',
-    pill: 'border-slate-600 bg-surface text-slate-800',
+    card: 'border-dashed border-info-border-dashed border-2 bg-status-muted-bg-100 text-status-muted-ink-800',
+    pill: 'border-status-muted-border-600 bg-surface text-status-muted-ink-800',
   },
   unknown: {
     label: 'Unknown',
@@ -586,7 +586,7 @@ export function SystemHealthPage({ page, headingRef }) {
             type="button"
             disabled={diagRunning}
             onClick={runDiagnostics}
-            className="inline-flex min-h-10 items-center gap-2 rounded-md bg-accent px-4 py-2 text-sm font-semibold text-white hover:bg-accent-hover cursor-pointer disabled:opacity-60"
+            className="inline-flex min-h-10 items-center gap-2 rounded-md bg-accent px-4 py-2 text-sm font-semibold text-on-solid hover:bg-accent-hover cursor-pointer disabled:opacity-60"
           >
             <Activity className="h-4 w-4" aria-hidden="true" />
             {diagRunning ? 'Running...' : 'Run Diagnostics'}
@@ -664,7 +664,7 @@ export function SystemHealthPage({ page, headingRef }) {
             type="button"
             disabled={!isAuthorized || !isRoverStopped || !confirmRestart || restarting}
             onClick={handleSafeRestart}
-            className="inline-flex min-h-10 items-center gap-2 rounded-md bg-accent px-4 py-2 text-sm font-semibold text-white hover:bg-accent-hover cursor-pointer disabled:cursor-not-allowed disabled:opacity-50"
+            className="inline-flex min-h-10 items-center gap-2 rounded-md bg-accent px-4 py-2 text-sm font-semibold text-on-solid hover:bg-accent-hover cursor-pointer disabled:cursor-not-allowed disabled:opacity-50"
           >
             <RotateCw className="h-4 w-4" aria-hidden="true" />
             {restarting ? 'Restarting...' : 'Safe Restart'}

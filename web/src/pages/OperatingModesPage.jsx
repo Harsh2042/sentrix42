@@ -263,7 +263,7 @@ export function OperatingModesPage({ page, headingRef, onNavigate }) {
         <div
           className={`rounded-lg border-2 p-5 lg:col-span-2 ${
             emergencyLatched
-              ? 'border-red-900 bg-red-700 text-white'
+              ? 'border-danger-solid-active bg-danger-solid text-on-solid'
               : sysMeta.stale
                 ? 'border-stale-border bg-stale-bg text-stale-ink'
                 : 'border-accent bg-surface text-ink'
@@ -306,7 +306,7 @@ export function OperatingModesPage({ page, headingRef, onNavigate }) {
             <button
               type="button"
               onClick={handleTakeControl}
-              className="inline-flex min-h-9 items-center gap-1.5 rounded-md bg-accent px-3 py-1.5 text-xs font-semibold text-white hover:bg-accent-hover cursor-pointer"
+              className="inline-flex min-h-9 items-center gap-1.5 rounded-md bg-accent px-3 py-1.5 text-xs font-semibold text-on-solid hover:bg-accent-hover cursor-pointer"
             >
               <UserCheck className="h-3.5 w-3.5" aria-hidden="true" />
               Take Control
@@ -358,7 +358,7 @@ export function OperatingModesPage({ page, headingRef, onNavigate }) {
                     ? 'border-dashed border-border-strong bg-canvas text-ink-muted'
                     : isActive
                       ? isEmergency
-                        ? 'border-red-900 bg-red-50 text-ink'
+                        ? 'border-danger-solid-active bg-danger-bg-soft text-ink'
                         : 'border-accent bg-loading-bg text-ink'
                       : 'border-border bg-surface text-ink'
                 }`}
@@ -376,7 +376,7 @@ export function OperatingModesPage({ page, headingRef, onNavigate }) {
                         </span>
                       )}
                       {isActive && (
-                        <span className="rounded border border-accent bg-accent px-1.5 py-0.5 text-[11px] font-bold uppercase text-white">
+                        <span className="rounded border border-accent bg-accent px-1.5 py-0.5 text-[11px] font-bold uppercase text-on-solid">
                           Active
                         </span>
                       )}
@@ -394,12 +394,12 @@ export function OperatingModesPage({ page, headingRef, onNavigate }) {
                   onClick={() => handleSelectMode(mode)}
                   className={`inline-flex min-h-10 w-full items-center justify-center rounded-md px-3 py-2 text-sm font-bold cursor-pointer disabled:cursor-not-allowed disabled:opacity-55 ${
                     isEmergency
-                      ? 'border-2 border-red-950 bg-red-700 text-white hover:bg-red-800'
+                      ? 'border-2 border-danger-border-strong bg-danger-solid text-on-solid hover:bg-danger-solid-hover'
                       : isFuture
                         ? 'border border-border-strong bg-surface text-ink-muted'
                         : isActive
                           ? 'border border-accent bg-surface text-accent'
-                          : 'bg-accent text-white hover:bg-accent-hover'
+                          : 'bg-accent text-on-solid hover:bg-accent-hover'
                   }`}
                 >
                   {isFuture
@@ -433,7 +433,7 @@ export function OperatingModesPage({ page, headingRef, onNavigate }) {
               <button
                 type="button"
                 onClick={() => onNavigate('robot-control')}
-                className="inline-flex min-h-9 items-center gap-1.5 rounded-md bg-accent px-3 py-1.5 text-xs font-semibold text-white hover:bg-accent-hover cursor-pointer"
+                className="inline-flex min-h-9 items-center gap-1.5 rounded-md bg-accent px-3 py-1.5 text-xs font-semibold text-on-solid hover:bg-accent-hover cursor-pointer"
               >
                 <Gamepad2 className="h-3.5 w-3.5" aria-hidden="true" />
                 Open Robot Control

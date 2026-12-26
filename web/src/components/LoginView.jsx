@@ -32,7 +32,7 @@ export function LoginView() {
       <main className="w-full max-w-md space-y-5 rounded-xl border border-border bg-surface p-6 shadow-sm sm:p-8">
         <div className="flex items-center gap-3">
           <div
-            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-accent text-white"
+            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-accent text-on-solid"
             aria-hidden="true"
           >
             <Bot className="h-6 w-6" />
@@ -116,7 +116,7 @@ export function LoginView() {
           <button
             type="submit"
             disabled={submitting}
-            className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-md bg-accent px-4 py-2 text-sm font-semibold text-white hover:bg-accent-hover cursor-pointer disabled:cursor-not-allowed disabled:opacity-60"
+            className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-md bg-accent px-4 py-2 text-sm font-semibold text-on-solid hover:bg-accent-hover cursor-pointer disabled:cursor-not-allowed disabled:opacity-60"
           >
             <LogIn className="h-4 w-4" aria-hidden="true" />
             {submitting ? 'Signing in...' : 'Sign in'}

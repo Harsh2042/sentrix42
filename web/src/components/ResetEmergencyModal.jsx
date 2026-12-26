@@ -60,13 +60,13 @@ export function ResetEmergencyModal({ open, onClose, onConfirmReset }) {
       aria-modal="true"
       aria-labelledby="reset-estop-title"
     >
-      <div className="w-full max-w-md space-y-4 rounded-xl border-2 border-red-800 bg-surface p-6 shadow-lg">
+      <div className="w-full max-w-md space-y-4 rounded-xl border-2 border-danger-solid-hover bg-surface p-6 shadow-lg">
         <div className="flex items-center justify-between gap-2">
           <h2
             id="reset-estop-title"
             className="flex items-center gap-2 text-lg font-bold text-ink"
           >
-            <ShieldAlert className="h-5 w-5 text-red-700" aria-hidden="true" />
+            <ShieldAlert className="h-5 w-5 text-danger-solid" aria-hidden="true" />
             Reset Emergency Stop
           </h2>
           <button
@@ -125,7 +125,7 @@ export function ResetEmergencyModal({ open, onClose, onConfirmReset }) {
             <button
               type="submit"
               disabled={!confirmed || submitting}
-              className="inline-flex min-h-10 items-center gap-2 rounded-md bg-red-700 px-4 py-2 text-sm font-bold text-white hover:bg-red-800 cursor-pointer disabled:cursor-not-allowed disabled:opacity-50"
+              className="inline-flex min-h-10 items-center gap-2 rounded-md bg-danger-solid px-4 py-2 text-sm font-bold text-on-solid hover:bg-danger-solid-hover cursor-pointer disabled:cursor-not-allowed disabled:opacity-50"
             >
               <RotateCcw className="h-4 w-4" aria-hidden="true" />
               {submitting ? 'Resetting...' : 'Confirm Reset to Standby'}

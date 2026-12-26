@@ -118,7 +118,7 @@ export function TopBar({
             value={mode}
             toneClass={
               emergencyLatched
-                ? 'border-red-900 bg-red-700 text-white font-bold'
+                ? 'border-danger-solid-active bg-danger-solid text-on-solid font-bold'
                 : 'border-border bg-surface-subtle text-ink'
             }
           />
@@ -178,7 +178,7 @@ export function TopBar({
             type="button"
             onClick={onEmergencyStop}
             aria-label="Emergency Stop — sends control.estop immediately"
-            className="inline-flex min-h-12 min-w-44 items-center justify-center gap-2 rounded-lg border-2 border-red-950 bg-red-700 px-5 py-2 text-sm font-extrabold uppercase tracking-wide text-white shadow-sm transition-colors hover:bg-red-800 active:bg-red-900 cursor-pointer"
+            className="inline-flex min-h-12 min-w-44 items-center justify-center gap-2 rounded-lg border-2 border-danger-border-strong bg-danger-solid px-5 py-2 text-sm font-extrabold uppercase tracking-wide text-on-solid shadow-sm transition-colors hover:bg-danger-solid-hover active:bg-danger-solid-active cursor-pointer"
           >
             <OctagonX className="h-5 w-5 shrink-0" aria-hidden="true" />
             <span>Emergency Stop</span>
