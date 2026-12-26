@@ -21,7 +21,7 @@ const ALLOWED_ORIGINS = new Set([
 let startedAt = Date.now();
 let alertCounter = 1;
 
-const SIM_MAX_SPEED_PCT = Number(process.env.MAX_SPEED_PCT || 80);
+let simMaxSpeedPct = Number(process.env.MAX_SPEED_PCT || 80);
 
 // Simulated rover state (strictly labeled simulated via fw_version/labels/alerts).
 const simState = {
@@ -601,13 +601,13 @@ function handleCommand(rawData) {
         sendAck(reqId, msg.type, 'rejected', 'INVALID_MODE', `Movement requires Manual or Assisted mode (current: ${simState.mode}).`);
         return;
       }
-      if (msg.payload.speed_pct > SIM_MAX_SPEED_PCT) {
+      if (msg.payload.speed_pct > simMaxSpeedPct) {
         sendAck(
           reqId,
           msg.type,
           'rejected',
           'INVALID_RANGE',
-          `speed_pct ${msg.payload.speed_pct}% exceeds rover limit of ${SIM_MAX_SPEED_PCT}%.`
+          `speed_pct ${msg.payload.speed_pct}% exceeds rover limit of ${simMaxSpeedPct}%.`
         );
         return;
       }
@@ -787,7 +787,7 @@ function getSimStatus() {
     hasCurrentSensor: simState.hasCurrentSensor,
     hasFuelGauge: simState.hasFuelGauge,
     chargingState: simState.chargingState,
-    maxSpeedPct: SIM_MAX_SPEED_PCT,
+    maxSpeedPct: simMaxSpeedPct,
     faults: { ...simState.faults },
     uptimeMs: uptimeMs(),
   };
@@ -974,6 +974,26 @@ const server = http.createServer(async (req, res) => {
       });
       res.writeHead(200, { 'Content-Type': 'application/json' });
       res.end(JSON.stringify(getSimStatus()));
+    } catch (err) {
+      res.writeHead(400, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({ error: err.message }));
+    }
+    return;
+  }
+
+  if (req.method === 'POST' && url.pathname === '/sim/limits') {
+    try {
+      const body = await readJsonBody(req);
+      const next = Number(body.maxSpeedPct);
+      if (!Number.isInteger(next) || next < 10 || next > 100) {
+        res.writeHead(400, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ error: 'maxSpeedPct must be an integer between 10 and 100.' }));
+        return;
+      }
+      simMaxSpeedPct = next;
+      console.log(`[SIMULATED] Configured rover speed limit updated: ${simMaxSpeedPct}%`);
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({ ok: true, maxSpeedPct: simMaxSpeedPct }));
     } catch (err) {
       res.writeHead(400, { 'Content-Type': 'application/json' });
       res.end(JSON.stringify({ error: err.message }));

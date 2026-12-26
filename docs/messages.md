@@ -89,6 +89,7 @@ All participants **MUST** enforce these rules. Any message violating a rule **MU
 - **Single active controller:** At most one `web_app` session holds motion/mode control authority at a time (arbitrated by `server`). Other observers may view telemetry, send `system.ping` / `telemetry.request`, and trigger `control.estop`.
 - **Freshness (`timestamp`):** `timestamp` is UTC Unix epoch time in **milliseconds** (integer). Commands other than `control.estop` whose timestamp is stale (default `> 1000 ms` old for `control.move`, `> 5000 ms` for other commands) are rejected with `STALE_COMMAND`; timestamps `> 2000 ms` in the future are rejected with `FUTURE_TIMESTAMP`. If the rover's clock is unsynced (`clock_synced: false`), the rover uses its monotonic lease timer for safety and relies on server freshness checks.
 - **Mode transition safety:** Changing mode via `mode.set` immediately stops motors and cancels any active `control.move` lease.
+- **Configured speed limit (firmware + server):** Both the server and rover firmware **MUST** enforce the saved safe speed/output limit (always `<=` the hardware maximum). Any `control.move` whose `speed_pct` exceeds the saved limit **MUST** be rejected with `INVALID_RANGE` — never silently clamped or executed. The UI slider must also stop at the saved limit.
 
 ---
 
@@ -215,7 +216,7 @@ Commands rover motion for a bounded dead-man lease (`lease_ms`, default `300` ms
 | `request_id` | envelope | string | Yes | `^[a-zA-Z0-9_-]{8,64}$` (unique per command) | — |
 | `timestamp` | envelope | integer | Yes | UTC Unix epoch `>= 0` (must be within freshness window) | `ms` |
 | `direction` | payload | string | Yes | `"forward"`, `"backward"`, `"left"`, `"right"`, `"pivot_left"`, `"pivot_right"` | — |
-| `speed_pct` | payload | number | Yes | `0` to `100` (max 1 decimal recommended; `0` = zero-velocity hold, prefer `control.stop` to halt) | `%` of configured max safe speed (linear `m/s` mapping `TBD`) |
+| `speed_pct` | payload | number | Yes | `0` to saved safe limit (`<= 100`; values above saved limit rejected with `INVALID_RANGE` by server and firmware; `0` = zero-velocity hold, prefer `control.stop` to halt) | `%` of configured max safe speed (linear `m/s` mapping `TBD`) |
 | `lease_ms` | payload | integer | Yes | `100` to `500` (recommended default: `300`) | `ms` |
 
 > Note: Whether `left`/`right` execute arc turns and whether `pivot_left`/`pivot_right` spin in place depends on the final drivetrain (`TBD` in [parts-list.md](./parts-list.md)). If the drivetrain does not support pivoting, `pivot_left`/`pivot_right` are rejected with `UNSUPPORTED_DIRECTION`.

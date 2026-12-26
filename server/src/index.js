@@ -124,6 +124,28 @@ function nextRoverSeq() {
   return roverOutSeq;
 }
 
+function getEffectiveMaxSpeedPct() {
+  const saved = getMotorSettings().maxSpeedLimitPct;
+  return Math.min(config.roverMaxSpeedPct, saved);
+}
+
+async function syncSpeedLimitToRover(limitPct) {
+  try {
+    const roverHttp = new URL(config.roverUrl);
+    roverHttp.protocol = roverHttp.protocol === 'wss:' ? 'https:' : 'http:';
+    roverHttp.pathname = '/sim/limits';
+    roverHttp.search = '';
+    await fetch(roverHttp.toString(), {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ maxSpeedPct: limitPct }),
+      signal: AbortSignal.timeout(1500),
+    });
+  } catch {
+    // Real ESP32 hardware may not expose HTTP /sim/limits; firmware enforces its own configured limit.
+  }
+}
+
 function getPublicControlStatus(session = null) {
   const isOwner = Boolean(
     controlOwner && session && controlOwner.tokenHash === session.tokenHash
@@ -138,7 +160,8 @@ function getPublicControlStatus(session = null) {
       : null,
     isOwner,
     movementLocked: Boolean(controlOwner && !isOwner),
-    maxSpeedPct: config.roverMaxSpeedPct,
+    maxSpeedPct: getEffectiveMaxSpeedPct(),
+    hardwareMaxSpeedPct: config.roverMaxSpeedPct,
   };
 }
 
@@ -398,6 +421,7 @@ function connectToRover() {
     roverLastInSeq = 0;
     roverLastSeenAt = Date.now();
     setRoverLinkState('connected');
+    syncSpeedLimitToRover(getEffectiveMaxSpeedPct());
 
     broadcastTelemetry(
       'telemetry.alerts',
@@ -1044,8 +1068,9 @@ function handleClientMessage(client, rawData) {
     }
   }
 
-  // Enforce rover max safe speed ceiling on server too.
-  if (msg.type === 'control.move' && msg.payload.speed_pct > config.roverMaxSpeedPct) {
+  // Enforce effective saved speed limit (min of hardware cap and saved Motor Settings limit).
+  const effectiveMaxSpeedPct = getEffectiveMaxSpeedPct();
+  if (msg.type === 'control.move' && msg.payload.speed_pct > effectiveMaxSpeedPct) {
     recordAudit({
       event: 'rejected_action',
       username: session.username,
@@ -1062,7 +1087,7 @@ function handleClientMessage(client, rawData) {
         command_type: 'control.move',
         status: 'rejected',
         error_code: 'INVALID_RANGE',
-        error_message: `Speed ${msg.payload.speed_pct}% exceeds rover limit of ${config.roverMaxSpeedPct}%.`,
+        error_message: `Speed ${msg.payload.speed_pct}% exceeds saved limit of ${effectiveMaxSpeedPct}%.`,
         result: null,
       },
       'server',
@@ -1606,7 +1631,8 @@ const httpServer = http.createServer(async (req, res) => {
       reason: `limit=${result.settings.maxSpeedLimitPct}% cal=${result.settings.calibrationFactor}`,
       ip,
     });
-    sendJson(res, 200, result.settings);
+    await syncSpeedLimitToRover(getEffectiveMaxSpeedPct());
+    sendJson(res, 200, { ...result.settings, effectiveMaxSpeedPct: getEffectiveMaxSpeedPct() });
     return;
   }
 
