@@ -979,8 +979,8 @@ export function RobotControlPage({ page, headingRef }) {
               <dt className="text-ink-muted">Speed (Target / Applied)</dt>
               <dd className="font-mono font-bold text-ink">
                 {activeSpeedApplied || speedPct}% /{' '}
-                {motorMeta.entry && !motorMeta.stale
-                  ? `${motorData?.commanded_speed_pct ?? 0}%`
+                {motorMeta.entry && !motorMeta.stale && typeof motorData?.commanded_speed_pct === 'number'
+                  ? `${motorData.commanded_speed_pct}%`
                   : 'Unknown'}
               </dd>
             </div>

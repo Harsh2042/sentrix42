@@ -14,7 +14,7 @@ import {
   SIM_CONTROL_URL,
   useRoverConnection,
 } from '../context/RoverConnectionContext';
-import { ErrorBox, LoadingBox, StaleBox, UnavailableBox } from '../components/StateBox';
+import { EmptyBox, ErrorBox, LoadingBox, StaleBox, UnavailableBox } from '../components/StateBox';
 import { MiniChart } from '../components/MiniChart';
 
 function formatTime(epochMs) {
@@ -74,7 +74,7 @@ function MotorChannelCard({ title, channel, driverEnabled, estopCut, motorMeta }
       <div>
         <dt className="text-ink-muted">Output Percent</dt>
         <dd className="font-mono font-bold text-ink">
-          {channel?.duty_pct != null ? `${channel.duty_pct}%` : 'Unavailable'}
+          {typeof channel?.duty_pct === 'number' ? `${channel.duty_pct}%` : 'Unknown'}
         </dd>
       </div>
       <div>
@@ -86,7 +86,7 @@ function MotorChannelCard({ title, channel, driverEnabled, estopCut, motorMeta }
       <div>
         <dt className="text-ink-muted">Fault Signal</dt>
         <dd className={`font-mono font-bold ${hasFault ? 'text-error-ink' : 'text-ink'}`}>
-          {fault === 'none' ? 'None' : fault === 'unknown' ? 'Unavailable' : fault}
+          {fault === 'none' ? 'None' : fault === 'unknown' ? 'Unknown' : fault}
         </dd>
       </div>
       <div>
@@ -407,7 +407,7 @@ export function MotorManagementPage({ page, headingRef }) {
         conn.connectionState === 'connecting' || conn.connectionState === 'reconnecting' ? (
           <LoadingBox compact title="Loading motor telemetry" />
         ) : (
-          <UnavailableBox compact title="Motor status unavailable" description="No motor reading received yet." />
+          <EmptyBox compact title="Motor status Unknown" description="No motor reading received yet." />
         )
       ) : (
         <>
@@ -421,7 +421,7 @@ export function MotorManagementPage({ page, headingRef }) {
             <div className="rounded-lg border border-border bg-surface p-4">
               <p className="text-xs font-semibold uppercase text-ink-muted">Commanded Output Percent</p>
               <p className="mt-1 font-mono text-xl font-bold text-ink">
-                {mData.commanded_speed_pct}%
+                {typeof mData.commanded_speed_pct === 'number' ? `${mData.commanded_speed_pct}%` : 'Unknown'}
               </p>
             </div>
             <div className="rounded-lg border border-border bg-surface p-4">
@@ -576,7 +576,7 @@ export function MotorManagementPage({ page, headingRef }) {
             valueKey="leftDuty"
             unit="%"
             source="rover"
-            freshnessLabel={motorMeta.entry ? formatAge(motorMeta.ageMs) : 'Unavailable'}
+            freshnessLabel={motorMeta.entry ? formatAge(motorMeta.ageMs) : 'Unknown'}
             stale={motorMeta.stale}
             strokeColor="#1d4ed8"
             badge={<SimBadge />}
@@ -587,7 +587,7 @@ export function MotorManagementPage({ page, headingRef }) {
             valueKey="rightDuty"
             unit="%"
             source="rover"
-            freshnessLabel={motorMeta.entry ? formatAge(motorMeta.ageMs) : 'Unavailable'}
+            freshnessLabel={motorMeta.entry ? formatAge(motorMeta.ageMs) : 'Unknown'}
             stale={motorMeta.stale}
             strokeColor="#0f766e"
             badge={<SimBadge />}
@@ -600,7 +600,7 @@ export function MotorManagementPage({ page, headingRef }) {
                 valueKey="leftRpm"
                 unit="rpm"
                 source="rover"
-                freshnessLabel={motorMeta.entry ? formatAge(motorMeta.ageMs) : 'Unavailable'}
+                freshnessLabel={motorMeta.entry ? formatAge(motorMeta.ageMs) : 'Unknown'}
                 stale={motorMeta.stale}
                 strokeColor="#4338ca"
                 badge={<SimBadge />}
@@ -611,7 +611,7 @@ export function MotorManagementPage({ page, headingRef }) {
                 valueKey="rightRpm"
                 unit="rpm"
                 source="rover"
-                freshnessLabel={motorMeta.entry ? formatAge(motorMeta.ageMs) : 'Unavailable'}
+                freshnessLabel={motorMeta.entry ? formatAge(motorMeta.ageMs) : 'Unknown'}
                 stale={motorMeta.stale}
                 strokeColor="#7c3aed"
                 badge={<SimBadge />}

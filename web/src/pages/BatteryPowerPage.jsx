@@ -19,7 +19,7 @@ import { EmptyBox, ErrorBox, StaleBox, UnavailableBox } from '../components/Stat
 import { MiniChart } from '../components/MiniChart';
 
 function formatTime(epochMs) {
-  if (epochMs == null) return 'Unavailable';
+  if (epochMs == null) return 'Unknown';
   const d = new Date(epochMs);
   return (
     d.toLocaleTimeString([], {
@@ -32,7 +32,7 @@ function formatTime(epochMs) {
 }
 
 function formatAge(ageMs) {
-  if (ageMs == null) return 'Unavailable';
+  if (ageMs == null) return 'Unknown';
   if (ageMs < 1000) return `${ageMs} ms ago`;
   return `${(ageMs / 1000).toFixed(1)} s ago`;
 }
@@ -300,7 +300,7 @@ export function BatteryPowerPage({ page, headingRef }) {
             <SimBadge />
           </div>
           <p className="font-mono text-3xl font-extrabold text-ink">
-            {voltageV != null ? `${voltageV} V` : 'Unavailable'}
+            {voltageV != null ? `${voltageV} V` : 'Unknown'}
           </p>
           <p className="text-xs text-ink-muted">
             Limits: Low &le; {limits.lowVoltageV} V · Critical &le; {limits.criticalVoltageV} V
@@ -318,7 +318,7 @@ export function BatteryPowerPage({ page, headingRef }) {
           {hasFuelGauge ? (
             <>
               <p className="font-mono text-3xl font-extrabold text-ink">
-                {socPct != null ? `${socPct}%` : 'Unavailable'}
+                {socPct != null ? `${socPct}%` : 'Unknown'}
               </p>
               <p className="text-xs text-ink-muted">
                 Reported directly by battery monitor (never guessed from motor power).
@@ -346,10 +346,10 @@ export function BatteryPowerPage({ page, headingRef }) {
           {hasCurrentSensor ? (
             <>
               <p className="font-mono text-2xl font-extrabold text-ink">
-                {currentA != null ? `${currentA} A` : 'Unavailable'}
+                {currentA != null ? `${currentA} A` : 'Unknown'}
               </p>
               <p className="font-mono text-sm font-bold text-ink-muted">
-                Power: {powerW != null ? `${powerW} W` : 'Unavailable'}
+                Power: {powerW != null ? `${powerW} W` : 'Unknown'}
               </p>
             </>
           ) : (
@@ -376,7 +376,7 @@ export function BatteryPowerPage({ page, headingRef }) {
               chargingReported && fresh ? 'text-2xl text-ink' : 'text-lg text-ink-muted'
             }`}
           >
-            {fresh ? chargingLabel : 'Unavailable'}
+            {fresh ? chargingLabel : 'Unknown'}
           </p>
           <p className="text-xs text-ink-muted">
             Remaining time: <strong>Unavailable</strong> (never guessed from motor power).
@@ -396,7 +396,7 @@ export function BatteryPowerPage({ page, headingRef }) {
             valueKey="value"
             unit="V"
             source="rover"
-            freshnessLabel={batMeta.entry ? formatAge(batMeta.ageMs) : 'Unavailable'}
+            freshnessLabel={batMeta.entry ? formatAge(batMeta.ageMs) : 'Unknown'}
             stale={batMeta.stale}
             strokeColor="#1d4ed8"
             badge={<SimBadge />}
@@ -409,7 +409,7 @@ export function BatteryPowerPage({ page, headingRef }) {
                 valueKey="current"
                 unit="A"
                 source="rover"
-                freshnessLabel={batMeta.entry ? formatAge(batMeta.ageMs) : 'Unavailable'}
+                freshnessLabel={batMeta.entry ? formatAge(batMeta.ageMs) : 'Unknown'}
                 stale={batMeta.stale}
                 strokeColor="#0f766e"
                 badge={<SimBadge />}
@@ -420,7 +420,7 @@ export function BatteryPowerPage({ page, headingRef }) {
                 valueKey="power"
                 unit="W"
                 source="rover"
-                freshnessLabel={batMeta.entry ? formatAge(batMeta.ageMs) : 'Unavailable'}
+                freshnessLabel={batMeta.entry ? formatAge(batMeta.ageMs) : 'Unknown'}
                 stale={batMeta.stale}
                 strokeColor="#4338ca"
                 badge={<SimBadge />}
@@ -494,25 +494,25 @@ export function BatteryPowerPage({ page, headingRef }) {
             <div className="flex items-center justify-between py-2">
               <dt className="font-semibold text-ink">Voltage Sensor</dt>
               <dd className="font-mono text-ink">
-                {disconnected ? 'Disconnected' : !bat ? 'Unavailable' : batMeta.stale ? 'Stale' : bat.voltage_v != null ? 'OK' : 'Invalid'}
+                {disconnected ? 'Disconnected' : !bat ? 'Unknown' : batMeta.stale ? 'Stale' : bat.voltage_v != null ? 'OK' : 'Invalid'}
               </dd>
             </div>
             <div className="flex items-center justify-between py-2">
               <dt className="font-semibold text-ink">Current Sensor</dt>
               <dd className="font-mono text-ink">
-                {disconnected ? 'Disconnected' : !bat ? 'Unavailable' : batMeta.stale ? 'Stale' : hasCurrentSensor ? 'OK (fitted)' : 'Not fitted'}
+                {disconnected ? 'Disconnected' : !bat ? 'Unknown' : batMeta.stale ? 'Stale' : hasCurrentSensor ? 'OK (fitted)' : 'Unavailable (not fitted)'}
               </dd>
             </div>
             <div className="flex items-center justify-between py-2">
               <dt className="font-semibold text-ink">Fuel Gauge (Percentage)</dt>
               <dd className="font-mono text-ink">
-                {!bat ? 'Unavailable' : hasFuelGauge ? 'Reported' : 'Not fitted'}
+                {!bat ? 'Unknown' : hasFuelGauge ? 'Reported' : 'Unavailable (not fitted)'}
               </dd>
             </div>
             <div className="flex items-center justify-between py-2">
               <dt className="font-semibold text-ink">Charging Telemetry</dt>
               <dd className="font-mono text-ink">
-                {!bat ? 'Unavailable' : chargingReported ? 'Reported' : 'Not reported by hardware'}
+                {!bat ? 'Unknown' : chargingReported ? 'Reported' : 'Unavailable (not reported by hardware)'}
               </dd>
             </div>
             <div className="flex items-center justify-between py-2">
@@ -524,7 +524,7 @@ export function BatteryPowerPage({ page, headingRef }) {
             <div className="flex items-center justify-between py-2">
               <dt className="font-semibold text-ink">Last Measurement Time</dt>
               <dd className="font-mono text-ink">
-                {batMeta.entry ? `${formatTime(batMeta.entry.timestamp)} (${formatAge(batMeta.ageMs)})` : 'Unavailable'}
+                {batMeta.entry ? `${formatTime(batMeta.entry.timestamp)} (${formatAge(batMeta.ageMs)})` : 'Unknown'}
               </dd>
             </div>
           </dl>

@@ -948,7 +948,10 @@ class RoverWsManager {
             source: msg.source || 'rover',
             status: msg.payload?.status || 'unknown',
             modelName: msg.payload?.model_name || null,
-            detectionsCount: msg.payload?.detections_count ?? 0,
+            detectionsCount:
+              typeof msg.payload?.detections_count === 'number'
+                ? msg.payload.detections_count
+                : null,
             topLabel: top?.label ?? null,
             topConfidence: top?.confidence ?? null,
             topDistanceM: top?.distance_m ?? null,

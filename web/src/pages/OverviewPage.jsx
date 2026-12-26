@@ -30,7 +30,6 @@ import {
   ErrorBox,
   LoadingBox,
   StaleBox,
-  UnavailableBox,
 } from '../components/StateBox';
 import { MiniChart } from '../components/MiniChart';
 
@@ -133,7 +132,7 @@ function MetricCard({ title, icon: CardIcon, meta, connectionState, hasError, re
     if (connectionState === 'connecting' || connectionState === 'reconnecting') {
       return <LoadingBox compact title={title} description="Waiting for first reading." />;
     }
-    return <UnavailableBox compact title={title} description="Value: Unknown." />;
+    return <EmptyBox compact title={title} description="Status: Unknown (no reading received yet)." />;
   }
 
   const errMsg = hasError ? hasError(entry.data) : null;
@@ -776,7 +775,9 @@ export function OverviewPage({ page, headingRef, onNavigate }) {
                   [
                     'Top Detection',
                     lastAi.topLabel
-                      ? `${lastAi.topLabel} (${Math.round((lastAi.topConfidence ?? 0) * 100)}%)`
+                      ? typeof lastAi.topConfidence === 'number'
+                        ? `${lastAi.topLabel} (${Math.round(lastAi.topConfidence * 100)}%)`
+                        : `${lastAi.topLabel} (confidence Unknown)`
                       : 'None',
                   ],
                   ['Distance', lastAi.topDistanceM != null ? `${lastAi.topDistanceM} m` : null],

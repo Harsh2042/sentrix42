@@ -48,6 +48,7 @@ const pendingRequests = new Map();
 
 // Latest telemetry snapshot per stream for server-cached telemetry.request / reconnect.
 const latestTelemetry = new Map();
+const latestTelemetryAt = new Map();
 
 // Single shared upstream WebSocket connection to config.roverUrl.
 let roverWs = null;
@@ -662,6 +663,7 @@ function handleRoverMessage(rawData) {
     }
     if (msg.type !== 'telemetry.alerts') {
       latestTelemetry.set(msg.type, msg.payload);
+      latestTelemetryAt.set(msg.type, Date.now());
     }
 
     // Record meaningful subsystem & firmware transitions (avoid 1 Hz duplicate spam).
@@ -1517,10 +1519,27 @@ const httpServer = http.createServer(async (req, res) => {
     }
 
     const latestMotors = latestTelemetry.get('telemetry.motors');
+    const latestMotorsAt = latestTelemetryAt.get('telemetry.motors');
     const latestSys = latestTelemetry.get('telemetry.system');
+    const latestSysAt = latestTelemetryAt.get('telemetry.system');
+    const nowMs = Date.now();
+    const motorsFresh =
+      latestMotors != null &&
+      typeof latestMotorsAt === 'number' &&
+      nowMs - latestMotorsAt <= 2000;
+    const sysFresh =
+      latestSys != null &&
+      typeof latestSysAt === 'number' &&
+      nowMs - latestSysAt <= 2000;
+    const hasReliableStoppedState =
+      motorsFresh &&
+      sysFresh &&
+      typeof latestMotors.commanded_speed_pct === 'number' &&
+      typeof latestSys.active_lease_remaining_ms === 'number';
     const isMoving =
-      (latestMotors?.commanded_speed_pct ?? 0) > 0 ||
-      (latestSys?.active_lease_remaining_ms ?? 0) > 0;
+      !hasReliableStoppedState ||
+      latestMotors.commanded_speed_pct > 0 ||
+      latestSys.active_lease_remaining_ms > 0;
 
     if (isMoving) {
       recordAudit({
@@ -1529,11 +1548,13 @@ const httpServer = http.createServer(async (req, res) => {
         role: auth.session.role,
         channel: 'http',
         action,
-        reason: 'rover_moving',
+        reason: !hasReliableStoppedState ? 'telemetry_missing_or_stale' : 'rover_moving',
         ip,
       });
       sendJson(res, 409, {
-        error: 'Safe restart rejected: rover must be completely stopped with no active motion lease.',
+        error: !hasReliableStoppedState
+          ? 'Safe restart rejected: motor and system telemetry must be fresh and confirm the rover is stopped.'
+          : 'Safe restart rejected: rover must be completely stopped with no active motion lease.',
       });
       return;
     }

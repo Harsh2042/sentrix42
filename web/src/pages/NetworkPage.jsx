@@ -28,11 +28,11 @@ const WS_STATE_LABEL = {
   connecting: 'Connecting',
   reconnecting: 'Reconnecting',
   disconnected: 'Disconnected',
-  unknown: 'Unavailable',
+  unknown: 'Unknown',
 };
 
 function formatTime(epochMs) {
-  if (epochMs == null) return 'Unavailable';
+  if (epochMs == null) return 'Unknown';
   const d = new Date(epochMs);
   return (
     d.toLocaleTimeString([], {
@@ -45,7 +45,7 @@ function formatTime(epochMs) {
 }
 
 function formatAge(ageMs) {
-  if (ageMs == null) return 'Unavailable';
+  if (ageMs == null) return 'Unknown';
   if (ageMs < 1000) return `${ageMs} ms ago`;
   return `${(ageMs / 1000).toFixed(1)} s ago`;
 }

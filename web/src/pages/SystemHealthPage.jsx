@@ -312,8 +312,12 @@ export function SystemHealthPage({ page, headingRef }) {
     roverConnected &&
     sysMeta.entry &&
     !sysMeta.stale &&
-    (motorMeta.entry?.data?.commanded_speed_pct ?? 0) === 0 &&
-    (sysMeta.entry.data.active_lease_remaining_ms ?? 0) === 0;
+    motorMeta.entry &&
+    !motorMeta.stale &&
+    typeof motorMeta.entry.data.commanded_speed_pct === 'number' &&
+    motorMeta.entry.data.commanded_speed_pct === 0 &&
+    typeof sysMeta.entry.data.active_lease_remaining_ms === 'number' &&
+    sysMeta.entry.data.active_lease_remaining_ms === 0;
 
   async function runDiagnostics() {
     setDiagRunning(true);
