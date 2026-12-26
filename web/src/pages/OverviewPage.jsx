@@ -44,7 +44,7 @@ const CONNECTION_TEXT = {
 function formatModeLabel(rawMode, emergencyLatched) {
   if (emergencyLatched) return 'Emergency';
   switch (rawMode) {
-    case 'idle':
+    case 'standby':
       return 'Standby';
     case 'manual':
       return 'Manual';

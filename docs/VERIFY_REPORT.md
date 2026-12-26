@@ -108,7 +108,7 @@
 | --- | --- | --- |
 | Any logged-in role (`Viewer`) or locked second tab can trigger `control.estop` | PASS | Verified in `server/test/safety.test.js` (Viewer + locked Tab 2) and strict Edge pass (`sim.estopLatched=true`, `tab1Banner="Stopped"`). |
 | Stays locked after reload BEFORE reset; movement rejected (`ESTOP_ACTIVE`) | PASS | Strict Edge pass (`strict-estop-after-reload.png`): banner `[role="alert"] p === "Stopped"`, `Mode:Emergency`, `fwdLocked=true`, direct WS `control.move` rejected with `ESTOP_ACTIVE`, `/sim/status` `(L=0,R=0)`. |
-| Nothing restarts/moves by itself after reset | PASS | Strict Edge pass + `server/test/safety.test.js`: reset returns `Standby` (`idle`); motion stays `(0, 0)`. |
+| Nothing restarts/moves by itself after reset | PASS | Strict Edge pass + `server/test/safety.test.js`: reset returns `Standby` (`standby`); motion stays `(0, 0)`. |
 | `"Not confirmed. Use the physical stop."` appears when rover does not answer | PASS | Strict Edge pass (`strict-estop-unconfirmed.png`): dropped rover `12 s`, clicked E-Stop, `[role="alert"] p === "Not confirmed. Use the physical stop."`. |
 | Transient `"Stop sent"` text captured before confirmation | NOT TESTED | Rover confirmed faster than screenshot interval. |
 | Physical hardware emergency stop switch cuts motor power | NOT TESTED | No real hardware available. |
@@ -137,7 +137,7 @@
 
 | Check | Result | Proof |
 | --- | --- | --- |
-| Starts in Standby (`idle`) | PASS | `rover.test.js`, `safety.test.js`, and Edge initial login. |
+| Starts in Standby (`standby`) | PASS | `rover.test.js`, `safety.test.js`, and Edge initial login. |
 | Moves only in `manual` (and `assisted`), blocked in `monitoring` and `autonomous` | PASS | `rover.test.js` and `safety.test.js`. |
 | `Operating Modes` UI switches to `Monitoring` and marks `Autonomous` `FUTURE · OFF` (disabled) | PASS | Edge (`clean-11-modes.png`: `monBtn=true`, `Mode: Monitoring (Sim)`, `autoDisabled=true`). |
 | Mode change history table & rejected mode-change reason UI | NOT TESTED | API exists (`server/src/modeHistory.js`), but UI history table & rejection banner were not exercised in Edge. |

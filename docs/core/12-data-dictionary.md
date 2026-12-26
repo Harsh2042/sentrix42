@@ -19,7 +19,7 @@ Key fields used across messages, SQLite logs, JSON stores, and UI. For every mes
 
 | Field | Type | Unit | Notes |
 | --- | --- | --- | --- |
-| `mode` | string | enum | `idle` (Standby), `manual`, `monitoring`, `assisted`, `autonomous` (future/off), `diagnostic` (in `messages.md`, unused in UI) |
+| `mode` | string | enum | `standby`, `manual`, `monitoring`, `assisted`, `diagnostic`, `autonomous` (future/off); `emergency` via `estop_latched: true` |
 | `estop_latched` | boolean | — | Software E-stop latch active |
 | `physical_estop_engaged` | boolean | — | Hardware E-stop contact state (real switch `TBD`) |
 | `active_lease_remaining_ms` | integer | `ms` | Remaining time on `control.move` lease (`0–500`) |

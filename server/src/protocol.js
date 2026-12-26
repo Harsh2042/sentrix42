@@ -32,7 +32,7 @@ export const ALLOWED_DIRECTIONS = new Set([
   'pivot_right',
 ]);
 export const ALLOWED_MODES = new Set([
-  'idle',
+  'standby',
   'manual',
   'monitoring',
   'assisted',

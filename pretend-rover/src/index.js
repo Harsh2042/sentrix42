@@ -43,7 +43,7 @@ const simState = {
   hasCurrentSensor: true,
   hasFuelGauge: true,
   chargingState: null, // null = hardware does not report charging state; 'charging' | 'discharging' | 'full' | 'idle'
-  mode: 'idle',
+  mode: 'standby',
   estopLatched: false,
   physicalEstopEngaged: false,
   lastEstopResetAt: 0,
@@ -691,17 +691,17 @@ function handleCommand(rawData) {
       stopMotion('mode_change');
       simState.lastEstopResetAt = now;
       simState.estopLatched = false;
-      simState.mode = 'idle';
+      simState.mode = 'standby';
       emitAlert({
         event: 'cleared',
         severity: 'info',
         category: 'safety',
         code: 'ESTOP_ACTIVE',
-        message: '[SIMULATED] Software E-stop reset; rover returned to Standby (idle).',
+        message: '[SIMULATED] Software E-stop reset; rover returned to Standby (standby).',
       });
       sendAck(reqId, msg.type, 'accepted', null, null, {
         estop_latched: false,
-        mode: 'idle',
+        mode: 'standby',
       });
       emitStream('system');
       emitStream('motors');
@@ -1045,12 +1045,12 @@ const server = http.createServer(async (req, res) => {
     stopMotion('mode_change');
     simState.restartCount += 1;
     startedAt = Date.now();
-    simState.mode = 'idle';
+    simState.mode = 'standby';
     console.log(`[SIMULATED] Safe restart completed (count: ${simState.restartCount}).`);
     emitStream('system');
     emitStream('motors');
     res.writeHead(200, { 'Content-Type': 'application/json' });
-    res.end(JSON.stringify({ ok: true, restartCount: simState.restartCount, mode: 'idle' }));
+    res.end(JSON.stringify({ ok: true, restartCount: simState.restartCount, mode: 'standby' }));
     return;
   }
 

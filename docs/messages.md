@@ -84,7 +84,7 @@ All participants **MUST** enforce these rules. Any message violating a rule **MU
 ### 2.6 Safety, Lease, and Authority Rules
 
 - **Dead-man lease (`control.move`):** Every `control.move` grants a bounded motion lease (`lease_ms`, default `300` ms, hard max `500` ms). If the lease expires without a fresh valid `control.move`, the rover **MUST** immediately cut drive output / brake to zero and emit `telemetry.alerts` with `code: "LEASE_EXPIRED"`.
-- **E-stop priority:** `control.estop` overrides all other commands, bypasses `mode` checks and single-controller locking (`NOT_CONTROLLER` does **not** block it), and is exempt from normal rate limiting. Software E-stop latches until `control.estop_reset` succeeds.
+- **E-stop priority:** Any signed-in user (`Admin`, `Operator`, or `Viewer`), including a locked second tab, may trigger `control.estop`. It overrides all other commands, bypasses `mode` checks and single-controller locking (`NOT_CONTROLLER` does **not** block it), and is exempt from normal rate limiting. Software E-stop latches until `control.estop_reset` succeeds. Only `Operator` or `Admin` can reset it (`Viewer` is rejected with `UNAUTHORIZED`).
 - **Physical E-stop supremacy:** A physical hardware E-stop switch cuts motor power independently of ESP32/software. Software `control.estop_reset` **MUST** be rejected with `PHYSICAL_ESTOP_ENGAGED` while the physical switch is engaged.
 - **Single active controller:** At most one `web_app` session holds motion/mode control authority at a time (arbitrated by `server`). Other observers may view telemetry, send `system.ping` / `telemetry.request`, and trigger `control.estop`.
 - **Freshness (`timestamp`):** `timestamp` is UTC Unix epoch time in **milliseconds** (integer). Commands other than `control.estop` whose timestamp is stale (default `> 1000 ms` old for `control.move`, `> 5000 ms` for other commands) are rejected with `STALE_COMMAND`; timestamps `> 2000 ms` in the future are rejected with `FUTURE_TIMESTAMP`. If the rover's clock is unsynced (`clock_synced: false`), the rover uses its monotonic lease timer for safety and relies on server freshness checks.
@@ -275,7 +275,7 @@ Performs an immediate controlled stop, sets motor output to zero, and cancels an
 
 Software emergency stop. Immediately cuts/disables motor drive output, cancels any active lease, and latches `estop_latched = true` until `control.estop_reset` succeeds. Does **not** replace the physical hardware E-stop.
 
-- **Direction:** `web_app → server → rover` or `server → rover` (any authorized session, observer or controller, may trigger)
+- **Direction:** `web_app → server → rover` or `server → rover` (any signed-in user — `Admin`, `Operator`, or `Viewer` — including a locked second tab, may trigger)
 - **How often it is sent:** On demand on emergency trigger; never rate-limited; never blocked by `NOT_CONTROLLER`, `INVALID_MODE`, or stale wall-clock timestamp (only replay `DUPLICATE_SEQ` / `OUT_OF_ORDER_SEQ` applies).
 - **Special failure behavior:** If the rover cannot be reached, the server latches `server_estop_latched = true`, raises a critical `telemetry.alerts` event, and replies `status: "rejected"`, `error_code: "ROVER_OFFLINE"`, `result: { "server_estop_latched": true }`.
 
@@ -316,7 +316,7 @@ Software emergency stop. Immediately cuts/disables motor drive output, cancels a
 
 ### 5.4 `control.estop_reset`
 
-Clears a software-latched E-stop **only** when all safety preconditions are satisfied (physical E-stop released, no active critical fault, battery safe, caller is active controller, `confirm: true`). Transitions rover to `"idle"` mode (never directly resumes `"manual"` or `"autonomous"` motion).
+Clears a software-latched E-stop **only** when all safety preconditions are satisfied (physical E-stop released, no active critical fault, battery safe, caller is `Operator` or `Admin` and holds control or control is unclaimed, `confirm: true`). `Viewer` is strictly rejected with `UNAUTHORIZED`. Transitions rover to `"standby"` mode (never directly resumes `"manual"` or `"autonomous"` motion).
 
 - **Direction:** `web_app → server → rover`
 - **How often it is sent:** On demand manually by authorized controller only. Never auto-sent or auto-retried. Minimum cooldown between attempts: `2000 ms` (excess rejected with `RESET_COOLDOWN`).
@@ -352,7 +352,7 @@ Clears a software-latched E-stop **only** when all safety preconditions are sati
 
 `INVALID_PAYLOAD`, `UNSUPPORTED_VERSION`, `MESSAGE_TOO_LARGE`, `DUPLICATE_SEQ`, `OUT_OF_ORDER_SEQ`, `FORBIDDEN_FIELD`, `UNAUTHORIZED`, `NOT_CONTROLLER`, `STALE_COMMAND`, `FUTURE_TIMESTAMP`, `CONFIRM_REQUIRED`, `ESTOP_NOT_ACTIVE`, `PHYSICAL_ESTOP_ENGAGED`, `FAULT_ACTIVE`, `BATTERY_CRITICAL`, `RESET_COOLDOWN`, `ROVER_OFFLINE`.
 
-*(Accepted `result`: `{ "estop_latched": false, "mode": "idle" }`.)*
+*(Accepted `result`: `{ "estop_latched": false, "mode": "standby" }`.)*
 
 ---
 
@@ -367,12 +367,13 @@ Switches the rover operating mode. Any accepted mode change immediately halts mo
 
 | Mode | Purpose | Allowed When |
 | --- | --- | --- |
-| `idle` (Standby) | Armed/standby, no movement | Allowed from any mode when E-stop is not latched |
+| `standby` | Armed/standby, no movement (default startup mode) | Allowed from any mode when E-stop is not latched |
 | `manual` | Direct operator control via `control.move` | E-stop not latched, no critical fault, battery above cutoff |
 | `monitoring` | Camera and sensors active, no movement | E-stop not latched |
 | `assisted` | Shows sensor and AI information; operator still drives via `control.move` | E-stop not latched, sensors healthy, battery above cutoff |
-| `autonomous` | Future feature — currently disabled (`MODE_TRANSITION_DENIED`) | Disabled until future phase |
-| `diagnostic` | Bench/health checks (no movement) | E-stop not latched |
+| `emergency` *(via `estop_latched: true`)* | All movement and mode changes rejected until confirmed reset | Entered via `control.estop` (not `mode.set`); cleared via `control.estop_reset` by `Operator` or `Admin` |
+| `diagnostic` | Bench/health checks (no movement; kept in code and docs) | E-stop not latched |
+| `autonomous` | Future only — currently disabled (`MODE_TRANSITION_DENIED`) | Disabled until future phase |
 
 #### Example
 
@@ -398,7 +399,7 @@ Switches the rover operating mode. Any accepted mode change immediately halts mo
 | --- | --- | --- | --- | --- | --- |
 | `request_id` | envelope | string | Yes | `^[a-zA-Z0-9_-]{8,64}$` | — |
 | `timestamp` | envelope | integer | Yes | UTC Unix epoch `>= 0` | `ms` |
-| `mode` | payload | string | Yes | `"idle"` (Standby), `"manual"`, `"monitoring"`, `"assisted"`, `"autonomous"` (Future/disabled), `"diagnostic"` | — |
+| `mode` | payload | string | Yes | `"standby"`, `"manual"`, `"monitoring"`, `"assisted"`, `"diagnostic"`, `"autonomous"` (future only / disabled). *(`emergency` is entered via `control.estop` / `estop_latched: true`, not `mode.set`.)* | — |
 | `reason` | payload | string \| null | No | Free text, `<= 128` chars, **no secrets/credentials** | — |
 
 #### Error Codes
@@ -507,7 +508,7 @@ All telemetry readings use the common envelope (Section 3) with `source: "rover"
 | `telemetry.network` | `2000 ms` (0.5 Hz) | `1000 ms` (1 Hz) when degraded | Link state change |
 | `telemetry.battery` | `1000 ms` (1 Hz) | `1000 ms` (1 Hz) | Threshold crossing (`ok`/`low`/`critical`/`fault`) |
 | `telemetry.motors` | `1000 ms` (1 Hz) when idle | `200 ms` (5 Hz) while moving | Motor/driver fault or E-stop cut |
-| `telemetry.sensors` | `1000 ms` (1 Hz) in `idle` | `500 ms` (2 Hz) in `manual`/`autonomous`; GPS `1 Hz` | Obstacle threshold crossing or fault |
+| `telemetry.sensors` | `1000 ms` (1 Hz) in `standby` | `500 ms` (2 Hz) in `manual`/`autonomous`; GPS `1 Hz` | Obstacle threshold crossing or fault |
 | `telemetry.camera` | `5000 ms` (0.2 Hz) when idle | `1000 ms` (1 Hz) when streaming | Stream start/stop/error |
 | `telemetry.ai` | `5000 ms` (0.2 Hz) when idle | `500 ms` (2 Hz) when active | Fault or high-priority detection change |
 | `telemetry.alerts` | Event-driven (no idle flood) | Immediate on raise/update/clear | Snapshot on `telemetry.request` |
@@ -554,7 +555,7 @@ Overall rover health, mode, E-stop flags, lease status, uptime, and controller r
 | Field | Type | Allowed Values | Unit |
 | --- | --- | --- | --- |
 | `state` | string | `"booting"`, `"ready"`, `"degraded"`, `"fault"` | — |
-| `mode` | string | `"idle"`, `"manual"`, `"autonomous"`, `"diagnostic"` | — |
+| `mode` | string | `"standby"`, `"manual"`, `"monitoring"`, `"assisted"`, `"diagnostic"`, `"autonomous"` (future only). *(Emergency is represented by `estop_latched: true`.)* | — |
 | `estop_latched` | boolean | `true`, `false` | — |
 | `physical_estop_engaged` | boolean | `true`, `false` (reads hardware feedback contact when fitted) | — |
 | `active_lease_remaining_ms` | integer | `0` to `500` | `ms` |
@@ -766,7 +767,7 @@ Drive enable state, commanded output, brake status, and per-channel motor/encode
 Range/obstacle sensors, IMU, GPS/GNSS, and optional environment readings. Exact sensor models are `TBD` in [parts-list.md](./parts-list.md); unsupported subsystems serialize as `null`.
 
 - **Direction:** `rover → server → web_app`
-- **How often it is sent:** Every `500 ms` (`2 Hz`) in `manual`/`autonomous`, `1000 ms` (`1 Hz`) in `idle` (GPS field updates at `1 Hz` unless faster receiver selected), immediately on obstacle proximity warning or sensor fault, and on `telemetry.request`.
+- **How often it is sent:** Every `500 ms` (`2 Hz`) in `manual`/`autonomous`, `1000 ms` (`1 Hz`) in `standby` (GPS field updates at `1 Hz` unless faster receiver selected), immediately on obstacle proximity warning or sensor fault, and on `telemetry.request`.
 
 #### Example
 

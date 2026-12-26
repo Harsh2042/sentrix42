@@ -43,10 +43,10 @@ test('pretend-rover enforces standby, speed limit, 300ms lease stop, monitoring,
       throw new Error(`Ack timeout for ${type}`);
     };
 
-    // Starts in standby (idle)
+    // Starts in standby
     await send('telemetry.request', { streams: ['system', 'motors'] });
     await wait(100);
-    assert.equal(telemetry.system.mode, 'idle');
+    assert.equal(telemetry.system.mode, 'standby');
 
     // Rejects move in standby
     const mStandby = await send('control.move', { direction: 'forward', speed_pct: 20, lease_ms: 300 });
@@ -85,7 +85,7 @@ test('pretend-rover enforces standby, speed limit, 300ms lease stop, monitoring,
     assert.equal(mEm.payload.error_code, 'ESTOP_ACTIVE');
     const rReset = await send('control.estop_reset', { confirm: true });
     assert.equal(rReset.payload.status, 'accepted');
-    assert.equal(rReset.payload.result.mode, 'idle');
+    assert.equal(rReset.payload.result.mode, 'standby');
   } finally {
     if (ws) try { ws.close(); } catch {}
     rover.kill();

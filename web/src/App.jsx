@@ -80,7 +80,7 @@ function AuthenticatedShell() {
 
   const rawMode = sysMeta.entry?.data?.mode;
   const displayMode =
-    rawMode === 'idle'
+    rawMode === 'standby'
       ? 'Standby'
       : rawMode === 'manual'
         ? 'Manual'

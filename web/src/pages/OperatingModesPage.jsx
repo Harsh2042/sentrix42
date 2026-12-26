@@ -29,7 +29,7 @@ import {
 
 const MODE_DEFS = [
   {
-    id: 'idle',
+    id: 'standby',
     label: 'Standby',
     summary: 'No movement. Rover is ready and waiting for mode selection.',
     movement: 'No movement',
@@ -76,7 +76,7 @@ const MODE_DEFS = [
 
 function formatModeName(mode) {
   switch (mode) {
-    case 'idle':
+    case 'standby':
       return 'Standby';
     case 'manual':
       return 'Manual';

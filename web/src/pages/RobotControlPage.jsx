@@ -414,7 +414,7 @@ export function RobotControlPage({ page, headingRef }) {
   }
   if (canRoleControl && controlStatus.isOwner && !emergencyLatched && !canDriveInMode) {
     lockReasons.push(
-      rawMode === 'idle'
+      rawMode === 'standby'
         ? 'Mode is Standby — switch to Manual or Assisted to drive'
         : rawMode === 'monitoring'
           ? 'Mode is Monitoring (no movement)'
@@ -619,7 +619,7 @@ export function RobotControlPage({ page, headingRef }) {
     stopHold(false);
     const reply = await conn.setMode(
       targetMode,
-      targetMode === 'idle' ? 'Switched to Standby' : 'Switched to Manual'
+      targetMode === 'standby' ? 'Switched to Standby' : 'Switched to Manual'
     );
     setLastMoveInfo(reply);
   }
@@ -789,7 +789,7 @@ export function RobotControlPage({ page, headingRef }) {
               <strong className="text-ink">
                 {emergencyLatched
                   ? 'Emergency'
-                  : rawMode === 'idle'
+                  : rawMode === 'standby'
                     ? 'Standby'
                     : rawMode || 'Unknown'}
               </strong>
@@ -804,10 +804,10 @@ export function RobotControlPage({ page, headingRef }) {
             <button
               type="button"
               disabled={modeSwitchDisabled}
-              aria-pressed={!emergencyLatched && rawMode === 'idle'}
-              onClick={() => handleSwitchMode('idle')}
+              aria-pressed={!emergencyLatched && rawMode === 'standby'}
+              onClick={() => handleSwitchMode('standby')}
               className={`min-h-11 rounded-md border-2 px-4 py-2 text-sm font-bold cursor-pointer disabled:cursor-not-allowed disabled:opacity-50 ${
-                !emergencyLatched && rawMode === 'idle'
+                !emergencyLatched && rawMode === 'standby'
                   ? 'border-accent bg-accent text-on-solid'
                   : 'border-border-strong bg-surface text-ink hover:bg-surface-subtle'
               }`}

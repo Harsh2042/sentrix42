@@ -335,7 +335,7 @@ function setRoverLinkState(nextState) {
 
 function getCurrentModeForHistory() {
   if (getEmergencyState().estopLatched) return 'emergency';
-  return latestTelemetry.get('telemetry.system')?.mode || 'idle';
+  return latestTelemetry.get('telemetry.system')?.mode || 'standby';
 }
 
 function rejectPendingOnRoverLoss() {
@@ -627,7 +627,7 @@ function handleRoverMessage(rawData) {
           errorCode: msg.payload?.error_code || null,
           reason:
             msg.payload?.status === 'accepted'
-              ? `Rover confirmed switch to ${pending.targetMode === 'idle' ? 'Standby' : pending.targetMode}.`
+              ? `Rover confirmed switch to ${pending.targetMode === 'standby' ? 'Standby' : pending.targetMode}.`
               : msg.payload?.error_message || 'Rejected by rover.',
           source: 'rover',
         });
@@ -641,7 +641,7 @@ function handleRoverMessage(rawData) {
             username: pending.client?.username || null,
             role: pending.client?.role || null,
             fromMode: 'emergency',
-            toMode: 'idle',
+            toMode: 'standby',
             status: 'accepted',
             errorCode: null,
             reason: 'Emergency reset confirmed by rover; returned to Standby.',

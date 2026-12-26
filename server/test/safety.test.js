@@ -125,7 +125,7 @@ test('full safety suite: speed limit, estop latch, 300ms stop, RBAC, single driv
     // 3. Starts in standby; no movement in standby or monitoring
     await op1Ws.send('telemetry.request', { streams: ['system', 'motors'] });
     await wait(100);
-    assert.equal(op1Ws.telemetry.system.mode, 'idle');
+    assert.equal(op1Ws.telemetry.system.mode, 'standby');
     assert.equal((await op1Ws.send('control.move', { direction: 'forward', speed_pct: 20, lease_ms: 300 })).payload.error_code, 'INVALID_MODE');
     assert.equal((await op1Ws.send('mode.set', { mode: 'monitoring' })).payload.status, 'accepted');
     assert.equal((await op1Ws.send('control.move', { direction: 'forward', speed_pct: 20, lease_ms: 300 })).payload.error_code, 'INVALID_MODE');
@@ -178,6 +178,8 @@ test('full safety suite: speed limit, estop latch, 300ms stop, RBAC, single driv
     assert.equal((await viewWs.send('control.estop', { reason: 'operator_estop' })).payload.status, 'accepted');
     assert.equal((await op1Ws.send('control.move', { direction: 'forward', speed_pct: 20, lease_ms: 300 })).payload.error_code, 'ESTOP_ACTIVE');
     assert.equal((await viewWs.send('control.estop_reset', { confirm: true })).payload.error_code, 'UNAUTHORIZED');
+    const emAfterViewerReset = await (await fetch(`${BASE}/api/emergency/status`, { headers: { Cookie: viewCookie } })).json();
+    assert.equal(emAfterViewerReset.estopLatched, true, 'Viewer reset must be refused and keep E-stop latched');
     await fetch(`${SIM}/sim/faults`, {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ lostConnection: true }),

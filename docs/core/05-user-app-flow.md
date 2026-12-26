@@ -19,7 +19,7 @@ flowchart TD
 
 ## 2. Normal Driving Flow (One Tab Only)
 
-1. Rover starts in `Standby` (`idle`). Driving buttons, joystick, and slider are disabled.
+1. Rover starts in `Standby` (`standby`). Driving buttons, joystick, and slider are disabled.
 2. Operator/Admin opens **Robot Control** in Tab 1 and clicks **Take Control** (`POST /api/control/take` with `X-Sentrix-Tab-Id`).
 3. If Tab 2 (same or different user) opens Robot Control, Tab 2 sees `LOCKED`, disabled `Take Control`, disabled drive controls, and still has an enabled **Emergency Stop** button.
 4. Tab 1 switches mode to `Manual` (`mode.set`).
@@ -45,7 +45,7 @@ flowchart TD
     E --> F
     F -->|Reload F5| F
     F -->|Admin/Operator opens Reset modal + checks confirm| G["control.estop_reset confirm:true"]
-    G --> H["Returns to Standby (idle); nothing moves"]
+    G --> H["Returns to Standby (standby); nothing moves"]
 ```
 
 ## 4. Navigation & Placeholder Flow
