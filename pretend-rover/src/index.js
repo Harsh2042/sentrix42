@@ -233,9 +233,9 @@ function buildBatteryPayload() {
   };
 }
 
-function buildMotorsPayload() {
-  const now = Date.now();
-  const moving = simState.speedPct > 0 && simState.leaseExpiresAt > now && !simState.estopLatched;
+function computeMotorOutputs(now = Date.now()) {
+  const remaining = Math.max(0, simState.leaseExpiresAt - now);
+  const moving = simState.speedPct > 0 && remaining > 0 && !simState.estopLatched;
   const leftSign =
     simState.direction === 'backward' || simState.direction === 'pivot_left' ? -1 : 1;
   const rightSign =
@@ -246,6 +246,19 @@ function buildMotorsPayload() {
   const rightDuty = moving
     ? Math.round(simState.speedPct * rightSign * (simState.direction === 'right' ? 0.5 : 1))
     : 0;
+  return {
+    moving,
+    remaining,
+    leftDuty,
+    rightDuty,
+    commandedDirection: moving ? simState.direction : 'none',
+    commandedSpeedPct: moving ? simState.speedPct : 0,
+  };
+}
+
+function buildMotorsPayload() {
+  const { moving, leftDuty, rightDuty, commandedDirection, commandedSpeedPct } =
+    computeMotorOutputs();
 
   if (moving) {
     simState.leftTicks += Math.round(leftDuty * 0.8);
@@ -257,8 +270,8 @@ function buildMotorsPayload() {
   return {
     enabled: !simState.estopLatched,
     estop_cut: simState.estopLatched || simState.physicalEstopEngaged,
-    commanded_direction: moving ? simState.direction : 'none',
-    commanded_speed_pct: moving ? simState.speedPct : 0,
+    commanded_direction: commandedDirection,
+    commanded_speed_pct: commandedSpeedPct,
     brake_active: !moving || simState.brakeActive,
     channels: [
       {
@@ -773,11 +786,19 @@ function triggerTemporaryDrop(durationMs = 5000) {
 }
 
 function getSimStatus() {
+  const { remaining, leftDuty, rightDuty, commandedDirection, commandedSpeedPct } =
+    computeMotorOutputs();
   return {
     simulated: true,
     connected: Boolean(activeSocket && activeSocket.readyState === activeSocket.OPEN),
     wsPath: WS_PATH,
     mode: simState.mode,
+    estopLatched: simState.estopLatched,
+    direction: commandedDirection,
+    commandedSpeedPct,
+    leftDutyPct: leftDuty,
+    rightDutyPct: rightDuty,
+    activeLeaseRemainingMs: Math.min(500, remaining),
     hasEncoders: simState.hasEncoders,
     hasMotorCurrent: simState.hasMotorCurrent,
     hasMotorTemp: simState.hasMotorTemp,
