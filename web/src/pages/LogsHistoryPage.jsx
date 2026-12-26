@@ -1,7 +1,43 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Download, RefreshCw, Search, Settings } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+import { IS_SIMULATED } from '../context/RoverConnectionContext';
 import { EmptyBox, ErrorBox, LoadingBox, UnavailableBox } from '../components/StateBox';
+
+const SIMULATED_SOURCES = new Set([
+  'rover',
+  'esp32',
+  'motors',
+  'sensors',
+  'battery',
+  'camera',
+  'ai',
+  'network',
+]);
+
+const SIMULATED_PARTS = new Set([
+  'esp32',
+  'motors',
+  'sensors',
+  'battery',
+  'camera',
+  'ai',
+  'network',
+]);
+
+function SimBadge() {
+  if (!IS_SIMULATED) return null;
+  return (
+    <span className="inline-flex items-center rounded border border-stale-border bg-stale-bg px-1.5 py-0.5 text-[11px] font-bold uppercase tracking-wide text-stale-ink">
+      Simulated
+    </span>
+  );
+}
+
+function isSimulatedRow(row) {
+  if (!IS_SIMULATED || !row) return false;
+  return SIMULATED_SOURCES.has(row.source) || SIMULATED_PARTS.has(row.part);
+}
 
 const CATEGORIES = [
   'lifecycle',
@@ -164,13 +200,16 @@ export function LogsHistoryPage({ page, headingRef }) {
             <Icon className="h-5 w-5" />
           </div>
           <div>
-            <h1
-              ref={headingRef}
-              tabIndex={-1}
-              className="text-2xl font-bold tracking-tight text-ink focus:outline-none"
-            >
-              {page.title}
-            </h1>
+            <div className="flex flex-wrap items-center gap-2">
+              <h1
+                ref={headingRef}
+                tabIndex={-1}
+                className="text-2xl font-bold tracking-tight text-ink focus:outline-none"
+              >
+                {page.title}
+              </h1>
+              <SimBadge />
+            </div>
             <p className="text-sm text-ink-muted">
               SQLite server log · Single time format: <strong>ISO-8601 UTC</strong> · No passwords or unneeded personal data.
             </p>
@@ -350,7 +389,12 @@ export function LogsHistoryPage({ page, headingRef }) {
                         </td>
                         <td className="py-2 pr-3 text-ink">{row.category}</td>
                         <td className="py-2 pr-3 text-ink">{row.part}</td>
-                        <td className="py-2 pr-3 text-ink-muted">{row.source}</td>
+                        <td className="py-2 pr-3 text-ink-muted">
+                          <span className="inline-flex flex-wrap items-center gap-1.5">
+                            <span>{row.source}</span>
+                            {isSimulatedRow(row) && <SimBadge />}
+                          </span>
+                        </td>
                         <td className="py-2 pr-3 text-ink-muted">{row.sessionId || '—'}</td>
                         <td className="py-2 font-sans text-ink">{row.description}</td>
                       </tr>

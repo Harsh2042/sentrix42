@@ -107,6 +107,7 @@ function PartHealthCard({
   errorText,
   lastGoodAt,
   tempC,
+  simulated = false,
   extra = [],
 }) {
   const st = HEALTH_STYLE[healthState] || HEALTH_STYLE.unknown;
@@ -122,12 +123,15 @@ function PartHealthCard({
           <PartIcon className="h-4.5 w-4.5 shrink-0" aria-hidden="true" />
           {name}
         </h3>
-        <span
-          className={`inline-flex items-center gap-1 rounded border px-2 py-0.5 text-[11px] font-extrabold uppercase tracking-wide ${st.pill}`}
-        >
-          <BadgeIcon className="h-3.5 w-3.5" aria-hidden="true" />
-          {st.label}
-        </span>
+        <div className="flex flex-wrap items-center justify-end gap-1.5">
+          {simulated && <SimBadge />}
+          <span
+            className={`inline-flex items-center gap-1 rounded border px-2 py-0.5 text-[11px] font-extrabold uppercase tracking-wide ${st.pill}`}
+          >
+            <BadgeIcon className="h-3.5 w-3.5" aria-hidden="true" />
+            {st.label}
+          </span>
+        </div>
       </div>
 
       <dl className="grid grid-cols-2 gap-x-3 gap-y-2 text-xs">
@@ -460,6 +464,7 @@ export function SystemHealthPage({ page, headingRef }) {
           name="ESP32 Controller"
           icon={Cpu}
           healthState={espHealth}
+          simulated={IS_SIMULATED}
           connectionStateText={roverConnected ? 'Online' : 'Offline'}
           ageMs={sysMeta.ageMs}
           errorText={sData?.error_code || null}
@@ -477,6 +482,7 @@ export function SystemHealthPage({ page, headingRef }) {
           name="Motor Driver"
           icon={Cog}
           healthState={motorHealth}
+          simulated={IS_SIMULATED}
           connectionStateText={motorMeta.entry ? (motorMeta.stale ? 'Stale' : 'Reporting') : 'No Data'}
           ageMs={motorMeta.ageMs}
           errorText={
@@ -496,6 +502,7 @@ export function SystemHealthPage({ page, headingRef }) {
           name="Sensors"
           icon={Radar}
           healthState={sensorHealth}
+          simulated={IS_SIMULATED}
           connectionStateText={sensorMeta.entry ? (sensorMeta.stale ? 'Stale' : 'Reporting') : 'No Data'}
           ageMs={sensorMeta.ageMs}
           errorText={sensorMeta.entry?.data?.error_code || null}
@@ -511,6 +518,7 @@ export function SystemHealthPage({ page, headingRef }) {
           name="Camera"
           icon={Camera}
           healthState={camHealth}
+          simulated={IS_SIMULATED}
           connectionStateText={camMeta.entry ? (camMeta.stale ? 'Stale' : camMeta.entry.data.status) : 'No Data'}
           ageMs={camMeta.ageMs}
           errorText={camMeta.entry?.data?.error_code || null}
@@ -526,6 +534,7 @@ export function SystemHealthPage({ page, headingRef }) {
           name="AI Computer"
           icon={BrainCircuit}
           healthState={aiHealth}
+          simulated={IS_SIMULATED}
           connectionStateText={
             aiHealth === 'not_installed'
               ? 'Not Installed'
