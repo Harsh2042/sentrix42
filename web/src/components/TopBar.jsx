@@ -136,7 +136,7 @@ export function TopBar({
         </div>
 
         {/* Right: alerts, account actions, disabled E-Stop */}
-        <div className="order-2 flex shrink-0 flex-wrap items-center gap-2 xl:order-3">
+        <div className="order-2 flex w-full max-w-full flex-wrap items-center gap-2 sm:w-auto xl:order-3">
           <button
             type="button"
             onClick={onOpenAlerts}
@@ -178,7 +178,7 @@ export function TopBar({
             type="button"
             onClick={onEmergencyStop}
             aria-label="Emergency Stop — sends control.estop immediately"
-            className="inline-flex min-h-12 min-w-44 items-center justify-center gap-2 rounded-lg border-2 border-danger-border-strong bg-danger-solid px-5 py-2 text-sm font-extrabold uppercase tracking-wide text-on-solid shadow-sm transition-colors hover:bg-danger-solid-hover active:bg-danger-solid-active cursor-pointer"
+            className="inline-flex min-h-12 min-w-0 flex-1 items-center justify-center gap-2 rounded-lg border-2 border-danger-border-strong bg-danger-solid px-3 py-2 text-sm font-extrabold uppercase tracking-wide text-on-solid shadow-sm transition-colors hover:bg-danger-solid-hover active:bg-danger-solid-active cursor-pointer sm:min-w-44 sm:flex-none sm:px-5"
           >
             <OctagonX className="h-5 w-5 shrink-0" aria-hidden="true" />
             <span>Emergency Stop</span>
