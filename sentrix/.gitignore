@@ -1,0 +1,18 @@
+# Secrets
+.env
+secrets.h
+
+# Installed packages and build output
+node_modules/
+dist/
+.venv/
+__pycache__/
+.pio/
+
+# Database and camera footage
+*.db
+media/
+
+# System files
+.DS_Store
+Thumbs.db
