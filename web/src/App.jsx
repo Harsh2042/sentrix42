@@ -154,6 +154,7 @@ function AuthenticatedShell() {
           onOpenMobileMenu={handleOpenMobile}
           onOpenAlerts={handleOpenAlerts}
           onOpenChangePassword={handleOpenChangePassword}
+          disableChangePassword={IS_DEMO_MODE}
           onLogout={logout}
           onEmergencyStop={handleEmergencyStop}
           emergencyLatched={emergencyLatched}

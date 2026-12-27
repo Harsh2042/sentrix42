@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { KeyRound, LogOut, RefreshCw, ShieldAlert, UserPlus } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+import { IS_DEMO_MODE } from '../lib/demoRuntime';
 import { EmptyBox, ErrorBox, LoadingBox, UnavailableBox } from '../components/StateBox';
 
 const ROLES = ['Viewer', 'Operator', 'Admin'];
@@ -187,10 +188,12 @@ export function SecurityPage({ page, headingRef, onOpenChangePassword }) {
           <button
             type="button"
             onClick={onOpenChangePassword}
-            className="inline-flex min-h-10 items-center gap-2 rounded-md border border-accent bg-surface px-3 py-2 text-sm font-semibold text-accent hover:bg-loading-bg cursor-pointer"
+            disabled={IS_DEMO_MODE}
+            title={IS_DEMO_MODE ? 'Password changes are disabled in Demo Mode' : undefined}
+            className="inline-flex min-h-10 items-center gap-2 rounded-md border border-accent bg-surface px-3 py-2 text-sm font-semibold text-accent hover:bg-loading-bg cursor-pointer disabled:cursor-not-allowed disabled:opacity-50"
           >
             <KeyRound className="h-4 w-4" aria-hidden="true" />
-            Change Password
+            {IS_DEMO_MODE ? 'Change Password (Disabled in Demo)' : 'Change Password'}
           </button>
           <button
             type="button"

@@ -267,3 +267,16 @@ test('Demo Mode alerts include raisedAt, acknowledgedBy, and resolvedBy fields',
   assert.match(src, /al\.resolvedBy\s*=\s*currentUser\.username/);
   assert.doesNotMatch(src, /existing\.time/);
 });
+
+test('Demo Mode supports POST /api/users safely and disables Change Password buttons', () => {
+  const demo = fs.readFileSync(new URL('../src/lib/demoRuntime.js', import.meta.url), 'utf8');
+  const topBar = fs.readFileSync(new URL('../src/components/TopBar.jsx', import.meta.url), 'utf8');
+  const sec = fs.readFileSync(new URL('../src/pages/SecurityPage.jsx', import.meta.url), 'utf8');
+  const app = fs.readFileSync(new URL('../src/App.jsx', import.meta.url), 'utf8');
+
+  assert.match(demo, /p === '\/api\/users' && method === 'POST'/);
+  assert.match(demo, /status.*201|jsonRes\(\{ user: created \}, 201\)/);
+  assert.match(topBar, /disabled=\{disableChangePassword\}/);
+  assert.match(app, /disableChangePassword=\{IS_DEMO_MODE\}/);
+  assert.match(sec, /disabled=\{IS_DEMO_MODE\}/);
+});

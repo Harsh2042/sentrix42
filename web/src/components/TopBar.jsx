@@ -56,6 +56,7 @@ export function TopBar({
   onOpenMobileMenu,
   onOpenAlerts,
   onOpenChangePassword,
+  disableChangePassword = false,
   onLogout,
   onEmergencyStop,
   emergencyLatched = false,
@@ -156,9 +157,10 @@ export function TopBar({
           <button
             type="button"
             onClick={onOpenChangePassword}
-            aria-label="Change password"
-            title="Change password"
-            className="inline-flex h-10 w-10 items-center justify-center rounded-md border border-border-strong bg-surface text-ink hover:bg-surface-subtle cursor-pointer"
+            disabled={disableChangePassword}
+            aria-label={disableChangePassword ? 'Change password (disabled in Demo Mode)' : 'Change password'}
+            title={disableChangePassword ? 'Password changes are disabled in Demo Mode' : 'Change password'}
+            className="inline-flex h-10 w-10 items-center justify-center rounded-md border border-border-strong bg-surface text-ink hover:bg-surface-subtle cursor-pointer disabled:cursor-not-allowed disabled:opacity-50"
           >
             <KeyRound className="h-4.5 w-4.5" aria-hidden="true" />
           </button>

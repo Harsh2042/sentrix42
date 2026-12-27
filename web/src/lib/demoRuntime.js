@@ -194,6 +194,7 @@ export function installDemoRuntime() {
       logs: { retentionDays: 30, updatedAt: null, updatedBy: null, note: 'Demo browser setting.' },
       camera: { cameraUrl: '', viewerAllowed: false, updatedAt: null, updatedBy: null },
     },
+    users: Object.values(DEMO_USERS).map((u) => ({ ...u, createdAt: startedAt, passwordChangedAt: null })),
     alerts: [],
     modeHistory: [
       {
@@ -822,7 +823,33 @@ export function installDemoRuntime() {
     const tabId = headers['X-Sentrix-Tab-Id'] || headers['x-sentrix-tab-id'] || 'demo-tab';
 
     if (p === '/api/auth/change-password') return jsonRes({ error: 'Password changes are disabled in Vercel Demo Mode.' }, 400);
-    if (p === '/api/users') return isAdmin ? jsonRes({ users: Object.values(DEMO_USERS) }) : jsonRes({ error: 'Admin only.' }, 403);
+    if (p === '/api/users' && method === 'POST') {
+      if (!isAdmin) return jsonRes({ error: 'Admin only.' }, 403);
+      const b = readBody();
+      const uname = typeof b.username === 'string' ? b.username.trim() : '';
+      const urole = b.role;
+      if (!/^[A-Za-z0-9._-]{3,32}$/.test(uname)) {
+        return jsonRes({ error: 'Username must be 3–32 characters (letters, numbers, ., _, -).' }, 400);
+      }
+      if (!['Admin', 'Operator', 'Viewer'].includes(urole)) {
+        return jsonRes({ error: 'Role must be Admin, Operator, or Viewer.' }, 400);
+      }
+      if (state.users.some((u) => u.username.toLowerCase() === uname.toLowerCase())) {
+        return jsonRes({ error: `Username "${uname}" already exists.` }, 409);
+      }
+      // Demo mode never stores passwords.
+      const created = {
+        id: `demo-u-${state.users.length + 1}`,
+        username: uname,
+        role: urole,
+        createdAt: Date.now(),
+        passwordChangedAt: null,
+      };
+      state.users.push(created);
+      pushLog({ category: 'operator', part: 'server', source: 'demo', level: 'info', description: `Demo user created: ${uname} (${urole}, no password stored).` });
+      return jsonRes({ user: created }, 201);
+    }
+    if (p === '/api/users') return isAdmin ? jsonRes({ users: state.users }) : jsonRes({ error: 'Admin only.' }, 403);
     if (p === '/api/audit') return isAdmin ? jsonRes({ entries: state.audit }) : jsonRes({ error: 'Admin only.' }, 403);
 
     if (p === '/api/control/status') {
