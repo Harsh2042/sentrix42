@@ -375,3 +375,114 @@ test('two tabs with the same login: only one tab may drive; other tab can watch 
     fs.rmSync(tempDir, { recursive: true, force: true });
   }
 });
+
+test('6-mode movement matrix: only manual and assisted allow control.move; autonomous denied', async () => {
+  const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'sentrix2-modes-'));
+  const admPw = crypto.randomBytes(12).toString('base64url');
+  const ROVER_PORT = '4194';
+  const SERVER_PORT = '3194';
+  const BASE = `http://127.0.0.1:${SERVER_PORT}`;
+  const SIM = `http://127.0.0.1:${ROVER_PORT}`;
+  const serverEnv = {
+    ...process.env,
+    DATA_DIR: tempDir,
+    PORT: SERVER_PORT,
+    ROVER_URL: `ws://127.0.0.1:${ROVER_PORT}/ws/rover`,
+    ROVER_MAX_SPEED_PCT: '80',
+  };
+
+  let rover, server, ws;
+  try {
+    const setup = spawnSync(process.execPath, ['src/setup-admin.js'], {
+      env: { ...serverEnv, ADMIN_USERNAME: 'adm_modes', ADMIN_PASSWORD: admPw },
+      encoding: 'utf8',
+    });
+    assert.equal(setup.status, 0, setup.stderr);
+
+    rover = spawn(process.execPath, ['../pretend-rover/src/index.js'], {
+      env: { ...process.env, PORT: ROVER_PORT, MAX_SPEED_PCT: '80' },
+      stdio: 'ignore',
+    });
+    server = spawn(process.execPath, ['src/index.js'], { env: serverEnv, stdio: 'ignore' });
+    await wait(1200);
+
+    const cookie = getCookie(await fetch(`${BASE}/api/auth/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ username: 'adm_modes', password: admPw }),
+    }));
+    const tabId = 'mode-matrix-tab1';
+    assert.equal(
+      (await fetch(`${BASE}/api/control/take`, { method: 'POST', headers: { Cookie: cookie, 'X-Sentrix-Tab-Id': tabId } })).status,
+      200
+    );
+
+    ws = new WebSocket(`ws://127.0.0.1:${SERVER_PORT}/ws/client?tabId=${tabId}`, {
+      headers: { Cookie: cookie },
+    });
+    const acks = new Map();
+    let seq = 0;
+    await new Promise((resolve, reject) => {
+      ws.once('open', resolve);
+      ws.once('error', reject);
+    });
+    ws.on('message', (buf) => {
+      const m = JSON.parse(buf.toString('utf8'));
+      if (m.type === 'command.ack' && m.request_id) acks.set(m.request_id, m.payload);
+    });
+    const send = async (type, payload) => {
+      seq += 1;
+      const reqId = `mm-${seq}-${Date.now().toString(36)}`;
+      ws.send(JSON.stringify({
+        version: '1.0', type, seq, timestamp: Date.now(),
+        source: 'web_app', target: 'rover', request_id: reqId, payload,
+      }));
+      const end = Date.now() + 2000;
+      while (Date.now() < end) {
+        if (acks.has(reqId)) return acks.get(reqId);
+        await wait(15);
+      }
+      throw new Error(`Ack timeout for ${type}`);
+    };
+
+    // Only manual and assisted allow movement.
+    const expected = [
+      ['standby', 'rejected', 'INVALID_MODE', 0],
+      ['manual', 'accepted', null, 20],
+      ['monitoring', 'rejected', 'INVALID_MODE', 0],
+      ['assisted', 'accepted', null, 20],
+      ['diagnostic', 'rejected', 'INVALID_MODE', 0],
+    ];
+    for (const [mode, moveStatus, moveErr, expectedDuty] of expected) {
+      assert.equal((await send('mode.set', { mode })).status, 'accepted', `enter ${mode}`);
+      const mv = await send('control.move', { direction: 'forward', speed_pct: 20, lease_ms: 300 });
+      assert.equal(mv.status, moveStatus, `control.move in ${mode}`);
+      assert.equal(mv.error_code, moveErr, `error_code in ${mode}`);
+      const st = await (await fetch(`${SIM}/sim/status`)).json();
+      assert.equal(st.leftDutyPct, expectedDuty, `leftDutyPct in ${mode}`);
+      assert.equal(st.rightDutyPct, expectedDuty, `rightDutyPct in ${mode}`);
+      if (moveStatus === 'accepted') {
+        assert.equal((await send('control.stop', { reason: 'operator_button' })).status, 'accepted');
+      }
+    }
+
+    // Emergency is entered via control.estop (not mode.set) and rejects movement.
+    assert.equal((await send('mode.set', { mode: 'emergency' })).error_code, 'INVALID_MODE');
+    assert.equal((await send('control.estop', { reason: 'operator_estop' })).status, 'accepted');
+    assert.equal((await send('control.move', { direction: 'forward', speed_pct: 20, lease_ms: 300 })).error_code, 'ESTOP_ACTIVE');
+    const stEm = await (await fetch(`${SIM}/sim/status`)).json();
+    assert.equal(stEm.estopLatched, true);
+    assert.equal(stEm.leftDutyPct, 0);
+    assert.equal(stEm.rightDutyPct, 0);
+
+    // Autonomous is future-only and denied after reset.
+    assert.equal((await send('control.estop_reset', { confirm: true })).status, 'accepted');
+    assert.equal((await send('mode.set', { mode: 'autonomous' })).error_code, 'MODE_TRANSITION_DENIED');
+  } finally {
+    if (ws) try { ws.close(); } catch {}
+    if (server) server.kill();
+    if (rover) rover.kill();
+    await wait(300);
+    fs.rmSync(tempDir, { recursive: true, force: true });
+  }
+});
