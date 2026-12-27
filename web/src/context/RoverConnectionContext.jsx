@@ -1,5 +1,8 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import {
+  isEpochTimestamp,
+} from '../lib/telemetryRates';
+import {
   getStaleThresholdMs,
   STALE_AFTER_MS,
   STREAM_STALE_AFTER_MS,
@@ -89,21 +92,61 @@ export function RoverConnectionProvider({ children }) {
     function getSensorMeta(subKey) {
       const entry = snapshot.streams.sensors;
       const thresholdMs = getStaleThresholdMs(subKey);
-      const receivedAt = snapshot.sensorSubUpdatedAt?.[subKey] ?? entry?.receivedAt ?? null;
-      const timestamp = snapshot.sensorSubMsgTs?.[subKey] ?? entry?.timestamp ?? null;
-      if (!entry || receivedAt == null) {
+      // NEVER fall back to entry.receivedAt when updated_at_ms[subKey] is missing!
+      const receivedAt = snapshot.sensorSubUpdatedAt?.[subKey] ?? null;
+      const rawTs = snapshot.sensorSubMsgTs?.[subKey] ?? null;
+      const missingTimestamp = Boolean(snapshot.sensorSubMissing?.[subKey]);
+      const clockSynced = snapshot.streams.system?.data?.clock_synced;
+      if (!entry) {
         return {
           entry: null,
           timestamp: null,
+          displayTimestamp: null,
           receivedAt: null,
           ageMs: null,
           stale: false,
+          freshnessUnknown: false,
+          missingTimestamp: false,
+          clockIsUptime: false,
           staleAfterMs: thresholdMs,
         };
       }
+      if (receivedAt == null) {
+        return {
+          entry,
+          timestamp: null,
+          displayTimestamp: null,
+          receivedAt: null,
+          ageMs: null,
+          stale: false,
+          freshnessUnknown: true,
+          missingTimestamp,
+          clockIsUptime: false,
+          staleAfterMs: thresholdMs,
+        };
+      }
+      const clockIsUptime = rawTs != null && !isEpochTimestamp(rawTs);
+      // When ESP32 runs on monotonic millis() without an internet clock (or clock_synced === false),
+      // display the browser receipt wall-clock time instead of 1970-01-01.
+      const displayTimestamp =
+        rawTs != null && isEpochTimestamp(rawTs) && clockSynced !== false
+          ? rawTs
+          : receivedAt;
       const ageMs = Math.max(0, nowMs - receivedAt);
       const stale = thresholdMs !== null && ageMs > thresholdMs;
-      return { entry, timestamp, receivedAt, ageMs, stale, staleAfterMs: thresholdMs };
+      return {
+        entry,
+        timestamp: displayTimestamp,
+        displayTimestamp,
+        rawTimestamp: rawTs,
+        receivedAt,
+        ageMs,
+        stale,
+        freshnessUnknown: false,
+        missingTimestamp,
+        clockIsUptime,
+        staleAfterMs: thresholdMs,
+      };
     }
 
     return {

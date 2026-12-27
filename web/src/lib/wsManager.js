@@ -1,6 +1,7 @@
 import {
   computeStaleAfterMs,
   getStaleThresholdMs,
+  resolveSensorSubTimestamps,
   STALE_MIN_MS,
   STREAM_STALE_AFTER_MS,
   TELEMETRY_INTERVAL_MS,
@@ -161,6 +162,12 @@ class RoverWsManager {
         ir: null,
         gps: null,
         temperature: null,
+      },
+      sensorSubMissing: {
+        ultrasonic: false,
+        ir: false,
+        gps: false,
+        temperature: false,
       },
       lastGoodAt: createEmptyLastGood(),
       history: createEmptyHistory(),
@@ -941,44 +948,41 @@ class RoverWsManager {
           }
 
           // Track independent sample times for ultrasonic (100 ms), IR (change + 1 s),
-          // GPS (1 s), and temperature (2 s) so a fast ultrasonic packet never masks a
-          // stalled temperature/GPS/IR reading.
-          const subTimes = msg.payload?.updated_at_ms;
-          const prevSubAt = this.state.sensorSubUpdatedAt;
-          const prevSubMsgTs = this.state.sensorSubMsgTs;
-          const nextSubAt = { ...prevSubAt };
-          const nextSubMsgTs = { ...prevSubMsgTs };
-          let tempRefreshed = false;
-          for (const key of ['ultrasonic', 'ir', 'gps', 'temperature']) {
-            const rawTs = subTimes?.[key];
-            if (typeof rawTs === 'number' && Number.isFinite(rawTs)) {
-              if (rawTs !== prevSubMsgTs[key]) {
-                nextSubMsgTs[key] = rawTs;
-                nextSubAt[key] = receivedAt;
-                if (key === 'temperature') tempRefreshed = true;
-              }
-            } else {
-              // Backward compatibility if an older firmware omits updated_at_ms.
-              nextSubMsgTs[key] = msg.timestamp;
-              nextSubAt[key] = receivedAt;
-              if (key === 'temperature') tempRefreshed = true;
-            }
-          }
+          // GPS (1 s), and temperature (2 s) for both Unix epoch ms and ESP32 monotonic
+          // uptime ms (no internet clock required). Missing updated_at_ms NEVER falls back
+          // to packet arrival time so a dead sensor can never look fresh.
+          const {
+            nextSubAt,
+            nextSubMsgTs,
+            nextSubMissing,
+            refreshedKeys,
+          } = resolveSensorSubTimestamps({
+            subTimes: msg.payload?.updated_at_ms,
+            prevSubAt: this.state.sensorSubUpdatedAt,
+            prevSubMsgTs: this.state.sensorSubMsgTs,
+            prevSubMissing: this.state.sensorSubMissing,
+            receivedAt,
+          });
+          const tempRefreshed = refreshedKeys.includes('temperature');
+          const ultraRefreshed = refreshedKeys.includes('ultrasonic');
           extraPatch.sensorSubUpdatedAt = nextSubAt;
           extraPatch.sensorSubMsgTs = nextSubMsgTs;
+          extraPatch.sensorSubMissing = nextSubMissing;
 
           nextHistory = {
             ...this.state.history,
-            sensor: [
-              ...this.state.history.sensor,
-              {
-                t: msg.timestamp,
-                value: ultra?.valid !== false && typeof dist === 'number' && Number.isFinite(dist) ? dist : null,
-              },
-            ].slice(-MAX_HISTORY_POINTS),
+            sensor: ultraRefreshed
+              ? [
+                  ...this.state.history.sensor,
+                  {
+                    t: receivedAt,
+                    value: ultra?.valid !== false && typeof dist === 'number' && Number.isFinite(dist) ? dist : null,
+                  },
+                ].slice(-MAX_HISTORY_POINTS)
+              : this.state.history.sensor,
             temperature:
               tempRefreshed && typeof envTemp === 'number' && Number.isFinite(envTemp)
-                ? [...this.state.history.temperature, { t: nextSubMsgTs.temperature ?? msg.timestamp, value: envTemp }].slice(-MAX_HISTORY_POINTS)
+                ? [...this.state.history.temperature, { t: receivedAt, value: envTemp }].slice(-MAX_HISTORY_POINTS)
                 : this.state.history.temperature,
             irEvents: nextIrEvents,
           };

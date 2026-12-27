@@ -124,10 +124,10 @@ test('pretend-rover emits telemetry at configured cadences and immediate IR/aler
         times.sensors.push(now);
         const u = msg.payload?.updated_at_ms;
         if (u) {
-          if (u.ultrasonic) subSeen.ultrasonic.add(u.ultrasonic);
-          if (u.ir) subSeen.ir.add(u.ir);
-          if (u.gps) subSeen.gps.add(u.gps);
-          if (u.temperature) subSeen.temperature.add(u.temperature);
+          if (typeof u.ultrasonic === 'number') subSeen.ultrasonic.add(u.ultrasonic);
+          if (typeof u.ir === 'number') subSeen.ir.add(u.ir);
+          if (typeof u.gps === 'number') subSeen.gps.add(u.gps);
+          if (typeof u.temperature === 'number') subSeen.temperature.add(u.temperature);
         }
       }
     });

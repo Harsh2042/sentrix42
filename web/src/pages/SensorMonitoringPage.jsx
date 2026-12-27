@@ -7,6 +7,7 @@ import {
   CloudOff,
   Compass,
   FlaskConical,
+  HelpCircle,
   Radar,
   Thermometer,
   WifiOff,
@@ -95,6 +96,13 @@ const STATUS_STYLE = {
     pill: 'border-status-muted-border-500 bg-surface text-status-muted-ink-700',
     note: 'Sensor is not fitted or not reported by the rover.',
   },
+  unknown: {
+    badge: 'Unknown',
+    icon: HelpCircle,
+    card: 'border-dashed border-stale-border border-2 bg-stale-bg text-stale-ink',
+    pill: 'border-stale-border bg-surface text-stale-ink',
+    note: 'Sample timestamp missing — freshness cannot be verified.',
+  },
 };
 
 function SensorCard({
@@ -107,6 +115,8 @@ function SensorCard({
   statusNote,
   lastUpdateMs,
   ageMs,
+  clockIsUptime = false,
+  rawTimestamp = null,
   warningLimit,
   warningExplanation,
   supportsCalibration = false,
@@ -197,7 +207,10 @@ function SensorCard({
 
       {/* Last updated */}
       <p className="border-t border-current/20 pt-2 font-mono text-[11px] opacity-85">
-        Last updated: {lastUpdateMs ? `${formatTime(lastUpdateMs)} (${formatAge(ageMs)})` : 'Unavailable'}
+        Last updated:{' '}
+        {lastUpdateMs
+          ? `${formatTime(lastUpdateMs)} (${formatAge(ageMs)})${clockIsUptime && rawTimestamp != null ? ` · uptime ${(rawTimestamp / 1000).toFixed(1)}s` : ''}`
+          : 'Unknown'}
       </p>
     </article>
   );
@@ -259,6 +272,7 @@ export function SensorMonitoringPage({ page, headingRef }) {
   function resolveStatus({ present, valid = true, isFault = false, isWarning = false, meta }) {
     if (disconnected) return 'disconnected';
     if (!present || !meta.entry) return 'unavailable';
+    if (meta.freshnessUnknown) return 'unknown';
     if (meta.stale) return 'stale';
     if (isFault || !valid) return 'invalid';
     if (isWarning) return 'warning';
@@ -391,7 +405,7 @@ export function SensorMonitoringPage({ page, headingRef }) {
       {/* Distinct state legend */}
       <div className="flex flex-wrap items-center gap-2 text-xs" aria-label="Sensor state legend">
         <span className="font-semibold text-ink-muted">States:</span>
-        {['ok', 'warning', 'invalid', 'stale', 'disconnected', 'unavailable'].map((key) => {
+        {['ok', 'warning', 'invalid', 'stale', 'unknown', 'disconnected', 'unavailable'].map((key) => {
           const st = STATUS_STYLE[key];
           const StIcon = st.icon;
           return (
@@ -443,9 +457,17 @@ export function SensorMonitoringPage({ page, headingRef }) {
           }
           unit="m"
           status={ultraStatus}
-          statusNote={ultraStatus === 'stale' ? `No fresh update received within ${(ultraMeta.staleAfterMs ?? 2000) / 1000} seconds (rate: 100 ms).` : null}
-          lastUpdateMs={ultraMeta.timestamp}
+          statusNote={
+            ultraStatus === 'unknown'
+              ? 'Sample timestamp (updated_at_ms.ultrasonic) missing — freshness cannot be verified.'
+              : ultraStatus === 'stale'
+                ? `No fresh update received within ${(ultraMeta.staleAfterMs ?? 2000) / 1000} seconds (rate: 100 ms).`
+                : null
+          }
+          lastUpdateMs={ultraMeta.displayTimestamp}
           ageMs={ultraMeta.ageMs}
+          clockIsUptime={ultraMeta.clockIsUptime}
+          rawTimestamp={ultraMeta.rawTimestamp}
           warningLimit="< 0.50 m"
           warningExplanation="Alerts operator when an obstacle enters the caution zone (valid range: 0.05–4.0 m)."
         >
@@ -478,9 +500,17 @@ export function SensorMonitoringPage({ page, headingRef }) {
           }
           unit=""
           status={irStatus}
-          statusNote={irStatus === 'stale' ? `No fresh update received within ${(irMeta.staleAfterMs ?? 3000) / 1000} seconds (rate: on change + 1 s).` : null}
-          lastUpdateMs={irMeta.timestamp}
+          statusNote={
+            irStatus === 'unknown'
+              ? 'Sample timestamp (updated_at_ms.ir) missing — freshness cannot be verified.'
+              : irStatus === 'stale'
+                ? `No fresh update received within ${(irMeta.staleAfterMs ?? 3000) / 1000} seconds (rate: on change + 1 s).`
+                : null
+          }
+          lastUpdateMs={irMeta.displayTimestamp}
           ageMs={irMeta.ageMs}
+          clockIsUptime={irMeta.clockIsUptime}
+          rawTimestamp={irMeta.rawTimestamp}
           warningLimit="State = ON (Triggered)"
           warningExplanation="Digital obstacle/edge trip. Inspect path immediately when triggered."
           supportsCalibration
@@ -534,9 +564,17 @@ export function SensorMonitoringPage({ page, headingRef }) {
           }
           unit="°C"
           status={tempStatus}
-          statusNote={tempStatus === 'stale' ? `No fresh update received within ${(tempMeta.staleAfterMs ?? 6000) / 1000} seconds (rate: 2 s).` : null}
-          lastUpdateMs={tempMeta.timestamp}
+          statusNote={
+            tempStatus === 'unknown'
+              ? 'Sample timestamp (updated_at_ms.temperature) missing — freshness cannot be verified.'
+              : tempStatus === 'stale'
+                ? `No fresh update received within ${(tempMeta.staleAfterMs ?? 6000) / 1000} seconds (rate: 2 s).`
+                : null
+          }
+          lastUpdateMs={tempMeta.displayTimestamp}
           ageMs={tempMeta.ageMs}
+          clockIsUptime={tempMeta.clockIsUptime}
+          rawTimestamp={tempMeta.rawTimestamp}
           warningLimit="> 45.0 °C"
           warningExplanation="High electronics temperature risks throttling or hardware damage (final limit TBD)."
         >
@@ -599,9 +637,17 @@ export function SensorMonitoringPage({ page, headingRef }) {
             }
             unit=""
             status={gpsStatus}
-            statusNote={gpsStatus === 'stale' ? `No fresh update received within ${(gpsMeta.staleAfterMs ?? 3000) / 1000} seconds (rate: 1 s).` : `Fix: ${gps.fix_type || 'Unknown'} · Satellites: ${gps.satellites ?? 'Unknown'}`}
-            lastUpdateMs={gpsMeta.timestamp}
+            statusNote={
+              gpsStatus === 'unknown'
+                ? 'Sample timestamp (updated_at_ms.gps) missing — freshness cannot be verified.'
+                : gpsStatus === 'stale'
+                  ? `No fresh update received within ${(gpsMeta.staleAfterMs ?? 3000) / 1000} seconds (rate: 1 s).`
+                  : `Fix: ${gps.fix_type || 'Unknown'} · Satellites: ${gps.satellites ?? 'Unknown'}`
+            }
+            lastUpdateMs={gpsMeta.displayTimestamp}
             ageMs={gpsMeta.ageMs}
+            clockIsUptime={gpsMeta.clockIsUptime}
+            rawTimestamp={gpsMeta.rawTimestamp}
           />
         )}
 

@@ -95,3 +95,99 @@ test('100ms drive command and 300ms stop limit remain unchanged, and data cards 
     assert.match(src, /Last updated/i, `${rel} missing Last updated label`);
   }
 });
+
+test('missing updated_at_ms never makes a dead sensor look fresh, and ESP32 uptime works without internet clock', async () => {
+  const { resolveSensorSubTimestamps, isEpochTimestamp } = await import('../src/lib/telemetryRates.js');
+
+  const emptyAt = { ultrasonic: null, ir: null, gps: null, temperature: null };
+  const emptyTs = { ultrasonic: null, ir: null, gps: null, temperature: null };
+  const emptyMiss = { ultrasonic: false, ir: false, gps: false, temperature: false };
+
+  // 1. Completely missing updated_at_ms on fast 100 ms packets -> receivedAt MUST stay null (never fresh!)
+  const r1 = resolveSensorSubTimestamps({
+    subTimes: undefined,
+    prevSubAt: emptyAt,
+    prevSubMsgTs: emptyTs,
+    prevSubMissing: emptyMiss,
+    receivedAt: 10000,
+  });
+  const r2 = resolveSensorSubTimestamps({
+    subTimes: undefined,
+    prevSubAt: r1.nextSubAt,
+    prevSubMsgTs: r1.nextSubMsgTs,
+    prevSubMissing: r1.nextSubMissing,
+    receivedAt: 25000,
+  });
+  assert.deepEqual(r2.nextSubAt, emptyAt);
+  assert.deepEqual(r2.refreshedKeys, []);
+  assert.equal(r2.nextSubMissing.temperature, true);
+  assert.equal(r2.nextSubMissing.gps, true);
+  assert.equal(r2.nextSubMissing.ir, true);
+
+  // 2. Partial updated_at_ms: ultrasonic ticks, temperature missing -> temp never looks fresh
+  const r3 = resolveSensorSubTimestamps({
+    subTimes: { ultrasonic: 500, ir: 500, gps: 500 },
+    prevSubAt: emptyAt,
+    prevSubMsgTs: emptyTs,
+    prevSubMissing: emptyMiss,
+    receivedAt: 10500,
+  });
+  assert.equal(r3.nextSubAt.ultrasonic, 10500);
+  assert.equal(r3.nextSubAt.temperature, null);
+  assert.equal(r3.nextSubMissing.temperature, true);
+
+  // 3. ESP32 monotonic uptime ms (starts at 0, no internet clock, then reboot back to 0)
+  assert.equal(isEpochTimestamp(0), false);
+  assert.equal(isEpochTimestamp(12000), false);
+  assert.equal(isEpochTimestamp(1798283552000), true);
+
+  const u1 = resolveSensorSubTimestamps({
+    subTimes: { ultrasonic: 0, ir: 0, gps: 0, temperature: 0 },
+    prevSubAt: emptyAt,
+    prevSubMsgTs: emptyTs,
+    prevSubMissing: emptyMiss,
+    receivedAt: 50000,
+  });
+  assert.equal(u1.nextSubAt.ultrasonic, 50000);
+  assert.equal(u1.nextSubAt.temperature, 50000);
+  assert.equal(u1.nextSubMsgTs.temperature, 0);
+  assert.deepEqual(u1.refreshedKeys, ['ultrasonic', 'ir', 'gps', 'temperature']);
+
+  // Next ultrasonic packet at uptime 100 ms: ONLY ultrasonic advances; temp stays frozen at 50000
+  const u2 = resolveSensorSubTimestamps({
+    subTimes: { ultrasonic: 100, ir: 0, gps: 0, temperature: 0 },
+    prevSubAt: u1.nextSubAt,
+    prevSubMsgTs: u1.nextSubMsgTs,
+    prevSubMissing: u1.nextSubMissing,
+    receivedAt: 50100,
+  });
+  assert.equal(u2.nextSubAt.ultrasonic, 50100);
+  assert.equal(u2.nextSubAt.temperature, 50000);
+  assert.deepEqual(u2.refreshedKeys, ['ultrasonic']);
+
+  // Timestamp disappears mid-stream -> stays frozen at last valid receipt (ages naturally to Stale)
+  const u3 = resolveSensorSubTimestamps({
+    subTimes: { ultrasonic: 200, ir: 0, gps: 0 },
+    prevSubAt: u2.nextSubAt,
+    prevSubMsgTs: u2.nextSubMsgTs,
+    prevSubMissing: u2.nextSubMissing,
+    receivedAt: 58000,
+  });
+  assert.equal(u3.nextSubAt.temperature, 50000);
+  assert.equal(u3.nextSubMissing.temperature, true);
+
+  // ESP32 reboots and uptime resets to 0 -> recognized as new sample (0 !== 100)
+  const u4 = resolveSensorSubTimestamps({
+    subTimes: { ultrasonic: 0, ir: 0, gps: 0, temperature: 0 },
+    prevSubAt: { ultrasonic: 58000, ir: 58000, gps: 58000, temperature: 58000 },
+    prevSubMsgTs: { ultrasonic: 48000, ir: 48000, gps: 48000, temperature: 48000 },
+    prevSubMissing: emptyMiss,
+    receivedAt: 59000,
+  });
+  assert.equal(u4.nextSubAt.ultrasonic, 59000);
+  assert.equal(u4.nextSubAt.temperature, 59000);
+
+  // RoverConnectionContext must never fall back to entry.receivedAt for missing sub-sensor timestamp
+  const ctxSrc = fs.readFileSync(new URL('../src/context/RoverConnectionContext.jsx', import.meta.url), 'utf8');
+  assert.doesNotMatch(ctxSrc, /sensorSubUpdatedAt\?\.\[subKey\]\s*\?\?\s*entry\?\.receivedAt/);
+});

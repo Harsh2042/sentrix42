@@ -855,7 +855,7 @@ Range/obstacle sensors, IMU, GPS/GNSS, and optional environment readings. Exact 
 | `gps.fix_age_ms` | integer \| null | `>= 0` | `ms` |
 | `environment.temp_c` | number \| null | `-40` to `125` | `°C` |
 | `environment.humidity_pct` | number \| null | `0` to `100` | `%` |
-| `updated_at_ms` | object \| null | Optional per-sub-sensor sample timestamps: `{ ultrasonic, ir, gps, temperature }` (UTC Unix `ms`, or `null`). Lets receivers detect stale slower sensors even while `ultrasonic` updates every `100 ms`. | `ms` |
+| `updated_at_ms` | object \| null | Per-sub-sensor sample timestamps: `{ ultrasonic, ir, gps, temperature }` (`>= 0`). Accepts **either** UTC Unix epoch `ms` **or** ESP32 monotonic uptime `millis()` (`clock_synced: false`, no internet clock needed). Receivers compare for changes and measure age on their own receipt clock. Missing/null keys **must not** be treated as fresh (show `Unknown` freshness, never `OK`). | `ms` |
 | `error_code` | string \| null | `null` or registry code | — |
 
 #### Error Codes
