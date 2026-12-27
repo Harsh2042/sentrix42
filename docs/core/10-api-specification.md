@@ -55,6 +55,8 @@ Session cookie: `sentrix_session` (`HttpOnly; SameSite=Strict`). Unauthenticated
 | `POST` | `/api/missions/:id/pause` | `Admin`, `Operator` | Pauses mission, stops rover, and sets mode to `standby` (keeps E-stop latched if active) |
 | `POST` | `/api/missions/:id/resume` | `Admin`, `Operator` | Resumes mission without moving rover or leaving `standby` |
 | `POST` | `/api/missions/:id/end` | `Admin`, `Operator` | Ends mission, stops rover, sets `standby`, and finalizes duration/stop status |
+| `GET` | `/api/analytics` | Any session | Stored-data analytics (`sourceMode=simulated\|real`, `granularity=daily\|weekly`, `dateFrom`, `dateTo`, `missionId`), totals, series, buckets, mission & health reports |
+| `GET` | `/api/analytics/export.csv` | `Admin`, `Operator` | Downloads formula-safe UTC CSV (`403` for `Viewer`) |
 | `POST` | `/api/system/restart` | `Admin`, `Operator` | Safe restart only when rover online and fresh telemetry confirms stopped (`409` otherwise) |
 
 ## WebSocket Endpoint

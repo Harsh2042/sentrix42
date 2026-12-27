@@ -17,6 +17,7 @@ import { LogsHistoryPage } from './pages/LogsHistoryPage';
 import { NetworkPage } from './pages/NetworkPage';
 import { SecurityPage } from './pages/SecurityPage';
 import { MissionSessionsPage } from './pages/MissionSessionsPage';
+import { AnalyticsReportsPage } from './pages/AnalyticsReportsPage';
 import { LoginView } from './components/LoginView';
 import { ChangePasswordModal } from './components/ChangePasswordModal';
 import { EmergencyBanner } from './components/EmergencyBanner';
@@ -224,6 +225,8 @@ function AuthenticatedShell() {
             />
           ) : activePage.id === 'mission-sessions' ? (
             <MissionSessionsPage page={activePage} headingRef={headingRef} />
+          ) : activePage.id === 'analytics-reports' ? (
+            <AnalyticsReportsPage page={activePage} headingRef={headingRef} />
           ) : (
             <PlaceholderPage page={activePage} headingRef={headingRef} />
           )}

@@ -139,10 +139,45 @@ export function initLogsDb() {
       temperature_c REAL,
       rssi_dbm REAL,
       link_state TEXT,
+      rtt_ms REAL,
+      uptime_s REAL,
       is_simulated INTEGER NOT NULL DEFAULT 0
     );
     CREATE INDEX IF NOT EXISTS idx_mission_readings_mid ON mission_readings(mission_id, epoch_ms ASC, id ASC);
+    CREATE TABLE IF NOT EXISTS analytics_samples (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      epoch_ms INTEGER NOT NULL,
+      timestamp_utc TEXT NOT NULL,
+      stream_kind TEXT NOT NULL,
+      mission_id TEXT,
+      is_simulated INTEGER NOT NULL DEFAULT 0,
+      battery_voltage_v REAL,
+      battery_current_a REAL,
+      ultrasonic_cm REAL,
+      temperature_c REAL,
+      motor_left_duty_pct REAL,
+      motor_right_duty_pct REAL,
+      rtt_ms REAL,
+      uptime_s REAL,
+      ai_fps REAL,
+      ai_latency_ms REAL,
+      link_state TEXT
+    );
+    CREATE INDEX IF NOT EXISTS idx_analytics_epoch ON analytics_samples(epoch_ms ASC, id ASC);
+    CREATE INDEX IF NOT EXISTS idx_analytics_sim ON analytics_samples(is_simulated, stream_kind, epoch_ms ASC);
+    CREATE INDEX IF NOT EXISTS idx_analytics_mid ON analytics_samples(mission_id);
   `);
+  // Safe migrations for existing sentrix-logs.sqlite files from Phase 19.
+  for (const colSql of [
+    'ALTER TABLE mission_readings ADD COLUMN rtt_ms REAL',
+    'ALTER TABLE mission_readings ADD COLUMN uptime_s REAL',
+  ]) {
+    try {
+      db.exec(colSql);
+    } catch {
+      // Column already exists.
+    }
+  }
   pruneOldLogs();
   return db;
 }
@@ -182,6 +217,7 @@ export function pruneOldLogs(overrideDays = null) {
     const days = overrideDays ?? getLogRetentionSettings().retentionDays;
     const cutoffMs = Date.now() - days * 24 * 60 * 60 * 1000;
     const res = conn.prepare('DELETE FROM logs WHERE epoch_ms < ?').run(cutoffMs);
+    conn.prepare('DELETE FROM analytics_samples WHERE epoch_ms < ?').run(cutoffMs);
     const expiredAi = conn.prepare('SELECT snapshot_file FROM ai_events WHERE epoch_ms < ?').all(cutoffMs);
     conn.prepare('DELETE FROM ai_events WHERE epoch_ms < ?').run(cutoffMs);
     for (const row of expiredAi) {

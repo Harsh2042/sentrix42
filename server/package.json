@@ -7,7 +7,7 @@
     "start": "node src/index.js",
     "dev": "node --watch src/index.js",
     "setup-admin": "node src/setup-admin.js",
-    "test": "node --test test/safety.test.js test/camera.test.js test/ai.test.js test/missions.test.js"
+    "test": "node --test test/safety.test.js test/camera.test.js test/ai.test.js test/missions.test.js test/analytics.test.js"
   },
   "dependencies": {
     "ws": "^8.18.0"

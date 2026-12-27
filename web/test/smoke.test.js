@@ -352,3 +352,23 @@ test('MissionSessionsPage is wired in App.jsx, shows Not available in demo, labe
   assert.doesNotMatch(mp, /\}, \[open, onCancel\]\);/);
   assert.doesNotMatch(mp, /\b(intruder|threat)\b/i);
 });
+
+test('AnalyticsReportsPage is wired in App.jsx, separates simulated/real, restricts Viewer export, prints PDF, and blocks Demo', () => {
+  const app = fs.readFileSync(new URL('../src/App.jsx', import.meta.url), 'utf8');
+  const ap = fs.readFileSync(new URL('../src/pages/AnalyticsReportsPage.jsx', import.meta.url), 'utf8');
+  const demo = fs.readFileSync(new URL('../src/lib/demoRuntime.js', import.meta.url), 'utf8');
+  const css = fs.readFileSync(new URL('../src/index.css', import.meta.url), 'utf8');
+
+  assert.match(app, /AnalyticsReportsPage/);
+  assert.match(app, /activePage\.id === 'analytics-reports'/);
+  assert.match(ap, /Not available in demo/);
+  assert.match(demo, /\/api\/analytics/);
+  assert.match(ap, /window\.print\(\)/);
+  assert.match(css, /@media print/);
+  assert.match(ap, /canExport &&/);
+  assert.match(ap, /Simulated Data Only/);
+  assert.match(ap, /Real Hardware Data Only/);
+  assert.match(ap, /Unavailable/);
+  assert.match(ap, /Time range:/);
+  assert.match(ap, /Source:/);
+});

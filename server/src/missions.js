@@ -108,6 +108,8 @@ function rowToReading(r) {
     temperatureC: finiteOrNull(r.temperature_c),
     rssiDbm: finiteOrNull(r.rssi_dbm),
     linkState: r.link_state ?? null,
+    rttMs: finiteOrNull(r.rtt_ms),
+    uptimeS: finiteOrNull(r.uptime_s),
     simulated: r.is_simulated === 1,
   };
 }
@@ -217,6 +219,10 @@ export function createMissionService({
           ? (sen.ir_triggered ? 1 : 0)
           : null;
     const tempC = finiteOrNull(sen?.environment?.temp_c) ?? finiteOrNull(sen?.temp_c);
+    const rttMs = finiteOrNull(net?.rtt_ms);
+    const uptimeS =
+      finiteOrNull(sys?.uptime_s) ??
+      (finiteOrNull(sys?.uptime_ms) !== null ? Number((sys.uptime_ms / 1000).toFixed(1)) : null);
 
     // Store null for any missing/unavailable reading — never invent 0.
     db()
@@ -227,8 +233,8 @@ export function createMissionService({
            motor_left_duty_pct, motor_right_duty_pct, motor_direction,
            motor_left_rpm, motor_right_rpm,
            ultrasonic_cm, ir_triggered, temperature_c,
-           rssi_dbm, link_state, is_simulated
-         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+           rssi_dbm, link_state, rtt_ms, uptime_s, is_simulated
+         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
       )
       .run(
         missionId,
@@ -249,6 +255,8 @@ export function createMissionService({
         tempC,
         finiteOrNull(net?.rssi_dbm),
         linkState,
+        rttMs,
+        uptimeS,
         config.roverSimulated ? 1 : 0
       );
   }

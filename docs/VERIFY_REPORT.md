@@ -292,14 +292,28 @@
 
 ---
 
+## Phase 20 — Analytics & Reports
+
+| Check | Result | Proof |
+| --- | --- | --- |
+| Busy-laptop drive test (`5 × 30 s` continuous `Forward` holds with real `Integrated Camera` @ `10 FPS` + offline `yolo26n.pt` AI detector running; drive tab kept in front; `300 ms` stop limit unchanged) | PASS | `busy-drive.mjs` (`task-2587`): **5/5 runs, `totalDrops=0`, `globalMaxGapMs=114.8 ms`** (`1,505` `control.move` commands, `avgGap=100 ms`, all released to `0`). Webcam & detector stopped cleanly afterwards (`PYTHON_LEFTOVERS=0`). |
+| Stored-data-only SQLite analytics (`analytics_samples` + `mission_readings` `rtt_ms`/`uptime_s` migrations); gaps / `"Unavailable"` instead of fake `0` | PASS | `server/test/analytics.test.js` (`task-2618`: stored simulated rover + real AI FPS/latency verified; missing real mission time & uptime returned `null`) and Edge `verify-analytics.mjs` (`task-2623`: `AN-REAL-SEPARATED`). |
+| Graphs for battery voltage, current, sensors, motor output, connection delay (RTT), and AI speed — each with units, time range, and data source | PASS | Edge `verify-analytics.mjs` (`AN-SIM-GRAPHS`: `charts=6`, `hasUnits=true`, `hasTimeRange=true`, `hasSource=true`, `analytics-sim-1280.png`). |
+| Simulated and real data kept strictly separate; date, mission, daily, and weekly views | PASS | `server/test/analytics.test.js` (`0` simulated leak into `real` mode; future date empty; mission filter verified; weekly bucket verified) and Edge `verify-analytics.mjs` (`AN-REAL-SEPARATED`, `AN-WEEKLY-PRINT`). |
+| Mission report, System Health report, print-to-PDF CSS, and `360 px` mobile width | PASS | Edge `verify-analytics.mjs` (`hasMissionReport=true`, `hasHealthReport=true`, print CSS `sidebarDisp="none"`, `hasPrintBtnDisp="none"`, `overflowPx=0`). |
+| `Viewer` can read (`200`) but cannot export CSV (`403`, button hidden); Demo Mode shows `"Not available in demo"` (`501`) | PASS | `server/test/analytics.test.js` (`403` for `Viewer`), `web/test/smoke.test.js` (`17/17 PASS`), and Edge `verify-analytics.mjs` (`AN-VIEWER-NO-EXPORT`). |
+| Real hardware analytics dataset (`is_simulated=0` rover samples) | NOT TESTED | No physical ESP32 rover connected. |
+
+---
+
 ## Summary Totals
 
-Totals are counted strictly from every table row in **First Check**, **Phases 1–19**, and **Telemetry Cadence** (verified programmatically via regex; excludes *Required Documents*):
+Totals are counted strictly from every table row in **First Check**, **Phases 1–20**, and **Telemetry Cadence** (verified programmatically via regex; excludes *Required Documents*):
 
-- **PASS:** 65
+- **PASS:** 71
 - **FAIL:** 3 *(0 safety/code bugs: historical pre-Git history + superseded `PROTOCOL.md`/`PARTS.md` names)*
-- **NOT TESTED:** 57 *(12 real-hardware checks + 45 UI sub-items/earlier checks not re-run)*
-- **Total checks:** 125
+- **NOT TESTED:** 58 *(13 real-hardware checks + 45 UI sub-items/earlier checks not re-run)*
+- **Total checks:** 132
 
 ### Remaining 3 FAIL Rows
 

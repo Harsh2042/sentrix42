@@ -137,3 +137,38 @@
 .skip-link:focus {
   left: 0;
 }
+
+@media print {
+  aside,
+  header[role="banner"],
+  .no-print,
+  .skip-link,
+  [data-print="hide"] {
+    display: none !important;
+  }
+
+  html,
+  body,
+  #root,
+  main {
+    height: auto !important;
+    min-height: 0 !important;
+    overflow: visible !important;
+    background: #ffffff !important;
+    color: #0f172a !important;
+  }
+
+  div.lg\:h-screen,
+  div.lg\:overflow-hidden,
+  main.lg\:overflow-y-auto {
+    height: auto !important;
+    overflow: visible !important;
+    display: block !important;
+  }
+
+  section,
+  table,
+  tr {
+    break-inside: avoid;
+  }
+}

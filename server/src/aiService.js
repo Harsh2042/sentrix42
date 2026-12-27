@@ -69,7 +69,7 @@ function getSnapshotsDir() {
   return path.join(config.dataDir, 'ai-snapshots');
 }
 
-export function createAiService({ onBroadcastTelemetry, onBroadcastAlert, onDetectionEvent }) {
+export function createAiService({ onBroadcastTelemetry, onBroadcastAlert, onDetectionEvent, onPerformanceSample }) {
   const frameCache = new Map(); // frameId -> { jpeg: Buffer, width: number, height: number }
   const frameOrder = [];
   const activeLabels = new Map(); // label -> lastSeenMs (server-side dedupe guard)
@@ -164,6 +164,14 @@ export function createAiService({ onBroadcastTelemetry, onBroadcastAlert, onDete
     const latencyMs = typeof body.latency_ms === 'number' && Number.isFinite(body.latency_ms) ? Number(body.latency_ms.toFixed(1)) : null;
 
     if (jpegBuf) cacheFrame(frameId, jpegBuf, widthPx, heightPx);
+    if (typeof onPerformanceSample === 'function') {
+      onPerformanceSample({
+        fps: inferenceFps,
+        latencyMs,
+        epochMs: eventTsMs,
+        simulated: false,
+      });
+    }
 
     lastState = {
       frameId: jpegBuf ? frameId : lastState.frameId,

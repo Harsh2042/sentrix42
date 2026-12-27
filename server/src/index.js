@@ -35,6 +35,7 @@ import { getAiSettings, getBatteryLimits, getCameraSettings, getLogRetentionSett
 import { createCameraProxy, resolveCameraConfig } from './cameraProxy.js';
 import { createAiService, verifyAiIngestToken } from './aiService.js';
 import { createMissionService } from './missions.js';
+import { createAnalyticsService } from './analytics.js';
 import { acknowledgeAlert, listAlerts, recordIncomingAlert, resolveAlert } from './alerts.js';
 import { addLog, closeLogsDb, exportLogsCsv, initLogsDb, pruneOldLogs, queryLogs } from './logsDb.js';
 
@@ -144,10 +145,24 @@ missionService = createMissionService({
   haltRoverAndSetStandby,
 });
 
+const analyticsService = createAnalyticsService({
+  getLatestTelemetry: (streamKey) => {
+    if (!latestTelemetry.has(streamKey)) return null;
+    return {
+      payload: latestTelemetry.get(streamKey),
+      receivedAt: latestTelemetryAt.get(streamKey) ?? null,
+    };
+  },
+  getRoverRttMs: () => roverLastRttMs,
+  getRoverLinkState: () => roverLinkState,
+  getActiveMissionId: () => missionService?.getOpenMissionId() || null,
+});
+
 const aiService = createAiService({
   onBroadcastTelemetry: (payload) => broadcastTelemetry('telemetry.ai', payload, 'ai'),
   onBroadcastAlert: (payload) => broadcastTelemetry('telemetry.alerts', payload, 'ai'),
   onDetectionEvent: (ev) => missionService.recordDetection(ev),
+  onPerformanceSample: (sample) => analyticsService.recordAiPerformanceSample(sample),
 });
 
 function buildEmergencyAlertPayload(em, event = 'raised') {
@@ -2093,6 +2108,43 @@ const httpServer = http.createServer(async (req, res) => {
     return;
   }
 
+  // Phase 20 Analytics & Reports (all logged-in roles may read; CSV export Admin & Operator ONLY).
+  if (req.method === 'GET' && url.pathname === '/api/analytics') {
+    const auth = requireHttpSession(req, res, action, null, { touch: false });
+    if (!auth) return;
+    const defaultMode = config.roverSimulated ? 'simulated' : 'real';
+    const report = analyticsService.buildReport({
+      sourceMode: url.searchParams.get('sourceMode') || defaultMode,
+      granularity: url.searchParams.get('granularity') || 'daily',
+      dateFrom: url.searchParams.get('dateFrom') || '',
+      dateTo: url.searchParams.get('dateTo') || '',
+      missionId: url.searchParams.get('missionId') || '',
+    });
+    sendJson(res, 200, report);
+    return;
+  }
+
+  if (req.method === 'GET' && url.pathname === '/api/analytics/export.csv') {
+    const auth = requireHttpSession(req, res, action, ['Admin', 'Operator'], { touch: false });
+    if (!auth) return;
+    const defaultMode = config.roverSimulated ? 'simulated' : 'real';
+    const sourceMode = url.searchParams.get('sourceMode') || defaultMode;
+    const csv = analyticsService.exportCsv({
+      sourceMode,
+      granularity: url.searchParams.get('granularity') || 'daily',
+      dateFrom: url.searchParams.get('dateFrom') || '',
+      dateTo: url.searchParams.get('dateTo') || '',
+      missionId: url.searchParams.get('missionId') || '',
+    });
+    res.writeHead(200, {
+      'Content-Type': 'text/csv; charset=utf-8',
+      'Content-Disposition': `attachment; filename="sentrix-analytics-${sourceMode}.csv"`,
+      'Cache-Control': 'no-store',
+    });
+    res.end(csv);
+    return;
+  }
+
   // Safe restart (Admin/Operator only; strictly refused unless rover is stopped).
   if (req.method === 'POST' && url.pathname === '/api/system/restart') {
     const auth = requireHttpSession(req, res, action, ['Admin', 'Operator']);
@@ -2631,6 +2683,7 @@ function shutdown() {
     description: 'Server shutting down.',
   });
   missionService?.shutdown();
+  analyticsService?.stopSampler();
   closeLogsDb();
   cameraProxy.shutdown();
   clearInterval(sessionSweepTimer);
@@ -2686,6 +2739,7 @@ setAuditMirror((entry) => {
 httpServer.listen(config.port, config.host, () => {
   initLogsDb();
   const interrupted = missionService.init();
+  analyticsService.startSampler();
   if (interrupted > 0) {
     console.warn(`[server] Marked ${interrupted} open mission(s) as interrupted after server restart.`);
   }
