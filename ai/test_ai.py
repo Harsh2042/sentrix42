@@ -6,7 +6,7 @@ from pathlib import Path
 import pytest
 
 from events import DetectionEventTracker, format_detection_message
-from webcam_server import is_browser_http_request
+from webcam_server import is_browser_http_request, validate_loopback_host
 
 
 def test_event_tracker_emits_once_on_appear_and_again_after_absence():
@@ -50,6 +50,13 @@ def test_webcam_server_refuses_browser_headers():
     assert is_browser_http_request({"sec-fetch-site": "same-origin"}) is True
     assert is_browser_http_request({"Host": "127.0.0.1:4003"}) is False
     assert is_browser_http_request({}) is False
+
+
+def test_webcam_server_allows_only_127_0_0_1():
+    assert validate_loopback_host("127.0.0.1") == "127.0.0.1"
+    for bad in ("0.0.0.0", "192.168.1.10", "localhost", "::", ""):
+        with pytest.raises(ValueError, match="127.0.0.1"):
+            validate_loopback_host(bad)
 
 
 def test_detector_refuses_missing_local_model_offline(tmp_path: Path):

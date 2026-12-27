@@ -5,7 +5,7 @@ HTTP contract of pretend-camera (/stream, /snapshot, /status, /health).
 Switching to a real ESP32-CAM or IP camera later requires only changing CAMERA_URL.
 
 Security:
-- Binds to 127.0.0.1 by default.
+- Strictly binds to 127.0.0.1 only (refuses any non-loopback WEBCAM_HOST such as 0.0.0.0 or a LAN IP).
 - Refuses direct browser HTTP calls (Origin / Sec-Fetch-Site / OPTIONS -> 403).
 - No recording, no face recognition, no CORS headers.
 """
@@ -253,8 +253,24 @@ def make_handler(state: WebcamState):
     return Handler
 
 
+def validate_loopback_host(host: str) -> str:
+    """Allow binding only to 127.0.0.1 so other devices on the network cannot watch the webcam."""
+    cleaned = (host or "").strip()
+    if cleaned != "127.0.0.1":
+        raise ValueError(
+            f"Refusing WEBCAM_HOST={cleaned!r}: webcam_server.py must listen only on 127.0.0.1."
+        )
+    return "127.0.0.1"
+
+
 def main() -> int:
-    host = os.environ.get("WEBCAM_HOST", "127.0.0.1")
+    import sys
+
+    try:
+        host = validate_loopback_host(os.environ.get("WEBCAM_HOST", "127.0.0.1"))
+    except ValueError as exc:
+        print(f"[webcam_server] ERROR: {exc}", file=sys.stderr)
+        return 1
     port = int(os.environ.get("WEBCAM_PORT", "4003"))
     index = int(os.environ.get("WEBCAM_INDEX", "0"))
     width = int(os.environ.get("WEBCAM_WIDTH", "640"))
