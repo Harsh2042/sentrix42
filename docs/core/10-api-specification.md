@@ -36,6 +36,11 @@ Session cookie: `sentrix_session` (`HttpOnly; SameSite=Strict`). Unauthenticated
 | `GET` | `/api/logs/export.csv` | `Admin`, `Operator` | Downloads formula-safe UTC CSV (max `5000` rows) |
 | `GET` | `/api/settings/logs` | `Admin`, `Operator` | Returns `retentionDays` |
 | `POST` | `/api/settings/logs` | `Admin` | Saves `retentionDays` (`1–365`) and prunes expired rows |
+| `GET` | `/api/settings/camera` | Any session | Returns `{ configured, source, viewerAllowed, cameraUrl, effectiveDisplayUrl, updatedAt, updatedBy }` (`cameraUrl` returned only to `Admin`; no credentials) |
+| `POST` | `/api/settings/camera` | `Admin` | Saves validated `http(s)://` `cameraUrl` (rejects embedded passwords) and `viewerAllowed` toggle |
+| `GET` | `/api/camera/status` | `Admin`, `Operator` (`Viewer` if enabled) | Returns live state (`unavailable`/`connecting`/`live`/`stale`/`offline`/`error`), name, protocol, width, height, FPS, `latencyMs: null`, lastFrameAt, uptimeMs, errors (`403` for `Viewer` when disabled) |
+| `GET` | `/api/camera/stream` | `Admin`, `Operator` (`Viewer` if enabled) | Server-proxied `multipart/x-mixed-replace` MJPEG stream (`401` if logged out, `403` for `Viewer` when disabled; completely separate from rover WS) |
+| `GET` | `/api/camera/snapshot` | `Admin`, `Operator` | Validated single JPEG download (`403` for `Viewer` even when viewing is enabled; `401` if logged out) |
 | `POST` | `/api/system/restart` | `Admin`, `Operator` | Safe restart only when rover online and fresh telemetry confirms stopped (`409` otherwise) |
 
 ## WebSocket Endpoint
@@ -55,3 +60,13 @@ Used for testing only — not present on real ESP32 hardware:
 - `POST /sim/drop` — temporarily drop rover WS link (`durationMs`, default `5000`)
 - `POST /sim/limits` — set `maxSpeedPct` (`10–100` integer)
 - `POST /sim/restart` — simulated restart when stopped
+
+## Simulator-Only HTTP API (`pretend-camera/`, port `4002`)
+
+Runs completely separately from `pretend-rover/` and control code (testing only — no recording, no AI):
+
+- `GET /health` or `GET /status` — simulated camera metadata (`simulated: true`, `name`, `protocol: 'mjpeg'`, `online`, `frozen`, `width`, `height`, `fps`, `lastFrameAt`, `uptimeMs`, `error`)
+- `GET /stream` — `multipart/x-mixed-replace; boundary=sentrix-frame` moving test picture with UTC time and `SIMULATED` banner
+- `GET /snapshot` — single baseline JPEG frame (`503` when stopped)
+- `POST /sim/control` — `{ action: 'start' | 'stop' | 'freeze' | 'unfreeze' }`
+- `POST /sim/crash` — simulates a camera process crash (exits with code `1`)

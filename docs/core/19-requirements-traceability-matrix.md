@@ -23,6 +23,7 @@ Maps major brief requirements to real code files, tests, and honest status from 
 | REQ-15 | System Health (independent cards, diagnostics, safe restart) | `SystemHealthPage.jsx`, `server/src/index.js` | `clean-10-system-health.png`, `strict-ai-not-installed.png` | Built (real ESP32 `NOT TESTED`) |
 | REQ-16 | Alerts & TopBar bell sync (ack ≠ resolved) | `AlertsPage.jsx`, `server/src/alerts.js`, `App.jsx` | `safety.test.js`, `15-alerts.png` | Built (`Resolve`/sound UI `NOT TESTED`) |
 | REQ-17 | SQLite Logs & History (UTC, redaction, formula-safe CSV, retention) | `LogsHistoryPage.jsx`, `server/src/logsDb.js` | `safety.test.js`, `16-logs.png` | Built (filter/search click `NOT TESTED`) |
-| REQ-18 | Live Surveillance, AI Intelligence, Map, Analytics, Device Mgmt, Settings, About, Mission Sessions | `PlaceholderPage.jsx` | Shows `"Not built yet"` | Planned |
-| REQ-19 | Real ESP32 firmware & physical E-stop | `docs/parts-list.md` (`firmware/` omitted) | None | Planned (`TBD`) |
-| REQ-20 | Real camera & AI inference service | `docs/extra/ai-specification.md` (`ai/` omitted) | None | Planned (`TBD`) |
+| REQ-18 | Live Surveillance (MJPEG proxy, Viewer toggle, Operator/Admin snapshot, crash isolation; no recording/AI) | `pretend-camera/`, `server/src/cameraProxy.js`, `LiveSurveillancePage.jsx` | `pretend-camera` 1/1, `server/test/camera.test.js` 1/1, Edge pass (`p17-*.png`) | Built (real camera & recording `NOT TESTED` / waits for camera choice) |
+| REQ-19 | AI Intelligence, Map, Analytics, Device Mgmt, Settings, About, Mission Sessions | `PlaceholderPage.jsx` | Shows `"Not built yet"` | Planned |
+| REQ-20 | Real ESP32 firmware & physical E-stop | `docs/parts-list.md` (`firmware/` omitted) | None | Planned (`TBD`) |
+| REQ-21 | Real camera & AI inference service | `docs/extra/ai-specification.md` (`ai/` omitted) | None | Planned (`TBD`) |

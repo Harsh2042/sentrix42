@@ -24,13 +24,15 @@ Status of the build phases in this repository (`sentrix 2`). Note that the brief
 | Phase 14 | System Health page (independent part cards, diagnostics, safe restart) | Built (`Simulated` card badges in `891fc26`) |
 | Phase 15 | Alerts & Notifications (ack vs resolve, pinned critical safety alerts) | Built |
 | Phase 16 | Logs & History (SQLite UTC, filters, search, formula-safe CSV, retention) | Built (`Simulated` row badges in `891fc26`) |
-| Fixes + Strict Verification | `npm test` suite, strict Edge `/sim/status` pass (`16/16`), updated `VERIFY_REPORT.md` | Built (`2f81fa0`) |
+| Fixes + Strict Verification | `npm test` suite, strict Edge `/sim/status` pass (`16/16`), updated `VERIFY_REPORT.md` | Built (`2f81fa0`, `ca0f712`) |
+| Phase 17 | Live Surveillance (`pretend-camera/` MJPEG, `server/src/cameraProxy.js`, `LiveSurveillancePage.jsx`, RBAC, Viewer toggle, Operator/Admin snapshots, crash isolation; no recording or AI) | Built (recording waits for final camera choice) |
 
 ## Remaining Phases (`Planned` / `TBD`)
 
 | Next Work | Depends On | Status |
 | --- | --- | --- |
-| Remaining 8 UI pages (`Live Surveillance`, `AI Intelligence`, `Map & Navigation`, `Analytics & Reports`, `Device Management`, `Settings`, `About`, `Mission Sessions`) | Hardware choices / user approval (Phase 17+ not started) | Planned |
+| Remaining 7 UI pages (`AI Intelligence`, `Map & Navigation`, `Analytics & Reports`, `Device Management`, `Settings`, `About`, `Mission Sessions`) | Hardware choices / user approval (Phase 18+ not started) | Planned |
+| Video recording | Final camera choice (`TBD`) | Planned (`TBD`) |
 | Real ESP32 firmware (`firmware/`) | Parts finalized in [parts-list.md](../parts-list.md) | Planned (`TBD`) |
 | Real camera stream & AI service (`ai/`) | Camera & AI computer chosen | Planned (`TBD`) |
 | Hardware-in-the-loop safety testing | Assembled rover + physical E-stop | Planned (`TBD`) |

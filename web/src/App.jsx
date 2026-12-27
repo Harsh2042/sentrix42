@@ -5,6 +5,7 @@ import { TopBar } from './components/TopBar';
 import { PlaceholderPage } from './pages/PlaceholderPage';
 import { OverviewPage } from './pages/OverviewPage';
 import { RobotControlPage } from './pages/RobotControlPage';
+import { LiveSurveillancePage } from './pages/LiveSurveillancePage';
 import { OperatingModesPage } from './pages/OperatingModesPage';
 import { SensorMonitoringPage } from './pages/SensorMonitoringPage';
 import { BatteryPowerPage } from './pages/BatteryPowerPage';
@@ -168,6 +169,8 @@ function AuthenticatedShell() {
             />
           ) : activePage.id === 'robot-control' ? (
             <RobotControlPage page={activePage} headingRef={headingRef} />
+          ) : activePage.id === 'live-surveillance' ? (
+            <LiveSurveillancePage page={activePage} headingRef={headingRef} />
           ) : activePage.id === 'operating-modes' ? (
             <OperatingModesPage
               page={activePage}

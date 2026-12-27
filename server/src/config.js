@@ -21,6 +21,8 @@ export const config = {
   port: Number(process.env.PORT || 3001),
   wsPath: process.env.WS_PATH || '/ws/client',
   roverUrl: process.env.ROVER_URL || 'ws://127.0.0.1:4001/ws/rover',
+  // Optional camera base URL (never hardcoded in server/web code; configure via .env or Admin camera settings).
+  cameraUrl: (process.env.CAMERA_URL || '').trim(),
   roverReconnectMinMs: 1000,
   roverReconnectMaxMs: 5000,
   roverHeartbeatMs: 1000,

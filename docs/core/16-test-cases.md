@@ -17,6 +17,8 @@ Results below reflect only tests **actually run** (from `npm test` and [VERIFY_R
 | AT-07 | E-stop stays latched across reconnect; alert `unreadCount` decrements on ack; resolving active `ESTOP_ACTIVE` returns `409` | Latched & synced | PASS |
 | AT-08 | CSV export contains UTC header and zero passwords | Password-free CSV | PASS |
 | AT-09 | `web/index.html` has zero external font/CDN URLs; `STALE_AFTER_MS = 2000`; singleton WS; no `control.move` replay | All hold | PASS |
+| AT-10 | `pretend-camera` valid MJPEG frames (`FF D8…FF D9`), moving diffs, `freeze`, `stop`/`start` | Valid animated MJPEG | PASS |
+| AT-11 | Camera proxy `401` logged out, `Viewer` toggle & `403` snapshot, `stale > 2 s`, drive while streaming, camera crash `offline` + drive & E-stop still work | Isolated proxy & RBAC enforced | PASS |
 
 ## Strict Microsoft Edge Browser Pass (`16/16` Passed)
 
@@ -42,7 +44,7 @@ Results below reflect only tests **actually run** (from `npm test` and [VERIFY_R
 ## Earlier Edge Browser Checks (Passed)
 
 - Wrong password shows error & keeps app hidden (`01-login-wrongpw.png`); `Tab` visits `login-username → login-password → submit`.
-- Overview `360 px` fits (`360/360`, `estopRight=344`); 19 sidebar links; `Live Surveillance` says `"Not built yet"`.
+- Overview `360 px` fits (`360/360`, `estopRight=344`); 19 sidebar links; `Live Surveillance` verified in Phase 17 (recording waits for final camera choice).
 - Link drop marks cards `STALE` after `2 s` and reconnects (`05-stale-drop.png`); Network ping checks OK (`06-network.png`).
 - Broken ultrasonic renders distinct `Invalid` box (`07-sensors-broken.png`).
 - Alerts ack keeps `ACKNOWLEDGED (NOT FIXED)` and TopBar bell `4 → 3` persists across `F5` (`15-alerts.png`).

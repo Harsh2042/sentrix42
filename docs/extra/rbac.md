@@ -27,6 +27,10 @@ All permissions below are enforced on the **server** (`server/src/auth.js` and `
 | `POST /api/settings/motors` | Yes | Yes | `403` | `401` |
 | `GET /api/logs`, `GET /api/logs/export.csv`, `GET /api/settings/logs` | Yes | Yes | `403` | `401` |
 | `POST /api/settings/logs` (retention days) | Yes | `403` | `403` | `401` |
+| `GET /api/settings/camera` | Yes (`cameraUrl` Admin only) | Yes (`cameraUrl: null`) | Yes (`cameraUrl: null`) | `401` |
+| `POST /api/settings/camera` (URL + `viewerAllowed`) | Yes | `403` | `403` | `401` |
+| `GET /api/camera/status`, `GET /api/camera/stream` | Yes | Yes | If `viewerAllowed: true` (default `403`) | `401` |
+| `GET /api/camera/snapshot` | Yes | Yes | `403` (always) | `401` |
 | `POST /api/system/restart` (stopped only) | Yes | Yes | `403` | `401` |
 
 ## WebSocket Command Matrix (`WS_ROLE_PERMISSIONS`)

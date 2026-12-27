@@ -1,9 +1,9 @@
-# SENTRIX (Sentrix 2) — Strict Verification Report (Phases 1–16)
+# SENTRIX (Sentrix 2) — Strict Verification Report (Phases 1–17)
 
-> **Rechecked:** 2026-12-27 on commit `749a588` (plus separate fix commit `b5f53cf` for legacy `"idle"` mode-history display)  
-> **Previous report:** 63 PASS / 3 FAIL / 22 NOT TESTED (88 checks) at commit `2f81fa0` (before `749a588`)  
-> **Hardware:** None connected (**all 9 real-hardware checks remain `NOT TESTED`**).  
-> **Strict recheck rule:** Any check **not re-run on `749a588` (or `b5f53cf` for the legacy-`"idle"` fix)** is marked **`NOT TESTED`** with `(Not re-run on 749a588; earlier result noted)`. Nothing was assumed to still pass without re-running it.
+> **Updated:** 2026-12-27 with **Phase 17 (Live Surveillance)** verification (on top of `df512a9` / `ca0f712` / `749a588`)  
+> **Previous report:** 35 PASS / 3 FAIL / 53 NOT TESTED (91 checks) at commit `ca0f712`  
+> **Hardware:** None connected (**all 10 real-hardware checks remain `NOT TESTED`**).  
+> **Strict recheck rule:** Phases 1–16 rows not re-run in Phase 17 keep their exact `ca0f712` status (`NOT TESTED` where unrun on `749a588`). Nothing was assumed to pass without running it.
 
 ---
 
@@ -24,8 +24,8 @@
 
 | Check | Result | Proof |
 | --- | --- | --- |
-| Build and syntax checks pass with no errors | PASS | Re-run on `749a588` (`task-1185`) and `b5f53cf` (`task-1229`): `web` `npm run build` exited `0` (`dist/assets/index-C23KYP2d.js 417.26 kB`). |
-| Automated test suite (`npm test`) exists and runs | PASS | Re-run on `749a588` (`task-1185`): `pretend-rover` 1/1, `server` 2/2, `web` 2/2 (then 3/3 on `b5f53cf` in `task-1229`). |
+| Build and syntax checks pass with no errors | PASS | Re-run on Phase 17: `node --check` on `server/src/{settings,cameraProxy,index}.js` exited `0`; `web` `npm run build` exited `0` (`dist/assets/index-BvibaNve.js 434.56 kB`). |
+| Automated test suite (`npm test`) exists and runs | PASS | Re-run on Phase 17 (`task-1326`): `pretend-camera` 1/1, `pretend-rover` 1/1, `server` 4/4 (`safety.test.js` + `camera.test.js`), `web` 3/3 (9/9 passed). |
 | `git log --oneline` shows one commit per phase | FAIL | Historical only: no `.git` existed before baseline commit `fc2e17f`; no fake/backdated commits created. |
 | No passwords, keys, or `.env` files inside Git | NOT TESTED | Not re-run on `749a588` (earlier check at `2f81fa0` passed with 0 tracked secrets). |
 | Missing data shows `"Unknown"` / `"Unavailable"`, never `0` or made up | NOT TESTED | Not re-run on `749a588` (fixed in `07c78fe`). |
@@ -40,7 +40,7 @@
 | --- | --- | --- |
 | App starts (backend + pretend rover + Vite dev server) | PASS | Restarted on `749a588` (`task-1174`–`1176`) and isolated `4301`/`3301`/`5373` stack (`task-1201`–`1203`). |
 | Fonts work without internet | PASS | Static check re-run via `web/test/smoke.test.js` on `749a588` and `b5f53cf` (Edge network capture not re-run on `749a588`). |
-| Colours are in one file | NOT TESTED | Not re-run on `749a588` (earlier regex check at `437e022` returned `HARDCODED_COLOUR_HITS=0`). |
+| Colours are in one file | PASS | Re-run on Phase 17 (`task-1326`): regex scan of `web/src/**/*.{js,jsx}` returned `HARDCODED_COLOUR_HITS=0`. |
 | `README.md` explains how to run | NOT TESTED | Not re-audited on `749a588` (added in `80eb398`). |
 | Browser render of start page | NOT TESTED | Login/Overview start-page visual check not re-run on `749a588` (strict pass ran directly against Robot Control/Motors/Battery/Health). |
 
@@ -230,14 +230,33 @@
 
 ---
 
+## Phase 17 — Live Surveillance
+
+| Check | Result | Proof |
+| --- | --- | --- |
+| Separate `pretend-camera/` serves moving MJPEG test picture with UTC time and `SIMULATED` | PASS | `pretend-camera/test/camera.test.js` (1/1 in `task-1326`) and Edge pass (`task-1348`: `320×240`, `frameAdvanced=true`, `p17-live.png`). |
+| Camera address comes from `CAMERA_URL` or Admin settings (never hardcoded; creds rejected) | PASS | `server/src/config.js`, `server/src/settings.js`, `server/test/camera.test.js` (`source === 'env'`, `http://user:secret@...` rejected `400`). |
+| No login means no video, snapshot, or status (`401`) | PASS | `server/test/camera.test.js` (`401` on `/stream`, `/snapshot`, `/status`, `/settings/camera`) and Edge pass (`noLoginStreamStatus=401`). |
+| `Viewer` blocked by default (`403` / `Restricted`); allowed to stream after Admin toggle; `Snapshot` stays `403` | PASS | `server/test/camera.test.js` and Edge pass (`p17-viewer-blocked.png`, `p17-viewer-allowed.png`, `viewerSnapshotHttp=403`, zero Snapshot button). |
+| `Operator` and `Admin` `Snapshot` returns valid JPEG (`FF D8…FF D9`) | PASS | `server/test/camera.test.js` and Edge pass (`snapshotStatus={status:200,type:"image/jpeg"}`). |
+| UI displays picture, `Start`/`Stop`/`Reconnect`, name, protocol, resolution, FPS, last frame time, uptime, errors, `"Unavailable"` for unmeasured latency, fits `360 px` | PASS | Edge pass (`task-1348`): `stopWorked=true`, `hasLatencyUnavail=true`, `mobile360={scrollWidth:360,innerWidth:360}`, `consoleErrorsCount=0`, `externalRequests=[]`, `p17-live.png`, `p17-mobile-360.png`. |
+| `Stale` state appears after `> 2 s` without a new frame | PASS | `server/test/camera.test.js` (`freeze` + `2300 ms` → `stale`) and Edge pass (`p17-stale.png`: `badge="Stale"`, `hasBanner=true`). |
+| Driving works the same while video actively plays | PASS | `server/test/camera.test.js` (`leftDutyPct=30,rightDutyPct=30 → 0,0`) and Edge pass (`driveWhileStreaming={duringL:50,duringR:50,afterL:0,afterR:0}`). |
+| Camera crash shows `Offline` and both driving and Emergency Stop still work | PASS | `server/test/camera.test.js` (`POST /sim/crash` → `offline`, drive `25→0`, E-stop `estopLatched=true`) and Edge pass (`p17-offline.png`, `p17-offline-estop.png`, `driveAfterCrash=50→0`, banner `"Stopped"`). |
+| No recording and no AI in Phase 17; docs note recording waits for final camera choice | PASS | `LiveSurveillancePage.jsx`, `docs/core/02-prd.md`, `10-api-specification.md`, `14-implementation-plan.md`, `README.md`. |
+| `Full screen` button interactive toggle in browser | NOT TESTED | Button rendered and wired to `requestFullscreen()`; not interactively entered/exited in Edge script. |
+| Real hardware camera stream, end-to-end latency, and physical disconnect | NOT TESTED | No real camera hardware connected. |
+
+---
+
 ## Summary Totals
 
-Totals are counted strictly from every table row in **First Check** and **Phases 1–16** (verified programmatically via regex; excludes *Required Documents*):
+Totals are counted strictly from every table row in **First Check** and **Phases 1–17** (verified programmatically via regex; excludes *Required Documents*):
 
-- **PASS:** 35
+- **PASS:** 46
 - **FAIL:** 3 *(0 safety/code bugs: historical pre-Git history + superseded `PROTOCOL.md`/`PARTS.md` names)*
-- **NOT TESTED:** 53 *(9 real-hardware checks + 44 UI sub-items/earlier checks not re-run on `749a588`)*
-- **Total checks:** 91
+- **NOT TESTED:** 54 *(10 real-hardware checks + 44 UI sub-items/earlier checks not re-run)*
+- **Total checks:** 103
 
 ### Remaining 3 FAIL Rows
 

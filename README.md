@@ -14,6 +14,7 @@ Web control, telemetry, safety, and diagnostics console for the SENTRIX rover, b
 - `web/` — React 18, Vite 6, and Tailwind CSS v4 frontend (port `5173`).
 - `server/` — Node.js HTTP + WebSocket bridge, authentication/RBAC, safety locks, alerts, and SQLite logger (port `3001`).
 - `pretend-rover/` — Simulated rover speaking the WebSocket protocol plus HTTP fault-injection endpoints (port `4001`).
+- `pretend-camera/` — Simulated MJPEG camera server running completely separately from rover control (port `4002`; zero external dependencies).
 - `docs/` — Canonical project documents:
   - [`docs/messages.md`](docs/messages.md) — Web app / server / rover message agreement (commands, telemetry, error codes, safety rules).
   - [`docs/parts-list.md`](docs/parts-list.md) — Rover hardware parts list.
@@ -68,6 +69,14 @@ npm --prefix server start
 npm --prefix web run dev
 ```
 
+**Terminal 4 (optional) — Pretend Camera (`http://127.0.0.1:4002`)**
+
+```bash
+npm --prefix pretend-camera start
+```
+
+Set `CAMERA_URL=http://127.0.0.1:4002` when starting `server/` (or enter it in **Live Surveillance → Admin Camera Settings**). Camera address is never hardcoded in code. Video recording waits for the final camera choice.
+
 Open `http://localhost:5173` in your browser and sign in with the Admin user you created. Vite proxies `/api` and `/ws/client` to `http://127.0.0.1:3001` so `HttpOnly; SameSite=Strict` session cookies work on the same origin.
 
 ### Switching to a Real ESP32 Later
@@ -94,8 +103,9 @@ From the repository root:
 npm test
 ```
 
-This runs three suites sequentially:
+This runs four suites sequentially:
 
-1. `pretend-rover/test/rover.test.js` — standby start, monitoring mode block, speed limit enforcement (limit `40` rejects `60`), `300 ms` motion lease auto-stop, and emergency stop latch/reset.
-2. `server/test/safety.test.js` — full end-to-end safety check using an isolated temporary `DATA_DIR` and ephemeral ports (RBAC/Viewer cannot drive, second driver refused, standby/monitoring blocks, speed limit enforcement, `300 ms` stop, no command replay after reconnect, persistent emergency latch, alert bell unread count sync, and password-free SQLite/CSV logs).
-3. `web/test/smoke.test.js` — offline font/CDN check, `2000 ms` stale threshold, singleton WebSocket export, and no auto-replay of `control.move` on reconnect.
+1. `pretend-camera/test/camera.test.js` — valid baseline MJPEG frames, frame motion, snapshot, `freeze`, and `stop`/`start`.
+2. `pretend-rover/test/rover.test.js` — standby start, monitoring mode block, speed limit enforcement (limit `40` rejects `60`), `300 ms` motion lease auto-stop, and emergency stop latch/reset.
+3. `server/test/safety.test.js` & `server/test/camera.test.js` — end-to-end safety check (RBAC/Viewer cannot drive, second driver refused, standby/monitoring/diagnostic blocks, 6-mode matrix, speed limit enforcement, `300 ms` stop, no command replay after reconnect, persistent emergency latch, alert bell unread count sync, password-free SQLite/CSV logs) plus camera proxy isolation (`401` logged out, Viewer toggle, `403` snapshot for Viewer, `stale > 2 s`, driving while streaming, camera crash isolation).
+4. `web/test/smoke.test.js` — offline font/CDN check, `2000 ms` stale threshold, singleton WebSocket export, legacy `idle` → `Standby` display, and no auto-replay of `control.move` on reconnect.

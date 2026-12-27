@@ -30,7 +30,8 @@ import {
   setEmergencyUnconfirmed,
 } from './emergency.js';
 import { loadModeHistory, recordModeEvent } from './modeHistory.js';
-import { getBatteryLimits, getLogRetentionSettings, getMotorSettings, saveBatteryLimits, saveLogRetentionSettings, saveMotorSettings } from './settings.js';
+import { getBatteryLimits, getCameraSettings, getLogRetentionSettings, getMotorSettings, saveBatteryLimits, saveCameraSettings, saveLogRetentionSettings, saveMotorSettings } from './settings.js';
+import { createCameraProxy, resolveCameraConfig } from './cameraProxy.js';
 import { acknowledgeAlert, listAlerts, recordIncomingAlert, resolveAlert } from './alerts.js';
 import { addLog, closeLogsDb, exportLogsCsv, initLogsDb, pruneOldLogs, queryLogs } from './logsDb.js';
 
@@ -64,6 +65,11 @@ let roverPingSentAt = 0;
 let hasEverConnectedRover = false;
 let alertCounter = 1;
 let shuttingDown = false;
+
+const cameraProxy = createCameraProxy({
+  addLog,
+  getSessionId: currentLinkSession,
+});
 
 function buildEmergencyAlertPayload(em, event = 'raised') {
   const now = Date.now();
@@ -1534,6 +1540,126 @@ const httpServer = http.createServer(async (req, res) => {
     return;
   }
 
+  // Camera settings & proxy (independent of rover WebSocket/control path).
+  if (req.method === 'GET' && url.pathname === '/api/settings/camera') {
+    const auth = requireHttpSession(req, res, action, null, { touch: false });
+    if (!auth) return;
+    const cfg = resolveCameraConfig();
+    sendJson(res, 200, {
+      configured: Boolean(cfg.url),
+      source: cfg.source,
+      viewerAllowed: cfg.viewerAllowed,
+      // Only Admin sees the upstream camera URL; never includes credentials.
+      cameraUrl: auth.session.role === 'Admin' ? (getCameraSettings().cameraUrl || '') : null,
+      effectiveDisplayUrl: auth.session.role === 'Admin' ? cfg.displayUrl : null,
+      updatedAt: cfg.updatedAt,
+      updatedBy: cfg.updatedBy,
+    });
+    return;
+  }
+
+  if (req.method === 'POST' && url.pathname === '/api/settings/camera') {
+    const auth = requireHttpSession(req, res, action, ['Admin']);
+    if (!auth) return;
+    let body;
+    try {
+      body = await readJsonBody(req);
+    } catch (err) {
+      sendJson(res, 400, { error: err.message });
+      return;
+    }
+    const result = saveCameraSettings({
+      cameraUrl: body.cameraUrl,
+      viewerAllowed: typeof body.viewerAllowed === 'boolean' ? body.viewerAllowed : undefined,
+      username: auth.session.username,
+    });
+    if (!result.ok) {
+      recordAudit({
+        event: 'rejected_action',
+        username: auth.session.username,
+        role: auth.session.role,
+        channel: 'http',
+        action,
+        reason: result.error,
+        ip,
+      });
+      sendJson(res, 400, { error: result.error });
+      return;
+    }
+    cameraProxy.onConfigChanged();
+    recordAudit({
+      event: 'camera_settings_updated',
+      username: auth.session.username,
+      role: auth.session.role,
+      channel: 'http',
+      action,
+      reason: `viewerAllowed=${result.settings.viewerAllowed} configured=${Boolean(result.settings.cameraUrl || config.cameraUrl)}`,
+      ip,
+    });
+    const cfg = resolveCameraConfig();
+    sendJson(res, 200, {
+      configured: Boolean(cfg.url),
+      source: cfg.source,
+      viewerAllowed: cfg.viewerAllowed,
+      cameraUrl: result.settings.cameraUrl,
+      effectiveDisplayUrl: cfg.displayUrl,
+      updatedAt: result.settings.updatedAt,
+      updatedBy: result.settings.updatedBy,
+    });
+    return;
+  }
+
+  if (req.method === 'GET' && url.pathname === '/api/camera/status') {
+    const auth = requireHttpSession(req, res, action, null, { touch: false });
+    if (!auth) return;
+    const allowed = auth.session.role !== 'Viewer' || resolveCameraConfig().viewerAllowed;
+    if (!allowed) {
+      recordAudit({
+        event: 'rejected_action',
+        username: auth.session.username,
+        role: auth.session.role,
+        channel: 'http',
+        action,
+        reason: 'viewer_camera_disabled',
+        ip,
+      });
+      sendJson(res, 403, { error: 'Admin has not enabled Live Surveillance access for Viewers.' });
+      return;
+    }
+    const status = await cameraProxy.getStatus();
+    sendJson(res, 200, status);
+    return;
+  }
+
+  if (req.method === 'GET' && url.pathname === '/api/camera/stream') {
+    const auth = requireHttpSession(req, res, action, null, { touch: true });
+    if (!auth) return;
+    const allowed = auth.session.role !== 'Viewer' || resolveCameraConfig().viewerAllowed;
+    if (!allowed) {
+      recordAudit({
+        event: 'rejected_action',
+        username: auth.session.username,
+        role: auth.session.role,
+        channel: 'http',
+        action,
+        reason: 'viewer_camera_disabled',
+        ip,
+      });
+      sendJson(res, 403, { error: 'Admin has not enabled Live Surveillance access for Viewers.' });
+      return;
+    }
+    cameraProxy.proxyStream(req, res);
+    return;
+  }
+
+  if (req.method === 'GET' && url.pathname === '/api/camera/snapshot') {
+    // Snapshot is strictly Operator and Admin only (Viewer gets 403 even when viewerAllowed is true).
+    const auth = requireHttpSession(req, res, action, ['Admin', 'Operator'], { touch: true });
+    if (!auth) return;
+    await cameraProxy.proxySnapshot(req, res, auth.session);
+    return;
+  }
+
   // Safe restart (Admin/Operator only; strictly refused unless rover is stopped).
   if (req.method === 'POST' && url.pathname === '/api/system/restart') {
     const auth = requireHttpSession(req, res, action, ['Admin', 'Operator']);
@@ -2064,6 +2190,7 @@ function shutdown() {
     description: 'Server shutting down.',
   });
   closeLogsDb();
+  cameraProxy.shutdown();
   clearInterval(sessionSweepTimer);
   clearRoverTimers();
   if (roverReconnectTimer) clearTimeout(roverReconnectTimer);

@@ -162,3 +162,67 @@ export function saveLogRetentionSettings({ retentionDays, username }) {
 
   return { ok: true, settings: next };
 }
+
+const DEFAULT_CAMERA_SETTINGS = {
+  cameraUrl: '',
+  viewerAllowed: false,
+  updatedAt: null,
+  updatedBy: null,
+};
+
+export function validateCameraUrl(raw) {
+  if (raw === '' || raw === null || raw === undefined) return { ok: true, url: '' };
+  if (typeof raw !== 'string') return { ok: false, error: 'Camera URL must be a string.' };
+  const trimmed = raw.trim();
+  if (!trimmed) return { ok: true, url: '' };
+  let parsed;
+  try {
+    parsed = new URL(trimmed);
+  } catch {
+    return { ok: false, error: 'Camera URL must be a valid http:// or https:// URL.' };
+  }
+  if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+    return { ok: false, error: 'Camera URL must use http:// or https://.' };
+  }
+  if (parsed.username || parsed.password) {
+    return { ok: false, error: 'Camera URL must not include embedded passwords or usernames.' };
+  }
+  // Remove trailing slash so appending /stream, /snapshot, /status stays clean.
+  return { ok: true, url: parsed.toString().replace(/\/+$/, '') };
+}
+
+export function getCameraSettings() {
+  const all = loadSettingsFile();
+  return {
+    ...DEFAULT_CAMERA_SETTINGS,
+    ...(all.camera || {}),
+  };
+}
+
+export function saveCameraSettings({ cameraUrl, viewerAllowed, username }) {
+  const cur = getCameraSettings();
+  let nextUrl = cur.cameraUrl;
+  if (cameraUrl !== undefined) {
+    const check = validateCameraUrl(cameraUrl);
+    if (!check.ok) return check;
+    nextUrl = check.url;
+  }
+  const nextViewer = typeof viewerAllowed === 'boolean' ? viewerAllowed : cur.viewerAllowed;
+
+  const all = loadSettingsFile();
+  const next = {
+    cameraUrl: nextUrl,
+    viewerAllowed: nextViewer,
+    updatedAt: new Date().toISOString(),
+    updatedBy: username || null,
+  };
+  all.camera = next;
+
+  fs.mkdirSync(config.dataDir, { recursive: true });
+  const filePath = getSettingsFilePath();
+  const tmp = `${filePath}.tmp`;
+  fs.writeFileSync(tmp, JSON.stringify(all, null, 2), 'utf8');
+  fs.renameSync(tmp, filePath);
+
+  return { ok: true, settings: next };
+}

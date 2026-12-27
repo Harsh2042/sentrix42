@@ -18,7 +18,7 @@ SENTRIX (`sentrix 2`) is a local web console for commanding, monitoring, diagnos
 
 - Autonomous driving (shown as `FUTURE · OFF` and rejected).
 - Public internet hosting or remote firmware flashing.
-- Real camera streaming or live AI inference (`Planned`).
+- Real camera streaming, video recording (waiting for the final camera choice), or live AI inference (`Planned`).
 - Empty placeholder `ai/` or `firmware/` folders.
 
 ## Page Requirements Status (19 Pages)
@@ -27,7 +27,7 @@ SENTRIX (`sentrix 2`) is a local web console for commanding, monitoring, diagnos
 | --- | --- | --- | --- |
 | 1 | Overview | Essential | Built |
 | 2 | Robot Control | Essential | Built |
-| 3 | Live Surveillance | Conditional on camera | Planned (`Not built yet`) |
+| 3 | Live Surveillance | Conditional on camera | Built (simulated MJPEG camera proxy; recording waits for final camera choice) |
 | 4 | AI Intelligence | Advanced / conditional | Planned (`Not built yet`) |
 | 5 | Sensor Monitoring | Essential for installed sensors | Built |
 | 6 | Battery & Power | Essential / sensor-dependent | Built |
@@ -57,4 +57,5 @@ SENTRIX (`sentrix 2`) is a local web console for commanding, monitoring, diagnos
 
 - Final hardware parts (ESP32, motors, driver, battery, camera, AI computer, GPS): `TBD`.
 - Whether `Mission Sessions` stays as page 19 or is merged later: `TBD`.
-- Real video protocol (`webrtc`, `rtsp`, or `mjpeg`): `TBD`.
+- Real video protocol (`webrtc`, `rtsp`, or `mjpeg`): `TBD` (Phase 17 uses MJPEG with `pretend-camera/`).
+- Video recording storage/format: waits for the final camera choice (`TBD`).
