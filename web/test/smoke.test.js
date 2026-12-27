@@ -191,3 +191,8 @@ test('missing updated_at_ms never makes a dead sensor look fresh, and ESP32 upti
   const ctxSrc = fs.readFileSync(new URL('../src/context/RoverConnectionContext.jsx', import.meta.url), 'utf8');
   assert.doesNotMatch(ctxSrc, /sensorSubUpdatedAt\?\.\[subKey\]\s*\?\?\s*entry\?\.receivedAt/);
 });
+
+test('Vercel Demo Mode is strictly opt-in (off by default)', async () => {
+  const { IS_DEMO_MODE } = await import('../src/lib/demoRuntime.js');
+  assert.equal(IS_DEMO_MODE, false);
+});

@@ -9,6 +9,7 @@ import {
   Square,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+import { drawDemoCameraFrame, IS_DEMO_MODE } from '../lib/demoRuntime';
 import {
   EmptyBox,
   ErrorBox,
@@ -117,6 +118,8 @@ export function LiveSurveillancePage({ page, headingRef }) {
   const canSnapshot = user?.role === 'Admin' || user?.role === 'Operator';
 
   const viewerRef = useRef(null);
+  const demoCanvasRef = useRef(null);
+  const demoFrameSeqRef = useRef(1);
 
   const [camSettings, setCamSettings] = useState(null);
   const [settingsError, setSettingsError] = useState(null);
@@ -258,6 +261,27 @@ export function LiveSurveillancePage({ page, headingRef }) {
     setSnapshotBusy(true);
     setSnapshotMsg(null);
     try {
+      if (IS_DEMO_MODE && demoCanvasRef.current) {
+        await new Promise((resolve) => {
+          demoCanvasRef.current.toBlob((blob) => {
+            if (!blob) {
+              setSnapshotMsg({ ok: false, text: 'Could not encode demo snapshot.' });
+              return resolve();
+            }
+            const objUrl = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = objUrl;
+            a.download = `sentrix-demo-snapshot-${Date.now()}.jpg`;
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+            setTimeout(() => URL.revokeObjectURL(objUrl), 2000);
+            setSnapshotMsg({ ok: true, text: `Demo snapshot saved (${blob.size} bytes).` });
+            resolve();
+          }, 'image/jpeg', 0.9);
+        });
+        return;
+      }
       const res = await fetch('/api/camera/snapshot', { cache: 'no-store' });
       if (!res.ok) {
         const data = await res.json().catch(() => ({}));
@@ -349,6 +373,19 @@ export function LiveSurveillancePage({ page, headingRef }) {
     effectiveState !== 'error' &&
     effectiveState !== 'unavailable';
 
+  useEffect(() => {
+    if (!IS_DEMO_MODE || !showImg || !demoCanvasRef.current) return undefined;
+    setImgLoaded(true);
+    setImgFailed(false);
+    const draw = () => {
+      demoFrameSeqRef.current += 1;
+      drawDemoCameraFrame(demoCanvasRef.current, demoFrameSeqRef.current, Date.now());
+    };
+    draw();
+    const id = setInterval(draw, 125); // 8 FPS animated test pattern
+    return () => clearInterval(id);
+  }, [showImg, streamKey]);
+
   const resolutionLabel =
     typeof status?.width === 'number' && typeof status?.height === 'number'
       ? `${status.width} × ${status.height} px`
@@ -420,7 +457,20 @@ export function LiveSurveillancePage({ page, headingRef }) {
               ref={viewerRef}
               className="relative flex min-h-72 w-full items-center justify-center overflow-hidden rounded-md border border-sidebar-border bg-sidebar"
             >
-              {showImg && (
+              {showImg && IS_DEMO_MODE && (
+                <canvas
+                  ref={demoCanvasRef}
+                  width={320}
+                  height={240}
+                  data-testid="camera-demo-canvas"
+                  aria-label="Simulated browser demo camera feed"
+                  className={`max-h-[60vh] w-full object-contain ${
+                    effectiveState === 'stale' ? 'opacity-65' : ''
+                  }`}
+                />
+              )}
+
+              {showImg && !IS_DEMO_MODE && (
                 <img
                   key={streamKey}
                   data-testid="camera-stream-img"

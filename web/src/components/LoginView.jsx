@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Bot, LogIn, ShieldAlert } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+import { IS_DEMO_MODE } from '../lib/demoRuntime';
 import { ErrorBox } from './StateBox';
 
 export function LoginView() {
@@ -47,7 +48,40 @@ export function LoginView() {
           </div>
         </div>
 
-        {!initialized && (
+        {IS_DEMO_MODE && (
+          <div className="space-y-3 rounded-lg border-2 border-stale-border bg-stale-bg p-4 text-stale-ink">
+            <p className="text-xs font-extrabold uppercase tracking-wide">
+              Demo Mode · Simulated (No Backend Server)
+            </p>
+            <p className="text-xs">
+              This online preview runs entirely in your browser with simulated rover and camera data. Choose a role to explore:
+            </p>
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+              {['Admin', 'Operator', 'Viewer'].map((role) => (
+                <button
+                  key={role}
+                  type="button"
+                  disabled={submitting}
+                  onClick={async () => {
+                    setError(null);
+                    setSubmitting(true);
+                    try {
+                      const res = await login(`demo_${role.toLowerCase()}`, 'demo');
+                      if (!res.ok) setError(res.error);
+                    } finally {
+                      setSubmitting(false);
+                    }
+                  }}
+                  className="min-h-10 rounded-md bg-accent px-3 py-2 text-xs font-bold text-on-solid hover:bg-accent-hover cursor-pointer disabled:opacity-60"
+                >
+                  Enter as {role}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {!IS_DEMO_MODE && !initialized && (
           <div
             role="note"
             className="flex items-start gap-2.5 rounded-lg border-2 border-stale-border bg-stale-bg p-3 text-sm text-stale-ink"
@@ -78,54 +112,58 @@ export function LoginView() {
           <ErrorBox compact title="Sign-in failed" description={error} />
         )}
 
-        <form onSubmit={handleSubmit} className="space-y-4">
-          <div className="space-y-1.5">
-            <label htmlFor="login-username" className="block text-sm font-semibold text-ink">
-              Username
-            </label>
-            <input
-              id="login-username"
-              name="username"
-              type="text"
-              autoComplete="username"
-              required
-              value={username}
-              onChange={(e) => setUsername(e.target.value)}
-              className="w-full rounded-md border border-border-strong bg-surface px-3 py-2 text-sm text-ink placeholder:text-ink-muted"
-              placeholder="Enter username"
-            />
-          </div>
+        {!IS_DEMO_MODE && (
+          <>
+            <form onSubmit={handleSubmit} className="space-y-4">
+              <div className="space-y-1.5">
+                <label htmlFor="login-username" className="block text-sm font-semibold text-ink">
+                  Username
+                </label>
+                <input
+                  id="login-username"
+                  name="username"
+                  type="text"
+                  autoComplete="username"
+                  required
+                  value={username}
+                  onChange={(e) => setUsername(e.target.value)}
+                  className="w-full rounded-md border border-border-strong bg-surface px-3 py-2 text-sm text-ink placeholder:text-ink-muted"
+                  placeholder="Enter username"
+                />
+              </div>
 
-          <div className="space-y-1.5">
-            <label htmlFor="login-password" className="block text-sm font-semibold text-ink">
-              Password
-            </label>
-            <input
-              id="login-password"
-              name="password"
-              type="password"
-              autoComplete="current-password"
-              required
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              className="w-full rounded-md border border-border-strong bg-surface px-3 py-2 text-sm text-ink placeholder:text-ink-muted"
-              placeholder="Enter password"
-            />
-          </div>
+              <div className="space-y-1.5">
+                <label htmlFor="login-password" className="block text-sm font-semibold text-ink">
+                  Password
+                </label>
+                <input
+                  id="login-password"
+                  name="password"
+                  type="password"
+                  autoComplete="current-password"
+                  required
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  className="w-full rounded-md border border-border-strong bg-surface px-3 py-2 text-sm text-ink placeholder:text-ink-muted"
+                  placeholder="Enter password"
+                />
+              </div>
 
-          <button
-            type="submit"
-            disabled={submitting}
-            className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-md bg-accent px-4 py-2 text-sm font-semibold text-on-solid hover:bg-accent-hover cursor-pointer disabled:cursor-not-allowed disabled:opacity-60"
-          >
-            <LogIn className="h-4 w-4" aria-hidden="true" />
-            {submitting ? 'Signing in...' : 'Sign in'}
-          </button>
-        </form>
+              <button
+                type="submit"
+                disabled={submitting}
+                className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-md bg-accent px-4 py-2 text-sm font-semibold text-on-solid hover:bg-accent-hover cursor-pointer disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                <LogIn className="h-4 w-4" aria-hidden="true" />
+                {submitting ? 'Signing in...' : 'Sign in'}
+              </button>
+            </form>
 
-        <p className="text-xs text-ink-muted">
-          Sessions use an <span className="font-mono">HttpOnly</span> cookie and expire automatically after inactivity. Roles (Admin, Operator, Viewer) are enforced on the server for every request and message.
-        </p>
+            <p className="text-xs text-ink-muted">
+              Sessions use an <span className="font-mono">HttpOnly</span> cookie and expire automatically after inactivity. Roles (Admin, Operator, Viewer) are enforced on the server for every request and message.
+            </p>
+          </>
+        )}
       </main>
     </div>
   );

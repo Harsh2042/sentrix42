@@ -25,6 +25,7 @@ import {
   useRoverConnection,
 } from './context/RoverConnectionContext';
 import { AuthProvider, useAuth } from './context/AuthContext';
+import { IS_DEMO_MODE } from './lib/demoRuntime';
 
 function readPageIdFromHash() {
   const raw = window.location.hash.replace(/^#\/?/, '').trim();
@@ -155,6 +156,15 @@ function AuthenticatedShell() {
           onOpenReset={() => setResetModalOpen(true)}
           onDismissNotice={conn.clearResetNotice}
         />
+
+        {IS_DEMO_MODE && (
+          <div
+            role="note"
+            className="border-b border-stale-border bg-stale-bg px-4 py-1.5 text-center text-xs font-bold text-stale-ink"
+          >
+            DEMO MODE — Running in your browser with simulated data (no backend server connected).
+          </div>
+        )}
 
         <main
           id="main-content"
