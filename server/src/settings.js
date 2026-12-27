@@ -226,3 +226,48 @@ export function saveCameraSettings({ cameraUrl, viewerAllowed, username }) {
 
   return { ok: true, settings: next };
 }
+
+const DEFAULT_AI_SETTINGS = {
+  confidenceThreshold: 0.5,
+  alertsEnabled: true,
+  updatedAt: null,
+  updatedBy: null,
+};
+
+export function getAiSettings() {
+  const all = loadSettingsFile();
+  return {
+    ...DEFAULT_AI_SETTINGS,
+    ...(all.ai || {}),
+  };
+}
+
+export function saveAiSettings({ confidenceThreshold, alertsEnabled, username }) {
+  const cur = getAiSettings();
+  let nextConf = cur.confidenceThreshold;
+  if (confidenceThreshold !== undefined) {
+    const n = Number(confidenceThreshold);
+    if (!Number.isFinite(n) || n < 0.1 || n > 0.99) {
+      return { ok: false, error: 'confidenceThreshold must be a number between 0.10 and 0.99.' };
+    }
+    nextConf = Number(n.toFixed(2));
+  }
+  const nextAlerts = typeof alertsEnabled === 'boolean' ? alertsEnabled : cur.alertsEnabled;
+
+  const all = loadSettingsFile();
+  const next = {
+    confidenceThreshold: nextConf,
+    alertsEnabled: nextAlerts,
+    updatedAt: new Date().toISOString(),
+    updatedBy: username || null,
+  };
+  all.ai = next;
+
+  fs.mkdirSync(config.dataDir, { recursive: true });
+  const filePath = getSettingsFilePath();
+  const tmp = `${filePath}.tmp`;
+  fs.writeFileSync(tmp, JSON.stringify(all, null, 2), 'utf8');
+  fs.renameSync(tmp, filePath);
+
+  return { ok: true, settings: next };
+}

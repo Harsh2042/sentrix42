@@ -69,6 +69,24 @@ export function initLogsDb() {
     CREATE INDEX IF NOT EXISTS idx_logs_cat ON logs(category);
     CREATE INDEX IF NOT EXISTS idx_logs_part ON logs(part);
     CREATE INDEX IF NOT EXISTS idx_logs_level ON logs(level);
+    CREATE TABLE IF NOT EXISTS ai_events (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      event_id TEXT UNIQUE NOT NULL,
+      timestamp_utc TEXT NOT NULL,
+      epoch_ms INTEGER NOT NULL,
+      label TEXT NOT NULL,
+      summary TEXT NOT NULL,
+      confidence REAL,
+      bbox_json TEXT,
+      source TEXT NOT NULL,
+      model_name TEXT,
+      model_version TEXT,
+      device TEXT,
+      snapshot_file TEXT,
+      session_id TEXT
+    );
+    CREATE INDEX IF NOT EXISTS idx_ai_events_epoch ON ai_events(epoch_ms DESC);
+    CREATE INDEX IF NOT EXISTS idx_ai_events_label ON ai_events(label);
   `);
   pruneOldLogs();
   return db;
@@ -109,11 +127,132 @@ export function pruneOldLogs(overrideDays = null) {
     const days = overrideDays ?? getLogRetentionSettings().retentionDays;
     const cutoffMs = Date.now() - days * 24 * 60 * 60 * 1000;
     const res = conn.prepare('DELETE FROM logs WHERE epoch_ms < ?').run(cutoffMs);
+    const expiredAi = conn.prepare('SELECT snapshot_file FROM ai_events WHERE epoch_ms < ?').all(cutoffMs);
+    conn.prepare('DELETE FROM ai_events WHERE epoch_ms < ?').run(cutoffMs);
+    for (const row of expiredAi) {
+      if (row.snapshot_file && /^[a-zA-Z0-9._-]+\.jpg$/.test(row.snapshot_file)) {
+        try {
+          fs.unlinkSync(path.join(config.dataDir, 'ai-snapshots', row.snapshot_file));
+        } catch {}
+      }
+    }
     return res.changes ?? 0;
   } catch (err) {
     console.error('[logs-db] Failed to prune logs:', err.message);
     return 0;
   }
+}
+
+export function addAiEvent({
+  eventId,
+  epochMs,
+  label,
+  summary,
+  confidence,
+  bboxNorm,
+  source,
+  modelName,
+  modelVersion,
+  device,
+  snapshotFile,
+  sessionId = null,
+}) {
+  const conn = initLogsDb();
+  const tsMs = typeof epochMs === 'number' && Number.isFinite(epochMs) ? epochMs : Date.now();
+  const isoUtc = new Date(tsMs).toISOString();
+  conn
+    .prepare(
+      `INSERT OR IGNORE INTO ai_events
+       (event_id, timestamp_utc, epoch_ms, label, summary, confidence, bbox_json, source, model_name, model_version, device, snapshot_file, session_id)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+    )
+    .run(
+      sanitizeText(eventId).slice(0, 64),
+      isoUtc,
+      tsMs,
+      sanitizeText(label).slice(0, 64),
+      sanitizeText(summary).slice(0, 160),
+      typeof confidence === 'number' && Number.isFinite(confidence) ? confidence : null,
+      bboxNorm ? JSON.stringify(bboxNorm) : null,
+      sanitizeText(source || 'unknown').slice(0, 120),
+      modelName ? sanitizeText(modelName).slice(0, 80) : null,
+      modelVersion ? sanitizeText(modelVersion).slice(0, 40) : null,
+      device ? sanitizeText(device).slice(0, 64) : null,
+      snapshotFile && /^[a-zA-Z0-9._-]+\.jpg$/.test(snapshotFile) ? snapshotFile : null,
+      sessionId ? sanitizeText(sessionId).slice(0, 64) : null
+    );
+}
+
+export function queryAiEvents({ dateFrom, dateTo, label, limit = 100 } = {}) {
+  const conn = initLogsDb();
+  const clauses = [];
+  const params = [];
+  if (dateFrom && /^\d{4}-\d{2}-\d{2}$/.test(dateFrom)) {
+    const fromMs = Date.parse(`${dateFrom}T00:00:00.000Z`);
+    if (Number.isFinite(fromMs)) {
+      clauses.push('epoch_ms >= ?');
+      params.push(fromMs);
+    }
+  }
+  if (dateTo && /^\d{4}-\d{2}-\d{2}$/.test(dateTo)) {
+    const toMs = Date.parse(`${dateTo}T23:59:59.999Z`);
+    if (Number.isFinite(toMs)) {
+      clauses.push('epoch_ms <= ?');
+      params.push(toMs);
+    }
+  }
+  if (label && typeof label === 'string' && label.trim()) {
+    clauses.push('LOWER(label) = LOWER(?)');
+    params.push(label.trim().slice(0, 64));
+  }
+  const where = clauses.length ? `WHERE ${clauses.join(' AND ')}` : '';
+  const safeLimit = Math.max(1, Math.min(500, Number(limit) || 100));
+  const rows = conn
+    .prepare(
+      `SELECT event_id, timestamp_utc, epoch_ms, label, summary, confidence, bbox_json, source, model_name, model_version, device, snapshot_file, session_id
+       FROM ai_events ${where} ORDER BY epoch_ms DESC, id DESC LIMIT ?`
+    )
+    .all(...params, safeLimit);
+  const totalRow = conn.prepare(`SELECT COUNT(*) AS total FROM ai_events ${where}`).get(...params);
+  const labelsRows = conn.prepare(`SELECT DISTINCT label FROM ai_events ORDER BY label ASC`).all();
+
+  return {
+    total: totalRow?.total ?? rows.length,
+    labels: labelsRows.map((r) => r.label),
+    entries: rows.map((r) => ({
+      eventId: r.event_id,
+      timestampUtc: r.timestamp_utc,
+      epochMs: r.epoch_ms,
+      label: r.label,
+      summary: r.summary,
+      confidence: r.confidence,
+      bboxNorm: r.bbox_json ? JSON.parse(r.bbox_json) : null,
+      source: r.source,
+      modelName: r.model_name,
+      modelVersion: r.model_version,
+      device: r.device,
+      hasSnapshot: Boolean(r.snapshot_file),
+      snapshotUrl: r.snapshot_file ? `/api/ai/events/${r.event_id}/snapshot` : null,
+      sessionId: r.session_id,
+    })),
+  };
+}
+
+export function getAiEventById(eventId) {
+  if (!/^aie-[a-zA-Z0-9-]+$/.test(String(eventId || ''))) return null;
+  const conn = initLogsDb();
+  const r = conn
+    .prepare(
+      `SELECT event_id, timestamp_utc, epoch_ms, label, summary, confidence, bbox_json, source, model_name, model_version, device, snapshot_file
+       FROM ai_events WHERE event_id = ? LIMIT 1`
+    )
+    .get(eventId);
+  if (!r) return null;
+  return {
+    eventId: r.event_id,
+    snapshotFile: r.snapshot_file,
+    label: r.label,
+  };
 }
 
 function buildWhere({ dateFrom, dateTo, category, part, level, q }) {

@@ -1,3 +1,4 @@
+import fs from 'node:fs';
 import http from 'node:http';
 import WebSocket, { WebSocketServer } from 'ws';
 import { config } from './config.js';
@@ -30,8 +31,9 @@ import {
   setEmergencyUnconfirmed,
 } from './emergency.js';
 import { loadModeHistory, recordModeEvent } from './modeHistory.js';
-import { getBatteryLimits, getCameraSettings, getLogRetentionSettings, getMotorSettings, saveBatteryLimits, saveCameraSettings, saveLogRetentionSettings, saveMotorSettings } from './settings.js';
+import { getAiSettings, getBatteryLimits, getCameraSettings, getLogRetentionSettings, getMotorSettings, saveAiSettings, saveBatteryLimits, saveCameraSettings, saveLogRetentionSettings, saveMotorSettings } from './settings.js';
 import { createCameraProxy, resolveCameraConfig } from './cameraProxy.js';
+import { createAiService, verifyAiIngestToken } from './aiService.js';
 import { acknowledgeAlert, listAlerts, recordIncomingAlert, resolveAlert } from './alerts.js';
 import { addLog, closeLogsDb, exportLogsCsv, initLogsDb, pruneOldLogs, queryLogs } from './logsDb.js';
 
@@ -69,6 +71,11 @@ let shuttingDown = false;
 const cameraProxy = createCameraProxy({
   addLog,
   getSessionId: currentLinkSession,
+});
+
+const aiService = createAiService({
+  onBroadcastTelemetry: (payload) => broadcastTelemetry('telemetry.ai', payload, 'ai'),
+  onBroadcastAlert: (payload) => broadcastTelemetry('telemetry.alerts', payload, 'ai'),
 });
 
 function buildEmergencyAlertPayload(em, event = 'raised') {
@@ -1262,12 +1269,12 @@ function sendJson(res, status, data, extraHeaders = {}) {
   res.end(JSON.stringify(data));
 }
 
-function readJsonBody(req) {
+function readJsonBody(req, maxBytes = 4096) {
   return new Promise((resolve, reject) => {
     let body = '';
     req.on('data', (chunk) => {
       body += chunk.toString('utf8');
-      if (body.length > 4096) {
+      if (body.length > maxBytes) {
         reject(new Error('Request body too large.'));
       }
     });
@@ -1328,6 +1335,36 @@ const httpServer = http.createServer(async (req, res) => {
   const ip = getClientIp(req);
   const url = new URL(req.url || '/', `http://${config.host}:${config.port}`);
   const action = `${req.method} ${url.pathname}`;
+
+  // Phase 18 AI ingest: dedicated secret bearer token ONLY (never session cookie, never browser origin).
+  if (req.method === 'POST' && url.pathname === '/api/ai/ingest') {
+    const check = verifyAiIngestToken(req);
+    if (!check.ok) {
+      recordAudit({
+        event: 'rejected_action',
+        channel: 'http',
+        action,
+        reason: `ai_ingest_${check.status}`,
+        ip,
+      });
+      sendJson(res, check.status, { error: check.error });
+      return;
+    }
+    let body;
+    try {
+      body = await readJsonBody(req, 2_200_000);
+    } catch (err) {
+      sendJson(res, err.message.includes('too large') ? 413 : 400, { error: err.message });
+      return;
+    }
+    const result = aiService.handleIngest(body);
+    if (!result.ok) {
+      sendJson(res, result.status, { error: result.error });
+      return;
+    }
+    sendJson(res, 200, { ok: true, frameId: result.frameId, savedEvents: result.savedEvents });
+    return;
+  }
 
   if (req.method !== 'GET' && !isAllowedOrigin(req)) {
     recordAudit({
@@ -1739,6 +1776,111 @@ const httpServer = http.createServer(async (req, res) => {
     const auth = requireHttpSession(req, res, action, ['Admin', 'Operator'], { touch: true });
     if (!auth) return;
     await cameraProxy.proxySnapshot(req, res, auth.session);
+    return;
+  }
+
+  // Phase 18 AI Intelligence read endpoints (login required; any role may view status/history/snapshots).
+  if (req.method === 'GET' && url.pathname === '/api/ai/status') {
+    const auth = requireHttpSession(req, res, action, null, { touch: false });
+    if (!auth) return;
+    sendJson(res, 200, aiService.getStatus());
+    return;
+  }
+
+  if (req.method === 'GET' && url.pathname === '/api/ai/frame') {
+    const auth = requireHttpSession(req, res, action, null, { touch: false });
+    if (!auth) return;
+    const frameId = url.searchParams.get('id') || undefined;
+    const frame = aiService.getFrame(frameId);
+    if (!frame) {
+      sendJson(res, 404, { error: 'No checked AI frame available.' });
+      return;
+    }
+    res.writeHead(200, {
+      'Content-Type': 'image/jpeg',
+      'Content-Length': frame.jpeg.length,
+      'Cache-Control': 'no-store, private',
+    });
+    res.end(frame.jpeg);
+    return;
+  }
+
+  if (req.method === 'GET' && url.pathname === '/api/ai/events') {
+    const auth = requireHttpSession(req, res, action, null, { touch: false });
+    if (!auth) return;
+    const data = aiService.listEvents({
+      dateFrom: url.searchParams.get('dateFrom') || '',
+      dateTo: url.searchParams.get('dateTo') || '',
+      label: url.searchParams.get('label') || '',
+      limit: url.searchParams.get('limit') || 100,
+    });
+    sendJson(res, 200, data);
+    return;
+  }
+
+  const aiSnapMatch = url.pathname.match(/^\/api\/ai\/events\/(aie-[a-zA-Z0-9-]+)\/snapshot$/);
+  if (req.method === 'GET' && aiSnapMatch) {
+    const auth = requireHttpSession(req, res, action, null, { touch: false });
+    if (!auth) return;
+    const snap = aiService.getSnapshotFile(aiSnapMatch[1]);
+    if (!snap) {
+      sendJson(res, 404, { error: 'Snapshot not found.' });
+      return;
+    }
+    const buf = fs.readFileSync(snap.filePath);
+    res.writeHead(200, {
+      'Content-Type': 'image/jpeg',
+      'Content-Length': buf.length,
+      'Cache-Control': 'no-store, private',
+      'Content-Disposition': `inline; filename="${aiSnapMatch[1]}.jpg"`,
+    });
+    res.end(buf);
+    return;
+  }
+
+  if (req.method === 'GET' && url.pathname === '/api/settings/ai') {
+    const auth = requireHttpSession(req, res, action, null, { touch: false });
+    if (!auth) return;
+    sendJson(res, 200, getAiSettings());
+    return;
+  }
+
+  if (req.method === 'POST' && url.pathname === '/api/settings/ai') {
+    const auth = requireHttpSession(req, res, action, ['Admin']);
+    if (!auth) return;
+    let body;
+    try {
+      body = await readJsonBody(req);
+    } catch (err) {
+      sendJson(res, 400, { error: err.message });
+      return;
+    }
+    const saved = saveAiSettings({
+      confidenceThreshold: body.confidenceThreshold,
+      alertsEnabled: body.alertsEnabled,
+      username: auth.session.username,
+    });
+    if (!saved.ok) {
+      sendJson(res, 400, { error: saved.error });
+      return;
+    }
+    recordAudit({
+      event: 'ai_settings_updated',
+      username: auth.session.username,
+      role: auth.session.role,
+      channel: 'http',
+      action,
+      reason: `conf=${saved.settings.confidenceThreshold},alerts=${saved.settings.alertsEnabled}`,
+      ip,
+    });
+    addLog({
+      category: 'ai',
+      part: 'ai',
+      source: auth.session.role,
+      level: 'info',
+      description: `AI settings updated: confidence=${saved.settings.confidenceThreshold}, alerts=${saved.settings.alertsEnabled ? 'on' : 'off'}.`,
+    });
+    sendJson(res, 200, saved.settings);
     return;
   }
 

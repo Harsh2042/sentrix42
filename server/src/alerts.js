@@ -18,6 +18,7 @@ const CODE_TITLES = {
   OVERCURRENT_FAULT: 'Overcurrent Fault',
   AI_FAULT: 'AI Failure',
   AI_UNAVAILABLE: 'AI Unavailable',
+  AI_OBJECT_DETECTED: 'Object Detected (AI)',
   LOW_BATTERY: 'Low Battery Warning',
   BATTERY_CRITICAL: 'Critical Battery',
   LEASE_EXPIRED: 'Motion Lease Expired',

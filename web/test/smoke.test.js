@@ -310,3 +310,28 @@ test('Demo Mode validates settings, guards restart, raises camera/AI alerts, and
   assert.match(src, /Cannot restart while Emergency stop is latched|Cannot restart while rover is moving/);
   assert.match(src, /already controlled by another tab|NOT_CONTROLLER/);
 });
+
+test('AiIntelligencePage is wired in App.jsx, uses neutral wording, shows Not measured, and avoids 250ms modal resets', () => {
+  const app = fs.readFileSync(new URL('../src/App.jsx', import.meta.url), 'utf8');
+  const aiPage = fs.readFileSync(new URL('../src/pages/AiIntelligencePage.jsx', import.meta.url), 'utf8');
+  const demo = fs.readFileSync(new URL('../src/lib/demoRuntime.js', import.meta.url), 'utf8');
+
+  assert.match(app, /AiIntelligencePage/);
+  assert.match(app, /activePage\.id === 'ai-intelligence'/);
+
+  // Neutral observation wording only; never "intruder" or "threat".
+  assert.match(aiPage, /detected/i);
+  assert.doesNotMatch(aiPage, /\b(intruder|threat)\b/i);
+  assert.doesNotMatch(demo, /\b(intruder|threat)\b/i);
+
+  // Accuracy must explicitly read "Not measured", and data cards show "Last updated".
+  assert.match(aiPage, /Not measured/);
+  assert.match(aiPage, /Last updated/i);
+
+  // Exact frame sync guard and stable SnapshotModal effect.
+  assert.match(aiPage, /loadedFrame\?\.frameId === currentFrameId/);
+  assert.doesNotMatch(aiPage, /\}, \[event, onClose\]\);/);
+  assert.match(demo, /p === '\/api\/ai\/status'/);
+  assert.match(demo, /p === '\/api\/ai\/events'/);
+  assert.match(demo, /p === '\/api\/settings\/ai'/);
+});

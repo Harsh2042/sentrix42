@@ -1,0 +1,10 @@
+# SENTRIX 2 — Phase 18 AI service dependencies
+# Licence note: Ultralytics YOLO code and pretrained nano weights (yolo26n.pt)
+# are licensed under AGPL-3.0 (free for academic/educational/open-source AGPL-3.0 use;
+# commercial or closed-source deployment requires an Ultralytics Enterprise License).
+# Verify latest terms at https://docs.ultralytics.com/ and https://ultralytics.com/license.
+ultralytics>=8.4.0
+opencv-python>=4.9.0
+numpy>=1.26.0
+requests>=2.31.0
+pytest>=8.0.0

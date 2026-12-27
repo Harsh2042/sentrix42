@@ -19,9 +19,11 @@ Only the minimum operational data needed to run the local console:
 - Local-only storage (`server/data/`); zero third-party analytics, trackers, or external CDNs/fonts.
 - `Viewer` cannot read or export logs (`403`).
 
+- **Local AI detection snapshots (`server/data/ai-snapshots/`, Phase 18):** One JPEG per new detection event (not every frame), stored strictly on this local machine, excluded from Git via `.gitignore`, served only to authenticated users (`/api/ai/events/:id/snapshot`), and pruned when `pruneOldLogs()` deletes expired `ai_events` rows. **No face recognition** is performed, and wording is strictly neutral (`"detected"`, never `"intruder"` or `"threat"`).
+
 ## Future Hardware Privacy (`Planned` / `TBD`)
 
 - **Camera / video recordings:** Not built yet. Decide before demos whether video is live-only or recorded, where files are stored, and who may view/delete them (`TBD`).
-- **AI snapshots / bystander faces:** Not built yet. AI outputs must not claim identity. Retention & signage for public demos (`TECHEXPO 2027`): `TBD`.
+- **Public demo signage / consent (`TECHEXPO 2027`):** `TBD`.
 - **GPS coordinates:** Not fitted yet (`TBD`). Avoid logging or publishing live location publicly.
 - **Legal / campus privacy compliance:** `TBD`.

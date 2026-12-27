@@ -15,13 +15,14 @@ Web control, telemetry, safety, and diagnostics console for the SENTRIX rover, b
 - `server/` — Node.js HTTP + WebSocket bridge, authentication/RBAC, safety locks, alerts, and SQLite logger (port `3001`).
 - `pretend-rover/` — Simulated rover speaking the WebSocket protocol plus HTTP fault-injection endpoints (port `4001`).
 - `pretend-camera/` — Simulated MJPEG camera server running completely separately from rover control (port `4002`; zero external dependencies).
+- `ai/` — Separate Python AI service (Phase 18): laptop webcam MJPEG server (`webcam_server.py`, port `4003`), one-time offline model downloader (`download_model.py`), and object detector (`detector.py`, `yolo26n.pt` / AGPL-3.0, observations only).
 - `docs/` — Canonical project documents:
   - [`docs/messages.md`](docs/messages.md) — Web app / server / rover message agreement (commands, telemetry, error codes, safety rules).
   - [`docs/parts-list.md`](docs/parts-list.md) — Rover hardware parts list.
   - [`docs/SENTRIX_Software_Project_Brief.pdf`](docs/SENTRIX_Software_Project_Brief.pdf) — Software project brief.
   - [`docs/VERIFY_REPORT.md`](docs/VERIFY_REPORT.md) — Verification report for Phases 1–16.
 
-*(Folders for `ai/` and `firmware/` are intentionally omitted until those phases begin.)*
+*(The `firmware/` folder is intentionally omitted until the ESP32 firmware phase begins.)*
 
 ## 1. Install Dependencies
 
@@ -107,5 +108,53 @@ This runs four suites sequentially:
 
 1. `pretend-camera/test/camera.test.js` — valid baseline MJPEG frames, frame motion, snapshot, `freeze`, and `stop`/`start`.
 2. `pretend-rover/test/rover.test.js` — standby start, monitoring mode block, speed limit enforcement (limit `40` rejects `60`), `300 ms` motion lease auto-stop, and emergency stop latch/reset.
-3. `server/test/safety.test.js` & `server/test/camera.test.js` — end-to-end safety check (RBAC/Viewer cannot drive, second driver refused, standby/monitoring/diagnostic blocks, 6-mode matrix, speed limit enforcement, `300 ms` stop, no command replay after reconnect, persistent emergency latch, alert bell unread count sync, password-free SQLite/CSV logs) plus camera proxy isolation (`401` logged out, Viewer toggle, `403` snapshot for Viewer, `stale > 2 s`, driving while streaming, camera crash isolation).
-4. `web/test/smoke.test.js` — offline font/CDN check, `2000 ms` stale threshold, singleton WebSocket export, legacy `idle` → `Standby` display, and no auto-replay of `control.move` on reconnect.
+3. `server/test/safety.test.js`, `server/test/camera.test.js` & `server/test/ai.test.js` — end-to-end safety check (RBAC/Viewer cannot drive, second driver refused, standby/monitoring/diagnostic blocks, 6-mode matrix, speed limit enforcement, `300 ms` stop, no command replay after reconnect, persistent emergency latch, alert bell unread count sync, password-free SQLite/CSV logs), camera proxy isolation (`401` logged out, Viewer toggle, `403` snapshot for Viewer, `stale > 2 s`, driving while streaming, camera crash isolation), and AI isolation (`503` unconfigured, `AI_INGEST_TOKEN` rejected everywhere except `/api/ai/ingest`, forbidden control keys rejected, single-event dedupe, local snapshots, RBAC settings, neutral wording).
+4. `web/test/smoke.test.js` — offline font/CDN check, `2000 ms` stale threshold, singleton WebSocket export, legacy `idle` → `Standby` display, no auto-replay of `control.move` on reconnect, stable modals/effects, Demo Mode guards, and `AiIntelligencePage` neutral wording + `"Not measured"` accuracy + frame-sync checks.
+
+## 6. Run AI Object Detection (Optional — Phase 18)
+
+The AI detector runs separately in Python so it can never block or command the rover.
+
+### Prerequisites
+
+- **Python 3.10+** (verified on Python `3.14.10`).
+- **Node server configured with `AI_INGEST_TOKEN`** (random secret in `server/.env` and `ai/.env`; no default secret). That token can **only** call `POST /api/ai/ingest`.
+
+### One-Time Setup & Offline Model Download
+
+```powershell
+python -m venv --system-site-packages ai/.venv
+ai\.venv\Scripts\python.exe -m pip install -r ai/requirements.txt
+ai\.venv\Scripts\python.exe ai/download_model.py
+```
+
+`download_model.py` downloads `yolo26n.pt` (~5.3 MB) once into `ai/models/` (excluded from Git). Runtime inference sets `YOLO_OFFLINE=true` and works without internet.
+
+- **Model licence:** `yolo26n.pt` (Ultralytics `8.4.262`) is licensed under **AGPL-3.0** (academic, educational, personal, or AGPL-3.0 open-source use; closed-source commercial use requires an Ultralytics Enterprise License).
+- **Accuracy:** **Not measured** (no project evaluation dataset yet).
+- **Privacy:** No face recognition. Snapshots stay local under `server/data/ai-snapshots/` and are excluded from Git.
+
+### Start Webcam Stream & Detector
+
+**Terminal A — Laptop Webcam MJPEG Server (`http://127.0.0.1:4003`)**
+
+```powershell
+ai\.venv\Scripts\python.exe ai/webcam_server.py
+```
+
+*(To switch to a real ESP32-CAM or IP camera later, stop `webcam_server.py` and change only `CAMERA_URL`.)*
+
+**Terminal B — Object Detector**
+
+```powershell
+$env:CAMERA_URL="http://127.0.0.1:4003"
+$env:SERVER_URL="http://127.0.0.1:3001"
+$env:AI_INGEST_TOKEN="<same-random-token-as-server>"
+ai\.venv\Scripts\python.exe ai/detector.py
+```
+
+### Run Python AI Tests
+
+```powershell
+ai\.venv\Scripts\python.exe -m pytest ai/test_ai.py -v
+```

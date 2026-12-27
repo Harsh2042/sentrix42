@@ -19,6 +19,7 @@ server/data/
 # Camera / recorded media files
 recordings/
 snapshots/
+ai-snapshots/
 *.mp4
 *.avi
 *.mkv
@@ -26,6 +27,14 @@ snapshots/
 *.webm
 *.h264
 *.mjpeg
+
+# Python AI runtime, venv & downloaded models
+ai/.venv/
+ai/models/
+**/__pycache__/
+*.py[cod]
+*.pt
+*.onnx
 
 # OS / editor noise
 .DS_Store

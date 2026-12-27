@@ -6,6 +6,7 @@ import { PlaceholderPage } from './pages/PlaceholderPage';
 import { OverviewPage } from './pages/OverviewPage';
 import { RobotControlPage } from './pages/RobotControlPage';
 import { LiveSurveillancePage } from './pages/LiveSurveillancePage';
+import { AiIntelligencePage } from './pages/AiIntelligencePage';
 import { OperatingModesPage } from './pages/OperatingModesPage';
 import { SensorMonitoringPage } from './pages/SensorMonitoringPage';
 import { BatteryPowerPage } from './pages/BatteryPowerPage';
@@ -192,6 +193,8 @@ function AuthenticatedShell() {
             <RobotControlPage page={activePage} headingRef={headingRef} />
           ) : activePage.id === 'live-surveillance' ? (
             <LiveSurveillancePage page={activePage} headingRef={headingRef} />
+          ) : activePage.id === 'ai-intelligence' ? (
+            <AiIntelligencePage page={activePage} headingRef={headingRef} />
           ) : activePage.id === 'operating-modes' ? (
             <OperatingModesPage
               page={activePage}

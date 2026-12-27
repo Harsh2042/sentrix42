@@ -39,6 +39,8 @@ export const config = {
   roverSimulated,
   // Optional camera base URL (never hardcoded in server/web code; configure via .env or Admin camera settings).
   cameraUrl: (process.env.CAMERA_URL || '').trim(),
+  // Optional Phase 18 AI ingest bearer token (no default secret; can ONLY POST to /api/ai/ingest).
+  aiIngestToken: (process.env.AI_INGEST_TOKEN || '').trim(),
   roverReconnectMinMs: 1000,
   roverReconnectMaxMs: 5000,
   roverHeartbeatMs: 1000,

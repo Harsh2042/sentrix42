@@ -37,8 +37,8 @@ Status labels used at the top of each document: **Built**, **Partly built**, **P
 - [Entity-Relationship Diagram (`erd.md`)](./extra/erd.md) *(Built)*
 - [Role-Based Access Control (`rbac.md`)](./extra/rbac.md) *(Built)*
 - [Threat Model (`threat-model.md`)](./extra/threat-model.md) *(Partly built)*
-- [AI Specification (`ai-specification.md`)](./extra/ai-specification.md) *(Planned)*
-- [ML Model Card (`ml-model-card.md`)](./extra/ml-model-card.md) *(Planned)*
+- [AI Specification (`ai-specification.md`)](./extra/ai-specification.md) *(Partly built)*
+- [ML Model Card (`ml-model-card.md`)](./extra/ml-model-card.md) *(Partly built)*
 - [IoT Architecture (`iot-architecture.md`)](./extra/iot-architecture.md) *(Planned)*
 - [Hardware Specification (`hardware-specification.md`)](./extra/hardware-specification.md) *(Planned)*
 - [CI/CD Plan (`ci-cd.md`)](./extra/ci-cd.md) *(Not needed for local demo)*

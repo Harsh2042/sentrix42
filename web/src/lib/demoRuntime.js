@@ -228,6 +228,7 @@ export function installDemoRuntime() {
       motors: { maxSpeedLimitPct: 80, calibrationFactor: 1.0, updatedAt: null, updatedBy: null, note: 'Demo browser limits.' },
       logs: { retentionDays: 30, updatedAt: null, updatedBy: null, note: 'Demo browser setting.' },
       camera: { cameraUrl: '', viewerAllowed: false, updatedAt: null, updatedBy: null },
+      ai: { confidenceThreshold: 0.5, alertsEnabled: true, updatedAt: null, updatedBy: null },
     },
     users: Object.values(DEMO_USERS).map((u) => ({ ...u, createdAt: startedAt, passwordChangedAt: null })),
     alerts: [],
@@ -1000,6 +1001,94 @@ export function installDemoRuntime() {
       if (!isAuth) return jsonRes({ error: 'Snapshot download requires Operator or Admin role.' }, 403);
       if (state.faults.cameraLost) return jsonRes({ error: 'Camera is offline; cannot capture snapshot.' }, 409);
       return jsonRes({ error: 'Start the live Demo camera stream to capture a browser canvas snapshot.' }, 409);
+    }
+
+    if (p === '/api/settings/ai') {
+      if (method === 'POST') {
+        if (!isAdmin) return jsonRes({ error: 'Admin only.' }, 403);
+        const b = readBody();
+        const rawConf = b.confidenceThreshold === undefined ? state.settings.ai.confidenceThreshold : Number(b.confidenceThreshold);
+        if (!Number.isFinite(rawConf) || rawConf < 0.1 || rawConf > 0.99) {
+          return jsonRes({ error: 'confidenceThreshold must be between 0.10 and 0.99.' }, 400);
+        }
+        const nextAlerts = typeof b.alertsEnabled === 'boolean' ? b.alertsEnabled : state.settings.ai.alertsEnabled;
+        state.settings.ai = {
+          confidenceThreshold: Number(rawConf.toFixed(2)),
+          alertsEnabled: nextAlerts,
+          updatedAt: new Date().toISOString(),
+          updatedBy: currentUser.username,
+        };
+      }
+      return jsonRes(state.settings.ai);
+    }
+    if (p === '/api/ai/status') {
+      const offline = Boolean(state.faults.aiFailed);
+      const demoNow = Date.now();
+      const conf = state.settings.ai.confidenceThreshold;
+      const demoDets = offline
+        ? []
+        : [{ label: 'person', confidence: 0.86, bbox_norm: [0.34, 0.2, 0.28, 0.52], summary: 'person detected (86%)' }].filter(
+            (d) => d.confidence >= conf
+          );
+      return jsonRes({
+        configured: true,
+        simulated: true,
+        state: offline ? 'offline' : 'online',
+        ageMs: offline ? null : 0,
+        staleAfterMs: 3000,
+        offlineAfterMs: 6000,
+        accuracy: 'Not measured',
+        frameId: offline ? null : 'demo-frame-1',
+        frameUrl: null,
+        widthPx: 320,
+        heightPx: 240,
+        modelName: 'yolo26n.pt (Demo)',
+        modelVersion: 'demo',
+        modelLicense: 'AGPL-3.0',
+        device: 'Browser Canvas (Simulated)',
+        deviceType: 'cpu',
+        inferenceFps: offline ? null : 1.0,
+        latencyMs: offline ? null : 42.0,
+        source: 'demo-canvas (Simulated)',
+        timestampMs: demoNow,
+        lastUpdatedAt: offline ? null : demoNow,
+        detections: demoDets,
+        settings: state.settings.ai,
+        lastError: offline ? 'Simulated AI failure active.' : null,
+      });
+    }
+    if (p === '/api/ai/frame') {
+      return jsonRes({ error: 'Demo Mode draws the AI preview on a local canvas.' }, 404);
+    }
+    if (p === '/api/ai/events') {
+      const dateFrom = parsed.searchParams.get('dateFrom') || '';
+      const dateTo = parsed.searchParams.get('dateTo') || '';
+      const labelFilter = (parsed.searchParams.get('label') || '').trim().toLowerCase();
+      const fromMs = dateFrom ? Date.parse(`${dateFrom}T00:00:00.000Z`) : null;
+      const toMs = dateTo ? Date.parse(`${dateTo}T23:59:59.999Z`) : null;
+      const demoEvents = [
+        {
+          eventId: 'aie-demo-1',
+          epochMs: startedAt,
+          timestampUtc: new Date(startedAt).toISOString(),
+          label: 'person',
+          summary: 'person detected (86%)',
+          confidence: 0.86,
+          bboxNorm: [0.34, 0.2, 0.28, 0.52],
+          source: 'demo-canvas (Simulated)',
+          modelName: 'yolo26n.pt (Demo)',
+          modelVersion: 'demo',
+          device: 'Browser Canvas (Simulated)',
+          hasSnapshot: false,
+          snapshotUrl: null,
+        },
+      ].filter((ev) => {
+        if (fromMs !== null && Number.isFinite(fromMs) && ev.epochMs < fromMs) return false;
+        if (toMs !== null && Number.isFinite(toMs) && ev.epochMs > toMs) return false;
+        if (labelFilter && !ev.label.toLowerCase().includes(labelFilter)) return false;
+        return true;
+      });
+      return jsonRes({ total: demoEvents.length, entries: demoEvents, labels: ['person'] });
     }
 
     if (p === '/api/alerts') {
