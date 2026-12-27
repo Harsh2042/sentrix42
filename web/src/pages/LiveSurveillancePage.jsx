@@ -612,7 +612,14 @@ export function LiveSurveillancePage({ page, headingRef }) {
                 <button
                   type="button"
                   onClick={handleSnapshot}
-                  disabled={snapshotBusy || !configured || effectiveState === 'offline'}
+                  disabled={
+                    snapshotBusy ||
+                    !configured ||
+                    effectiveState === 'offline' ||
+                    effectiveState === 'error' ||
+                    effectiveState === 'unavailable' ||
+                    (IS_DEMO_MODE && !streamActive)
+                  }
                   className="inline-flex min-h-10 items-center gap-2 rounded-md border border-accent bg-surface px-4 py-2 text-sm font-semibold text-accent hover:bg-info-bg-hover disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer"
                 >
                   <Camera className="h-4 w-4" aria-hidden="true" />

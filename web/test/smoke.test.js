@@ -280,3 +280,11 @@ test('Demo Mode supports POST /api/users safely and disables Change Password but
   assert.match(app, /disableChangePassword=\{IS_DEMO_MODE\}/);
   assert.match(sec, /disabled=\{IS_DEMO_MODE\}/);
 });
+
+test('Live Surveillance disables Snapshot when stream stopped in Demo Mode and demoRuntime handles /api/camera/snapshot', () => {
+  const camPage = fs.readFileSync(new URL('../src/pages/LiveSurveillancePage.jsx', import.meta.url), 'utf8');
+  const demo = fs.readFileSync(new URL('../src/lib/demoRuntime.js', import.meta.url), 'utf8');
+  assert.match(camPage, /IS_DEMO_MODE && !streamActive/);
+  assert.match(demo, /p === '\/api\/camera\/snapshot'/);
+  assert.match(demo, /409/);
+});

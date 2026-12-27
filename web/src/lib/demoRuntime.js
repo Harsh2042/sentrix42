@@ -931,6 +931,11 @@ export function installDemoRuntime() {
       if (role === 'Viewer' && !state.settings.camera.viewerAllowed) return jsonRes({ error: 'Admin has not enabled Live Surveillance access for Viewers.' }, 403);
       return jsonRes({ configured: true, source: 'demo', viewerAllowed: state.settings.camera.viewerAllowed, state: state.faults.cameraLost ? 'offline' : 'live', simulated: true, name: 'Vercel Demo Camera (Canvas)', protocol: 'mjpeg', width: 320, height: 240, fps: state.faults.cameraLost ? null : 8, latencyMs: null, lastFrameAt: Date.now(), frameAgeMs: 0, uptimeMs: Date.now() - startedAt, activeViewers: 1, staleThresholdMs: 2000, error: state.faults.cameraLost ? 'Simulated camera offline.' : null, errors: [] });
     }
+    if (p === '/api/camera/snapshot') {
+      if (!isAuth) return jsonRes({ error: 'Snapshot download requires Operator or Admin role.' }, 403);
+      if (state.faults.cameraLost) return jsonRes({ error: 'Camera is offline; cannot capture snapshot.' }, 409);
+      return jsonRes({ error: 'Start the live Demo camera stream to capture a browser canvas snapshot.' }, 409);
+    }
 
     if (p === '/api/alerts') {
       const unreadCount = state.alerts.filter((a) => a.status === 'active').length;
