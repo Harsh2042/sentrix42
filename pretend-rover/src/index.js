@@ -59,7 +59,19 @@ const simState = {
   reconnectCount: 0,
   lastCmdAt: null,
   dropTimer: null,
+  stoppedSensors: {
+    ultrasonic: false,
+    ir: false,
+    gps: false,
+    temperature: false,
+  },
+  simClockMode: 'epoch', // 'epoch' | 'uptime' | 'omit'
 };
+
+function sampleTimestamp(now = Date.now()) {
+  if (simState.simClockMode === 'uptime') return Math.max(0, now - startedAt);
+  return now;
+}
 
 let activeSocket = null;
 let hasConnectedOnce = false;
@@ -85,18 +97,21 @@ const sensorCache = {
 };
 
 function refreshUltrasonicSample(now = Date.now()) {
+  if (simState.stoppedSensors.ultrasonic) return;
   sensorCache.ultrasonicDistanceM = simState.faults.brokenSensor
     ? null
     : Number((1.85 + Math.sin(now / 2500) * 0.25).toFixed(2));
-  sensorCache.ultrasonicUpdatedAt = now;
+  sensorCache.ultrasonicUpdatedAt = sampleTimestamp(now);
 }
 
 function refreshIrSample(now = Date.now()) {
+  if (simState.stoppedSensors.ir) return;
   sensorCache.irDistanceM = simState.faults.irTriggered ? 0 : 1;
-  sensorCache.irUpdatedAt = now;
+  sensorCache.irUpdatedAt = sampleTimestamp(now);
 }
 
 function refreshGpsSample(now = Date.now()) {
+  if (simState.stoppedSensors.gps) return;
   sensorCache.gps = {
     fix_type: '3d',
     lat_deg: 28.6139,
@@ -108,16 +123,17 @@ function refreshGpsSample(now = Date.now()) {
     satellites: 8,
     fix_age_ms: 220,
   };
-  sensorCache.gpsUpdatedAt = now;
+  sensorCache.gpsUpdatedAt = sampleTimestamp(now);
 }
 
 function refreshTempSamples(now = Date.now()) {
+  if (simState.stoppedSensors.temperature) return;
   sensorCache.envTempC = Number((26.4 + Math.sin(now / 6000) * 0.8).toFixed(1));
   sensorCache.sysTempC = Number((36.5 + Math.cos(now / 5000) * 1.2).toFixed(1));
   sensorCache.batTempC = Number((28.5 + (simState.faults.lowBattery ? 3.5 : 0)).toFixed(1));
   sensorCache.motorLeftTempC = 32.1;
   sensorCache.motorRightTempC = 31.9;
-  sensorCache.tempUpdatedAt = now;
+  sensorCache.tempUpdatedAt = sampleTimestamp(now);
 }
 
 {
@@ -212,7 +228,7 @@ function buildSystemPayload() {
     temperature_c: sensorCache.sysTempC,
     fw_version: '0.1.0-sim',
     last_reset_reason: 'power_on',
-    clock_synced: true,
+    clock_synced: simState.simClockMode !== 'uptime',
     error_code: simState.estopLatched
       ? 'ESTOP_ACTIVE'
       : simState.faults.brokenSensor
@@ -412,12 +428,16 @@ function buildSensorsPayload() {
       temp_c: sensorCache.envTempC,
       humidity_pct: 47.0,
     },
-    updated_at_ms: {
-      ultrasonic: sensorCache.ultrasonicUpdatedAt,
-      ir: sensorCache.irUpdatedAt,
-      gps: sensorCache.gpsUpdatedAt,
-      temperature: sensorCache.tempUpdatedAt,
-    },
+    ...(simState.simClockMode === 'omit'
+      ? {}
+      : {
+          updated_at_ms: {
+            ultrasonic: sensorCache.ultrasonicUpdatedAt,
+            ir: sensorCache.irUpdatedAt,
+            gps: sensorCache.gpsUpdatedAt,
+            temperature: sensorCache.tempUpdatedAt,
+          },
+        }),
     error_code: broken ? 'SENSOR_FAULT' : null,
   };
 }
@@ -868,6 +888,8 @@ function getSimStatus() {
     hasFuelGauge: simState.hasFuelGauge,
     chargingState: simState.chargingState,
     maxSpeedPct: simMaxSpeedPct,
+    stoppedSensors: { ...simState.stoppedSensors },
+    simClockMode: simState.simClockMode,
     faults: { ...simState.faults },
     uptimeMs: uptimeMs(),
   };
@@ -1047,6 +1069,26 @@ const server = http.createServer(async (req, res) => {
           });
         }
         emitStream('ai');
+      }
+      if (body.stoppedSensors && typeof body.stoppedSensors === 'object') {
+        for (const k of ['ultrasonic', 'ir', 'gps', 'temperature']) {
+          if (typeof body.stoppedSensors[k] === 'boolean') {
+            simState.stoppedSensors[k] = body.stoppedSensors[k];
+          }
+        }
+        console.log(`[SIMULATED] stoppedSensors: ${JSON.stringify(simState.stoppedSensors)}`);
+        emitStream('sensors');
+      }
+      if (body.simClockMode === 'epoch' || body.simClockMode === 'uptime' || body.simClockMode === 'omit') {
+        simState.simClockMode = body.simClockMode;
+        const t = Date.now();
+        refreshUltrasonicSample(t);
+        refreshIrSample(t);
+        refreshGpsSample(t);
+        refreshTempSamples(t);
+        console.log(`[SIMULATED] simClockMode: ${simState.simClockMode}`);
+        emitStream('system');
+        emitStream('sensors');
       }
       applyFaultChanges({
         lowBattery: typeof body.lowBattery === 'boolean' ? body.lowBattery : undefined,
