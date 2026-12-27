@@ -69,3 +69,27 @@ test('pretend-camera serves valid moving MJPEG frames, snapshot, status, freeze,
     await wait(200);
   }
 });
+
+test('pretend-camera refuses direct browser calls (Origin / Sec-Fetch-Site)', async () => {
+  const PORT = '4293';
+  const BASE = `http://127.0.0.1:${PORT}`;
+  const cam = spawn(process.execPath, ['src/index.js'], {
+    env: { ...process.env, PORT, HOST: '127.0.0.1' },
+    stdio: 'ignore',
+  });
+  try {
+    for (let i = 0; i < 20; i++) {
+      try { if ((await fetch(`${BASE}/health`)).ok) break; } catch {}
+      await wait(100);
+    }
+    assert.equal((await fetch(`${BASE}/snapshot`, { headers: { Origin: 'http://localhost:5173' } })).status, 403);
+    assert.equal((await fetch(`${BASE}/stream`, { headers: { 'Sec-Fetch-Site': 'cross-site' } })).status, 403);
+    assert.equal((await fetch(`${BASE}/sim/control`, { method: 'POST', headers: { 'Content-Type': 'application/json', Origin: 'http://localhost:5173' }, body: JSON.stringify({ action: 'stop' }) })).status, 403);
+    assert.equal((await fetch(`${BASE}/status`, { headers: { Origin: 'http://localhost:5173' } })).status, 403);
+    // Server proxy calls (no browser headers) still succeed.
+    assert.equal((await fetch(`${BASE}/snapshot`)).status, 200);
+  } finally {
+    cam.kill();
+    await wait(200);
+  }
+});

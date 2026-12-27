@@ -21,7 +21,6 @@ import {
 } from 'lucide-react';
 import {
   IS_SIMULATED,
-  SIM_CONTROL_URL,
   useRoverConnection,
 } from '../context/RoverConnectionContext';
 import { useAuth } from '../context/AuthContext';
@@ -199,6 +198,7 @@ export function OverviewPage({ page, headingRef, onNavigate }) {
   const Icon = page.icon;
   const conn = useRoverConnection();
   const { user, refreshSession } = useAuth();
+  const isAdmin = user?.role === 'Admin';
 
   const [modeHistory, setModeHistory] = useState([]);
   const [auditRecent, setAuditRecent] = useState([]);
@@ -238,29 +238,36 @@ export function OverviewPage({ page, headingRef, onNavigate }) {
   }, [fetchActivity]);
 
   const fetchSimStatus = useCallback(async () => {
-    if (!IS_SIMULATED || !SIM_CONTROL_URL) return;
+    if (!IS_SIMULATED || !isAdmin) {
+      setSimStatus(null);
+      setSimError(null);
+      return;
+    }
     try {
-      const res = await fetch(`${SIM_CONTROL_URL}/sim/status`);
+      const res = await fetch('/api/sim/status', { credentials: 'same-origin' });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      setSimStatus(await res.json());
+      const d = await res.json();
+      setSimStatus(d?.simulated ? d : null);
       setSimError(null);
     } catch {
-      setSimError(`Pretend rover fault API unreachable at ${SIM_CONTROL_URL}.`);
+      setSimError('Server simulator fault API unreachable.');
     }
-  }, []);
+  }, [isAdmin]);
 
   useEffect(() => {
     fetchSimStatus();
+    if (!IS_SIMULATED || !isAdmin) return undefined;
     const id = setInterval(fetchSimStatus, 3000);
     return () => clearInterval(id);
-  }, [fetchSimStatus]);
+  }, [fetchSimStatus, isAdmin]);
 
   async function toggleSimFault(key) {
-    if (!SIM_CONTROL_URL) return;
+    if (!isAdmin) return;
     setActionBusy(true);
     try {
-      const res = await fetch(`${SIM_CONTROL_URL}/sim/faults`, {
+      const res = await fetch('/api/sim/faults', {
         method: 'POST',
+        credentials: 'same-origin',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ [key]: !(simStatus?.faults?.[key] ?? false) }),
       });
@@ -276,11 +283,12 @@ export function OverviewPage({ page, headingRef, onNavigate }) {
   }
 
   async function triggerSimDrop() {
-    if (!SIM_CONTROL_URL) return;
+    if (!isAdmin) return;
     setActionBusy(true);
     try {
-      const res = await fetch(`${SIM_CONTROL_URL}/sim/drop`, {
+      const res = await fetch('/api/sim/drop', {
         method: 'POST',
+        credentials: 'same-origin',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ durationMs: 5000 }),
       });
@@ -929,7 +937,7 @@ export function OverviewPage({ page, headingRef, onNavigate }) {
             </div>
           </div>
 
-          {IS_SIMULATED && (
+          {IS_SIMULATED && isAdmin && simStatus?.simulated === true && (
             <div className="space-y-2">
               {simError && (
                 <p className="text-xs font-semibold text-error-ink">{simError}</p>

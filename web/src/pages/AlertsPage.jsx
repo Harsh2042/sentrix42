@@ -13,7 +13,6 @@ import {
 import { useAuth } from '../context/AuthContext';
 import {
   IS_SIMULATED,
-  SIM_CONTROL_URL,
   useRoverConnection,
 } from '../context/RoverConnectionContext';
 import { EmptyBox, ErrorBox, LoadingBox } from '../components/StateBox';
@@ -86,6 +85,7 @@ export function AlertsPage({ page, headingRef }) {
   const { user, refreshSession } = useAuth();
   const conn = useRoverConnection();
   const canManage = user?.role === 'Admin' || user?.role === 'Operator';
+  const isAdmin = user?.role === 'Admin';
 
   const [alerts, setAlerts] = useState([]);
   const [loadState, setLoadState] = useState('loading');
@@ -152,24 +152,31 @@ export function AlertsPage({ page, headingRef }) {
   }, [fetchAlerts, conn.alerts.length]);
 
   const fetchSimStatus = useCallback(async () => {
-    if (!IS_SIMULATED || !SIM_CONTROL_URL) return;
+    if (!IS_SIMULATED || !isAdmin) {
+      setSimStatus(null);
+      return;
+    }
     try {
-      const res = await fetch(`${SIM_CONTROL_URL}/sim/status`);
-      if (res.ok) setSimStatus(await res.json());
+      const res = await fetch('/api/sim/status', { credentials: 'same-origin' });
+      if (res.ok) {
+        const d = await res.json();
+        setSimStatus(d?.simulated ? d : null);
+      }
     } catch {
       // ignore
     }
-  }, []);
+  }, [isAdmin]);
 
   useEffect(() => {
     fetchSimStatus();
   }, [fetchSimStatus]);
 
   async function toggleSimFault(key, value) {
-    if (!SIM_CONTROL_URL) return;
+    if (!isAdmin) return;
     try {
-      const res = await fetch(`${SIM_CONTROL_URL}/sim/faults`, {
+      const res = await fetch('/api/sim/faults', {
         method: 'POST',
+        credentials: 'same-origin',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ [key]: value }),
       });
@@ -429,7 +436,7 @@ export function AlertsPage({ page, headingRef }) {
       {actionErr && <ErrorBox compact title="Action rejected" description={actionErr} />}
 
       {/* Simulated fault triggers covering camera lost, AI failure, sensor, motor */}
-      {IS_SIMULATED && simStatus && (
+      {IS_SIMULATED && isAdmin && simStatus?.simulated === true && (
         <section className="flex flex-wrap items-center gap-2 rounded-lg border border-border bg-surface p-3 text-xs">
           <span className="flex items-center gap-1 font-bold text-stale-ink">
             <FlaskConical className="h-3.5 w-3.5" aria-hidden="true" />

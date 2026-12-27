@@ -13,8 +13,6 @@ import {
 const RoverConnectionContext = createContext(null);
 
 export const IS_SIMULATED = import.meta.env.VITE_SIMULATED !== 'false';
-export const SIM_CONTROL_URL =
-  import.meta.env.VITE_SIM_CONTROL_URL ?? 'http://127.0.0.1:4001';
 
 /**
  * Provides ONE shared WebSocket connection across all 19 pages.

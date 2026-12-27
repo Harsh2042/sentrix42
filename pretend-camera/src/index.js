@@ -106,7 +106,16 @@ function closeAllClients() {
   clients.clear();
 }
 
+function isBrowserHttpRequest(req) {
+  return Boolean(req.headers.origin || req.headers['sec-fetch-site']);
+}
+
 const server = http.createServer(async (req, res) => {
+  if (req.method === 'OPTIONS' || isBrowserHttpRequest(req)) {
+    res.writeHead(403, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
+    res.end(JSON.stringify({ error: 'Direct browser calls to pretend-camera are forbidden. Use server /api/camera/*.' }));
+    return;
+  }
   const url = new URL(req.url || '/', `http://${HOST}:${PORT}`);
 
   if (req.method === 'GET' && (url.pathname === '/health' || url.pathname === '/status')) {

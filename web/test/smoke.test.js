@@ -216,3 +216,22 @@ test('modals, sidebar, and keyboard listeners do not reset on 250ms parent re-re
   assert.doesNotMatch(app, /onClose=\{\(\) =>/);
   assert.doesNotMatch(app, /onCloseMobile=\{\(\) =>/);
 });
+
+test('fault controls call Admin-only server /api/sim/* endpoints, never pretend-rover directly', () => {
+  const pages = [
+    'OverviewPage.jsx',
+    'AlertsPage.jsx',
+    'BatteryPowerPage.jsx',
+    'MotorManagementPage.jsx',
+    'NetworkPage.jsx',
+    'SensorMonitoringPage.jsx',
+    'RobotControlPage.jsx',
+    'SystemHealthPage.jsx',
+  ];
+  for (const name of pages) {
+    const src = fs.readFileSync(new URL(`../src/pages/${name}`, import.meta.url), 'utf8');
+    assert.doesNotMatch(src, /SIM_CONTROL_URL/, `${name} must not call SIM_CONTROL_URL directly`);
+    assert.match(src, /\/api\/sim\//, `${name} must route fault controls through /api/sim/*`);
+    assert.match(src, /isAdmin/, `${name} must hide fault controls from non-Admin roles`);
+  }
+});

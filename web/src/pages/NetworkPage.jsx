@@ -12,9 +12,9 @@ import {
 } from 'lucide-react';
 import {
   IS_SIMULATED,
-  SIM_CONTROL_URL,
   useRoverConnection,
 } from '../context/RoverConnectionContext';
+import { useAuth } from '../context/AuthContext';
 import {
   EmptyBox,
   ErrorBox,
@@ -103,6 +103,8 @@ function Field({ label, value, muted = false }) {
 
 export function NetworkPage({ page, headingRef }) {
   const Icon = page.icon;
+  const { user } = useAuth();
+  const isAdmin = user?.role === 'Admin';
   const conn = useRoverConnection();
 
   const [testing, setTesting] = useState(false);
@@ -128,25 +130,32 @@ export function NetworkPage({ page, headingRef }) {
     Boolean(serverHealthError) || conn.roverLinkState === 'disconnected';
 
   const fetchSimStatus = useCallback(async () => {
-    if (!IS_SIMULATED || !SIM_CONTROL_URL) return;
-    try {
-      const res = await fetch(`${SIM_CONTROL_URL}/sim/status`);
-      if (res.ok) setSimStatus(await res.json());
-    } catch {
-      // ignore if pretend-rover sim API is not running
+    if (!IS_SIMULATED || !isAdmin) {
+      setSimStatus(null);
+      return;
     }
-  }, []);
+    try {
+      const res = await fetch('/api/sim/status', { credentials: 'same-origin' });
+      if (res.ok) {
+        const d = await res.json();
+        setSimStatus(d?.simulated ? d : null);
+      }
+    } catch {
+      // ignore if server simulator API is unavailable
+    }
+  }, [isAdmin]);
 
   useEffect(() => {
     fetchSimStatus();
   }, [fetchSimStatus]);
 
   async function toggleWeakSignal() {
-    if (!SIM_CONTROL_URL) return;
+    if (!isAdmin) return;
     const next = !(simStatus?.faults?.weakSignal ?? false);
     try {
-      const res = await fetch(`${SIM_CONTROL_URL}/sim/faults`, {
+      const res = await fetch('/api/sim/faults', {
         method: 'POST',
+        credentials: 'same-origin',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ weakSignal: next }),
       });
@@ -407,7 +416,7 @@ export function NetworkPage({ page, headingRef }) {
               </button>
             )}
 
-            {IS_SIMULATED && simStatus && (
+            {IS_SIMULATED && isAdmin && simStatus?.simulated === true && (
               <button
                 type="button"
                 onClick={toggleWeakSignal}

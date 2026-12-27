@@ -15,7 +15,6 @@ import {
 import { useAuth } from '../context/AuthContext';
 import {
   IS_SIMULATED,
-  SIM_CONTROL_URL,
   useRoverConnection,
 } from '../context/RoverConnectionContext';
 import { TAB_ID, wsManager } from '../lib/wsManager';
@@ -318,6 +317,7 @@ function MotorCard({ label, channel, motorMeta, connectionState }) {
 export function RobotControlPage({ page, headingRef }) {
   const Icon = page.icon;
   const { user, refreshSession } = useAuth();
+  const isAdmin = user?.role === 'Admin';
   const conn = useRoverConnection();
 
   const [controlStatus, setControlStatus] = useState({
@@ -380,14 +380,18 @@ export function RobotControlPage({ page, headingRef }) {
   }, [fetchControlStatus]);
 
   useEffect(() => {
-    if (!IS_SIMULATED || !SIM_CONTROL_URL) return;
-    fetch(`${SIM_CONTROL_URL}/sim/status`)
+    if (!IS_SIMULATED || !isAdmin) {
+      setSimEncoders(null);
+      return;
+    }
+    fetch('/api/sim/status', { credentials: 'same-origin' })
       .then((r) => (r.ok ? r.json() : null))
       .then((d) => {
-        if (d && typeof d.hasEncoders === 'boolean') setSimEncoders(d.hasEncoders);
+        if (d?.simulated && typeof d.hasEncoders === 'boolean') setSimEncoders(d.hasEncoders);
+        else setSimEncoders(null);
       })
       .catch(() => {});
-  }, []);
+  }, [isAdmin]);
 
   const sysMeta = conn.getStreamMeta('system');
   const motorMeta = conn.getStreamMeta('motors');
@@ -638,11 +642,12 @@ export function RobotControlPage({ page, headingRef }) {
   }
 
   async function toggleSimEncoders() {
-    if (!SIM_CONTROL_URL) return;
+    if (!isAdmin) return;
     const next = !(simEncoders ?? true);
     try {
-      const res = await fetch(`${SIM_CONTROL_URL}/sim/faults`, {
+      const res = await fetch('/api/sim/faults', {
         method: 'POST',
+        credentials: 'same-origin',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ hasEncoders: next }),
       });
@@ -1056,7 +1061,7 @@ export function RobotControlPage({ page, headingRef }) {
         <div className="space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h2 className="text-base font-bold text-ink">Motor Status</h2>
-            {IS_SIMULATED && simEncoders !== null && (
+            {IS_SIMULATED && isAdmin && simEncoders !== null && (
               <button
                 type="button"
                 onClick={toggleSimEncoders}

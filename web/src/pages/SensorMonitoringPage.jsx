@@ -15,9 +15,9 @@ import {
 } from 'lucide-react';
 import {
   IS_SIMULATED,
-  SIM_CONTROL_URL,
   useRoverConnection,
 } from '../context/RoverConnectionContext';
+import { useAuth } from '../context/AuthContext';
 import { EmptyBox } from '../components/StateBox';
 import { MiniChart } from '../components/MiniChart';
 
@@ -218,6 +218,8 @@ function SensorCard({
 
 export function SensorMonitoringPage({ page, headingRef }) {
   const Icon = page.icon;
+  const { user } = useAuth();
+  const isAdmin = user?.role === 'Admin';
   const conn = useRoverConnection();
   const [simStatus, setSimStatus] = useState(null);
 
@@ -231,25 +233,32 @@ export function SensorMonitoringPage({ page, headingRef }) {
     conn.connectionState !== 'connected' || conn.roverLinkState !== 'connected';
 
   const fetchSimStatus = useCallback(async () => {
-    if (!IS_SIMULATED || !SIM_CONTROL_URL) return;
+    if (!IS_SIMULATED || !isAdmin) {
+      setSimStatus(null);
+      return;
+    }
     try {
-      const res = await fetch(`${SIM_CONTROL_URL}/sim/status`);
-      if (res.ok) setSimStatus(await res.json());
+      const res = await fetch('/api/sim/status', { credentials: 'same-origin' });
+      if (res.ok) {
+        const d = await res.json();
+        setSimStatus(d?.simulated ? d : null);
+      }
     } catch {
       // ignore if sim API not running
     }
-  }, []);
+  }, [isAdmin]);
 
   useEffect(() => {
     fetchSimStatus();
   }, [fetchSimStatus]);
 
   async function toggleSimFault(key) {
-    if (!SIM_CONTROL_URL) return;
+    if (!isAdmin) return;
     const next = !(simStatus?.faults?.[key] ?? false);
     try {
-      const res = await fetch(`${SIM_CONTROL_URL}/sim/faults`, {
+      const res = await fetch('/api/sim/faults', {
         method: 'POST',
+        credentials: 'same-origin',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ [key]: next }),
       });
@@ -371,7 +380,7 @@ export function SensorMonitoringPage({ page, headingRef }) {
         </div>
 
         {/* Quick simulated sensor test buttons */}
-        {IS_SIMULATED && simStatus && (
+        {IS_SIMULATED && isAdmin && simStatus?.simulated === true && (
           <div className="flex flex-wrap items-center gap-2">
             <span className="flex items-center gap-1 text-xs font-semibold text-stale-ink">
               <FlaskConical className="h-3.5 w-3.5" aria-hidden="true" />

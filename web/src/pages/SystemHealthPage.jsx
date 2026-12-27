@@ -18,7 +18,6 @@ import {
 import { useAuth } from '../context/AuthContext';
 import {
   IS_SIMULATED,
-  SIM_CONTROL_URL,
   useRoverConnection,
 } from '../context/RoverConnectionContext';
 import { ErrorBox } from '../components/StateBox';
@@ -184,6 +183,7 @@ export function SystemHealthPage({ page, headingRef }) {
   const { user } = useAuth();
   const conn = useRoverConnection();
   const isAuthorized = user?.role === 'Admin' || user?.role === 'Operator';
+  const isAdmin = user?.role === 'Admin';
 
   const [diagResults, setDiagResults] = useState(null);
   const [diagRunning, setDiagRunning] = useState(false);
@@ -220,24 +220,31 @@ export function SystemHealthPage({ page, headingRef }) {
   }, [refreshServerHealth]);
 
   const fetchSimStatus = useCallback(async () => {
-    if (!IS_SIMULATED || !SIM_CONTROL_URL) return;
+    if (!IS_SIMULATED || !isAdmin) {
+      setSimStatus(null);
+      return;
+    }
     try {
-      const res = await fetch(`${SIM_CONTROL_URL}/sim/status`);
-      if (res.ok) setSimStatus(await res.json());
+      const res = await fetch('/api/sim/status', { credentials: 'same-origin' });
+      if (res.ok) {
+        const d = await res.json();
+        setSimStatus(d?.simulated ? d : null);
+      }
     } catch {
       // ignore
     }
-  }, []);
+  }, [isAdmin]);
 
   useEffect(() => {
     fetchSimStatus();
   }, [fetchSimStatus]);
 
   async function toggleAiInstalled() {
-    if (!SIM_CONTROL_URL || !simStatus) return;
+    if (!isAdmin || !simStatus) return;
     try {
-      const res = await fetch(`${SIM_CONTROL_URL}/sim/faults`, {
+      const res = await fetch('/api/sim/faults', {
         method: 'POST',
+        credentials: 'same-origin',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ hasAiInstalled: !simStatus.hasAiInstalled }),
       });
@@ -436,7 +443,7 @@ export function SystemHealthPage({ page, headingRef }) {
           </div>
         </div>
 
-        {IS_SIMULATED && simStatus && (
+        {IS_SIMULATED && isAdmin && simStatus?.simulated === true && (
           <button
             type="button"
             onClick={toggleAiInstalled}

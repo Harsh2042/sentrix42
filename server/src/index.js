@@ -1363,6 +1363,87 @@ const httpServer = http.createServer(async (req, res) => {
     return;
   }
 
+  // Admin-only simulator fault proxy (hidden/blocked for Operator, Viewer, and real rovers).
+  if (req.method === 'GET' && url.pathname === '/api/sim/status') {
+    const auth = requireHttpSession(req, res, action, ['Admin'], { touch: false });
+    if (!auth) return;
+    if (!config.roverSimulated) {
+      sendJson(res, 200, { simulated: false, available: false });
+      return;
+    }
+    try {
+      const roverHttp = new URL(config.roverUrl);
+      roverHttp.protocol = roverHttp.protocol === 'wss:' ? 'https:' : 'http:';
+      roverHttp.pathname = '/sim/status';
+      roverHttp.search = '';
+      const r = await fetch(roverHttp.toString(), { signal: AbortSignal.timeout(1500) });
+      if (!r.ok) {
+        sendJson(res, 200, { simulated: false, available: false });
+        return;
+      }
+      const data = await r.json();
+      if (data?.simulated !== true) {
+        sendJson(res, 200, { simulated: false, available: false });
+        return;
+      }
+      sendJson(res, 200, { ...data, available: true });
+    } catch {
+      sendJson(res, 200, { simulated: false, available: false });
+    }
+    return;
+  }
+
+  if (req.method === 'POST' && (url.pathname === '/api/sim/faults' || url.pathname === '/api/sim/drop')) {
+    const auth = requireHttpSession(req, res, action, ['Admin']);
+    if (!auth) return;
+    if (!config.roverSimulated) {
+      recordAudit({
+        event: 'rejected_action',
+        username: auth.session.username,
+        role: auth.session.role,
+        channel: 'http',
+        action,
+        reason: 'simulator_disabled_real_rover',
+        ip,
+      });
+      sendJson(res, 403, { error: 'Simulator fault controls are disabled for a real rover.' });
+      return;
+    }
+    let body = {};
+    try {
+      body = await readJsonBody(req);
+    } catch (err) {
+      sendJson(res, 400, { error: err.message });
+      return;
+    }
+    try {
+      const roverHttp = new URL(config.roverUrl);
+      roverHttp.protocol = roverHttp.protocol === 'wss:' ? 'https:' : 'http:';
+      roverHttp.pathname = url.pathname === '/api/sim/drop' ? '/sim/drop' : '/sim/faults';
+      roverHttp.search = '';
+      const r = await fetch(roverHttp.toString(), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+        signal: AbortSignal.timeout(2000),
+      });
+      const data = await r.json().catch(() => ({}));
+      recordAudit({
+        event: r.ok ? 'sim_fault_updated' : 'rejected_action',
+        username: auth.session.username,
+        role: auth.session.role,
+        channel: 'http',
+        action,
+        reason: Object.keys(body).join(',') || 'drop',
+        ip,
+      });
+      sendJson(res, r.status, data);
+    } catch {
+      sendJson(res, 502, { error: 'Pretend rover simulator API unreachable.' });
+    }
+    return;
+  }
+
   // Mode change history (read-only for all logged-in roles; touch: false for polling).
   if (req.method === 'GET' && url.pathname === '/api/modes/history') {
     const auth = requireHttpSession(req, res, action, null, { touch: false });

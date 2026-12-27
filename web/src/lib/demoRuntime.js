@@ -800,6 +800,21 @@ export function installDemoRuntime() {
     }
 
     if (p === '/api/emergency/status') return jsonRes({ estopLatched: state.estopLatched, status: state.estopStatus, triggeredAt: state.estopTriggeredAt });
+    if (p === '/api/sim/status') {
+      if (!isAdmin) return jsonRes({ error: 'Admin role required.' }, 403);
+      return jsonRes({ ...getSimStatus(), available: true });
+    }
+    if (p === '/api/sim/faults' && method === 'POST') {
+      if (!isAdmin) return jsonRes({ error: 'Admin role required.' }, 403);
+      applySimFaults(readBody());
+      return jsonRes({ ...getSimStatus(), available: true });
+    }
+    if (p === '/api/sim/drop' && method === 'POST') {
+      if (!isAdmin) return jsonRes({ error: 'Admin role required.' }, 403);
+      state.faults.lostConnection = true;
+      setTimeout(() => { state.faults.lostConnection = false; }, 3500);
+      return jsonRes({ ...getSimStatus(), available: true });
+    }
     if (p === '/api/modes/history') return jsonRes({ entries: state.modeHistory });
 
     if (p === '/api/settings/battery') {

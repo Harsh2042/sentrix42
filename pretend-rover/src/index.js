@@ -895,13 +895,8 @@ function getSimStatus() {
   };
 }
 
-function setCorsHeaders(req, res) {
-  const origin = req.headers.origin;
-  if (origin && ALLOWED_ORIGINS.has(origin)) {
-    res.setHeader('Access-Control-Allow-Origin', origin);
-    res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
-    res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
-  }
+function isBrowserHttpRequest(req) {
+  return Boolean(req.headers.origin || req.headers['sec-fetch-site']);
 }
 
 function readJsonBody(req) {
@@ -925,12 +920,11 @@ function readJsonBody(req) {
   });
 }
 
-// HTTP server hosting both the WebSocket endpoint and simulation-only fault controls.
+// HTTP server hosting both the WebSocket endpoint and server-only simulation fault controls.
 const server = http.createServer(async (req, res) => {
-  setCorsHeaders(req, res);
-  if (req.method === 'OPTIONS') {
-    res.writeHead(204);
-    res.end();
+  if (req.method === 'OPTIONS' || isBrowserHttpRequest(req)) {
+    res.writeHead(403, { 'Content-Type': 'application/json' });
+    res.end(JSON.stringify({ error: 'Direct browser calls to pretend-rover are forbidden. Use server /api/sim/* as Admin.' }));
     return;
   }
 

@@ -201,3 +201,40 @@ test('pretend-rover emits telemetry at configured cadences and immediate IR/aler
     rover.kill();
   }
 });
+
+test('pretend-rover /sim/* refuses direct browser calls (Origin / Sec-Fetch-Site / CORS)', async () => {
+  const PORT = '4299';
+  const BASE = `http://127.0.0.1:${PORT}`;
+  const rover = spawn(process.execPath, ['src/index.js'], {
+    env: { ...process.env, PORT, HOST: '127.0.0.1', SIM_ALLOWED_ORIGIN: 'http://localhost:5173' },
+    stdio: 'ignore',
+  });
+  try {
+    for (let i = 0; i < 20; i++) {
+      try { if ((await fetch(`${BASE}/health`)).ok) break; } catch {}
+      await wait(100);
+    }
+    const rStatus = await fetch(`${BASE}/sim/status`, { headers: { Origin: 'http://localhost:5173' } });
+    assert.equal(rStatus.status, 403);
+    assert.equal(rStatus.headers.get('access-control-allow-origin'), null);
+
+    const rFault = await fetch(`${BASE}/sim/faults`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Origin: 'http://localhost:5173' },
+      body: JSON.stringify({ lowBattery: true }),
+    });
+    assert.equal(rFault.status, 403);
+    assert.equal(rFault.headers.get('access-control-allow-origin'), null);
+
+    const rSecFetch = await fetch(`${BASE}/sim/status`, { headers: { 'Sec-Fetch-Site': 'same-site' } });
+    assert.equal(rSecFetch.status, 403);
+
+    // Server-to-rover calls (no browser headers) still succeed.
+    const serverCall = await fetch(`${BASE}/sim/status`);
+    assert.equal(serverCall.status, 200);
+    const data = await serverCall.json();
+    assert.equal(data.faults.lowBattery, false);
+  } finally {
+    rover.kill();
+  }
+});

@@ -486,3 +486,71 @@ test('6-mode movement matrix: only manual and assisted allow control.move; auton
     fs.rmSync(tempDir, { recursive: true, force: true });
   }
 });
+
+test('/api/sim/* is Admin-only and server proxies to pretend-rover', async () => {
+  const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'sentrix2-sim-rbac-'));
+  const admPw = crypto.randomBytes(12).toString('base64url');
+  const opPw = crypto.randomBytes(12).toString('base64url');
+  const vwPw = crypto.randomBytes(12).toString('base64url');
+  const ROVER_PORT = '4195';
+  const SERVER_PORT = '3195';
+  const BASE = `http://127.0.0.1:${SERVER_PORT}`;
+  const serverEnv = {
+    ...process.env,
+    DATA_DIR: tempDir,
+    PORT: SERVER_PORT,
+    ROVER_URL: `ws://127.0.0.1:${ROVER_PORT}/ws/rover`,
+    ROVER_SIMULATED: 'true',
+  };
+
+  let rover, server;
+  try {
+    const setup = spawnSync(process.execPath, ['src/setup-admin.js'], {
+      env: { ...serverEnv, ADMIN_USERNAME: 'adm_sim', ADMIN_PASSWORD: admPw },
+      encoding: 'utf8',
+    });
+    assert.equal(setup.status, 0, setup.stderr);
+    rover = spawn(process.execPath, ['../pretend-rover/src/index.js'], {
+      env: { ...process.env, PORT: ROVER_PORT },
+      stdio: 'ignore',
+    });
+    server = spawn(process.execPath, ['src/index.js'], { env: serverEnv, stdio: 'ignore' });
+    await wait(1200);
+
+    // Unauthenticated -> 401
+    assert.equal((await fetch(`${BASE}/api/sim/status`)).status, 401);
+    assert.equal((await fetch(`${BASE}/api/sim/faults`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ lowBattery: true }) })).status, 401);
+    assert.equal((await fetch(`${BASE}/api/sim/drop`, { method: 'POST' })).status, 401);
+
+    const admC = getCookie(await fetch(`${BASE}/api/auth/login`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username: 'adm_sim', password: admPw }) }));
+    await fetch(`${BASE}/api/users`, { method: 'POST', headers: { Cookie: admC, 'Content-Type': 'application/json' }, body: JSON.stringify({ username: 'op_sim', password: opPw, role: 'Operator' }) });
+    await fetch(`${BASE}/api/users`, { method: 'POST', headers: { Cookie: admC, 'Content-Type': 'application/json' }, body: JSON.stringify({ username: 'vw_sim', password: vwPw, role: 'Viewer' }) });
+    const opC = getCookie(await fetch(`${BASE}/api/auth/login`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username: 'op_sim', password: opPw }) }));
+    const vwC = getCookie(await fetch(`${BASE}/api/auth/login`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username: 'vw_sim', password: vwPw }) }));
+
+    // Operator and Viewer -> 403
+    for (const cookie of [opC, vwC]) {
+      assert.equal((await fetch(`${BASE}/api/sim/status`, { headers: { Cookie: cookie } })).status, 403);
+      assert.equal((await fetch(`${BASE}/api/sim/faults`, { method: 'POST', headers: { Cookie: cookie, 'Content-Type': 'application/json' }, body: JSON.stringify({ cameraLost: true }) })).status, 403);
+      assert.equal((await fetch(`${BASE}/api/sim/drop`, { method: 'POST', headers: { Cookie: cookie } })).status, 403);
+    }
+
+    // Admin -> 200 and actually updates pretend-rover
+    const stRes = await fetch(`${BASE}/api/sim/status`, { headers: { Cookie: admC } });
+    assert.equal(stRes.status, 200);
+    assert.equal((await stRes.json()).simulated, true);
+
+    const fltRes = await fetch(`${BASE}/api/sim/faults`, {
+      method: 'POST',
+      headers: { Cookie: admC, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ cameraLost: true }),
+    });
+    assert.equal(fltRes.status, 200);
+    assert.equal((await fltRes.json()).faults.cameraLost, true);
+  } finally {
+    if (server) server.kill();
+    if (rover) rover.kill();
+    await wait(300);
+    fs.rmSync(tempDir, { recursive: true, force: true });
+  }
+});
