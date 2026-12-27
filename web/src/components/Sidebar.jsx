@@ -59,7 +59,7 @@ export function Sidebar({
         data-theme="dark-nav"
         aria-label="Sidebar"
         className={[
-          'fixed inset-y-0 left-0 z-50 flex flex-col bg-sidebar text-sidebar-ink border-r border-sidebar-border transition-transform duration-200 ease-out lg:visible lg:static lg:z-auto lg:translate-x-0 lg:transition-[width]',
+          'fixed inset-y-0 left-0 z-50 flex flex-col bg-sidebar text-sidebar-ink border-r border-sidebar-border transition-transform duration-200 ease-out lg:visible lg:static lg:z-auto lg:h-screen lg:shrink-0 lg:translate-x-0 lg:transition-[width]',
           mobileOpen
             ? 'visible translate-x-0 w-72 max-w-[85vw]'
             : 'invisible -translate-x-full w-72 max-w-[85vw]',
