@@ -259,3 +259,11 @@ test('Demo Mode log filtering, CSV formula escaping, and Blob download work clea
   assert.doesNotMatch(logsPage, /href=\{exportUrl\}/, 'Export CSV must use fetch+Blob so Demo Mode works on Vercel');
   assert.match(logsPage, /handleExportCsv/);
 });
+
+test('Demo Mode alerts include raisedAt, acknowledgedBy, and resolvedBy fields', () => {
+  const src = fs.readFileSync(new URL('../src/lib/demoRuntime.js', import.meta.url), 'utf8');
+  assert.match(src, /raisedAt:\s*now/);
+  assert.match(src, /al\.acknowledgedBy\s*=\s*currentUser\.username/);
+  assert.match(src, /al\.resolvedBy\s*=\s*currentUser\.username/);
+  assert.doesNotMatch(src, /existing\.time/);
+});

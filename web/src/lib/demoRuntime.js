@@ -295,7 +295,11 @@ export function installDemoRuntime() {
         code,
         description: message,
         source: 'rover',
-        time: now,
+        raisedAt: now,
+        acknowledgedBy: null,
+        acknowledgedAt: null,
+        resolvedBy: null,
+        resolvedAt: null,
         status: 'active',
         ackRequired,
         updatedAt: now,
@@ -311,7 +315,7 @@ export function installDemoRuntime() {
       source_subsystem: 'esp32',
       active: true,
       ack_required: ackRequired,
-      raised_at: existing?.time || now,
+      raised_at: existing?.raisedAt || now,
       cleared_at: null,
       error_code: code,
     }, 'rover');
@@ -322,6 +326,8 @@ export function installDemoRuntime() {
     if (!existing) return;
     const now = Date.now();
     existing.status = 'resolved';
+    existing.resolvedBy = 'rover';
+    existing.resolvedAt = now;
     existing.description = message;
     existing.updatedAt = now;
     broadcast('telemetry.alerts', {
@@ -334,7 +340,7 @@ export function installDemoRuntime() {
       source_subsystem: 'esp32',
       active: false,
       ack_required: false,
-      raised_at: existing.time,
+      raised_at: existing.raisedAt,
       cleared_at: now,
       error_code: null,
     }, 'rover');
@@ -909,6 +915,9 @@ export function installDemoRuntime() {
       const al = state.alerts.find((a) => a.id === ackM[1]);
       if (!al) return jsonRes({ error: 'Not found' }, 404);
       al.status = 'acknowledged';
+      al.acknowledgedBy = currentUser.username;
+      al.acknowledgedAt = Date.now();
+      al.updatedAt = al.acknowledgedAt;
       return jsonRes(al);
     }
     const resM = p.match(/^\/api\/alerts\/([^/]+)\/resolve$/);
@@ -918,6 +927,9 @@ export function installDemoRuntime() {
       if (!al) return jsonRes({ error: 'Not found' }, 404);
       if (al.code === 'ESTOP_ACTIVE' && state.estopLatched) return jsonRes({ error: 'Cannot resolve active E-Stop while latched.' }, 409);
       al.status = 'resolved';
+      al.resolvedBy = currentUser.username;
+      al.resolvedAt = Date.now();
+      al.updatedAt = al.resolvedAt;
       return jsonRes(al);
     }
 
