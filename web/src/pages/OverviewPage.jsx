@@ -32,6 +32,7 @@ import {
   StaleBox,
 } from '../components/StateBox';
 import { MiniChart } from '../components/MiniChart';
+import { formatModeName } from '../lib/modeLabel';
 
 const CONNECTION_TEXT = {
   connected: 'Connected',
@@ -43,22 +44,7 @@ const CONNECTION_TEXT = {
 
 function formatModeLabel(rawMode, emergencyLatched) {
   if (emergencyLatched) return 'Emergency';
-  switch (rawMode) {
-    case 'standby':
-      return 'Standby';
-    case 'manual':
-      return 'Manual';
-    case 'monitoring':
-      return 'Monitoring';
-    case 'assisted':
-      return 'Assisted';
-    case 'autonomous':
-      return 'Autonomous (Future)';
-    case 'diagnostic':
-      return 'Diagnostic';
-    default:
-      return rawMode || 'Unknown';
-  }
+  return formatModeName(rawMode);
 }
 
 function formatTime(epochMs) {

@@ -16,3 +16,16 @@ test('wsManager enforces 2000ms stale threshold and exports singleton', () => {
   assert.ok(openBlock, 'open handler missing');
   assert.doesNotMatch(openBlock[0], /control\.move/);
 });
+
+test('OperatingModesPage displays legacy "idle" mode-history records as Standby', async () => {
+  const { formatModeName } = await import('../src/lib/modeLabel.js');
+  assert.equal(formatModeName('idle'), 'Standby');
+  assert.equal(formatModeName('standby'), 'Standby');
+  assert.equal(formatModeName('manual'), 'Manual');
+  assert.equal(formatModeName('monitoring'), 'Monitoring');
+  assert.equal(formatModeName('assisted'), 'Assisted');
+  assert.equal(formatModeName('diagnostic'), 'Diagnostic');
+  assert.equal(formatModeName('emergency'), 'Emergency');
+  assert.equal(formatModeName('autonomous'), 'Autonomous (Future)');
+  assert.equal(formatModeName(null), 'Unknown');
+});

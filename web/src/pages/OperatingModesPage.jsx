@@ -19,6 +19,7 @@ import {
   useRoverConnection,
 } from '../context/RoverConnectionContext';
 import { TAB_ID } from '../lib/wsManager';
+import { formatModeName } from '../lib/modeLabel';
 import {
   EmptyBox,
   ErrorBox,
@@ -73,27 +74,6 @@ const MODE_DEFS = [
     isFuture: true,
   },
 ];
-
-function formatModeName(mode) {
-  switch (mode) {
-    case 'standby':
-      return 'Standby';
-    case 'manual':
-      return 'Manual';
-    case 'monitoring':
-      return 'Monitoring';
-    case 'assisted':
-      return 'Assisted';
-    case 'emergency':
-      return 'Emergency';
-    case 'autonomous':
-      return 'Autonomous (Future)';
-    case 'diagnostic':
-      return 'Diagnostic';
-    default:
-      return mode || 'Unknown';
-  }
-}
 
 function formatTime(epochMs) {
   if (epochMs == null) return 'Unknown';
