@@ -137,6 +137,7 @@ function getEffectiveMaxSpeedPct() {
 }
 
 async function syncSpeedLimitToRover(limitPct) {
+  if (!config.roverSimulated) return;
   try {
     const roverHttp = new URL(config.roverUrl);
     roverHttp.protocol = roverHttp.protocol === 'wss:' ? 'https:' : 'http:';
@@ -1797,6 +1798,14 @@ const httpServer = http.createServer(async (req, res) => {
         error: !hasReliableStoppedState
           ? 'Safe restart rejected: motor and system telemetry must be fresh and confirm the rover is stopped.'
           : 'Safe restart rejected: rover must be completely stopped with no active motion lease.',
+      });
+      return;
+    }
+
+    // Only call HTTP /sim/restart when connected to the simulator rover.
+    if (!config.roverSimulated) {
+      sendJson(res, 501, {
+        error: 'Connected rover does not expose remote restart. Use the hardware reset button.',
       });
       return;
     }

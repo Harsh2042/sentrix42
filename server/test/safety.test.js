@@ -554,3 +554,59 @@ test('/api/sim/* is Admin-only and server proxies to pretend-rover', async () =>
     fs.rmSync(tempDir, { recursive: true, force: true });
   }
 });
+
+test('server skips /sim HTTP calls when ROVER_SIMULATED=false (real rover)', async () => {
+  const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'sentrix2-realsim-'));
+  const admPw = crypto.randomBytes(12).toString('base64url');
+  const ROVER_PORT = '4196';
+  const SERVER_PORT = '3196';
+  const BASE = `http://127.0.0.1:${SERVER_PORT}`;
+  const serverEnv = {
+    ...process.env,
+    DATA_DIR: tempDir,
+    PORT: SERVER_PORT,
+    ROVER_URL: `ws://127.0.0.1:${ROVER_PORT}/ws/rover`,
+    ROVER_SIMULATED: 'false',
+  };
+  let rover, server;
+  try {
+    const setup = spawnSync(process.execPath, ['src/setup-admin.js'], {
+      env: { ...serverEnv, ADMIN_USERNAME: 'adm_real', ADMIN_PASSWORD: admPw },
+      encoding: 'utf8',
+    });
+    assert.equal(setup.status, 0, setup.stderr);
+    rover = spawn(process.execPath, ['../pretend-rover/src/index.js'], {
+      env: { ...process.env, PORT: ROVER_PORT, MAX_SPEED_PCT: '80' },
+      stdio: 'ignore',
+    });
+    server = spawn(process.execPath, ['src/index.js'], { env: serverEnv, stdio: 'ignore' });
+    await wait(1200);
+
+    const admC = getCookie(await fetch(`${BASE}/api/auth/login`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username: 'adm_real', password: admPw }) }));
+
+    // /api/sim/status reports simulated:false; /api/sim/faults returns 403
+    const st = await (await fetch(`${BASE}/api/sim/status`, { headers: { Cookie: admC } })).json();
+    assert.equal(st.simulated, false);
+    assert.equal((await fetch(`${BASE}/api/sim/faults`, { method: 'POST', headers: { Cookie: admC, 'Content-Type': 'application/json' }, body: JSON.stringify({ lowBattery: true }) })).status, 403);
+
+    // Updating motor speed limit must NOT call HTTP /sim/limits on a non-simulator rover
+    const saveRes = await fetch(`${BASE}/api/settings/motors`, {
+      method: 'POST',
+      headers: { Cookie: admC, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ maxSpeedLimitPct: 45, calibrationFactor: 1 }),
+    });
+    assert.equal(saveRes.status, 200);
+    await wait(250);
+    const directSim = await (await fetch(`http://127.0.0.1:${ROVER_PORT}/sim/status`)).json();
+    assert.equal(directSim.maxSpeedPct, 80, 'server must not call /sim/limits when ROVER_SIMULATED=false');
+
+    // Safe restart must NOT call HTTP /sim/restart when ROVER_SIMULATED=false (returns 501)
+    const rstRes = await fetch(`${BASE}/api/system/restart`, { method: 'POST', headers: { Cookie: admC } });
+    assert.equal(rstRes.status, 501);
+  } finally {
+    if (server) server.kill();
+    if (rover) rover.kill();
+    await wait(300);
+    fs.rmSync(tempDir, { recursive: true, force: true });
+  }
+});
