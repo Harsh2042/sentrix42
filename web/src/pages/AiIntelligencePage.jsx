@@ -555,59 +555,66 @@ export function AiIntelligencePage({ page, headingRef }) {
             />
           ) : IS_DEMO_MODE ? (
             <div className="relative overflow-hidden rounded-lg border border-border bg-sidebar">
-              <canvas
-                ref={demoCanvasRef}
-                width={320}
-                height={240}
-                className="block h-auto w-full"
-                aria-label="Simulated Demo Mode AI preview frame"
-              />
-              {detections.length > 0 && (
-                <svg
-                  viewBox="0 0 320 240"
-                  className="pointer-events-none absolute inset-0 h-full w-full"
-                  aria-hidden="true"
-                >
-                  {detections.map((d, i) => {
-                    if (!Array.isArray(d.bbox_norm)) return null;
-                    const [nx, ny, nw, nh] = d.bbox_norm;
-                    const rx = nx * 320;
-                    const ry = ny * 240;
-                    const rw = Math.max(4, nw * 320);
-                    const rh = Math.max(4, nh * 240);
-                    return (
-                      <g key={`${d.label}-${i}`}>
-                        <rect
-                          x={rx}
-                          y={ry}
-                          width={rw}
-                          height={rh}
-                          fill="none"
-                          stroke="var(--color-accent)"
-                          strokeWidth="2.5"
-                        />
-                        <rect
-                          x={rx}
-                          y={Math.max(0, ry - 18)}
-                          width={Math.min(200, Math.max(92, `${d.label} detected`.length * 6.5 + 32))}
-                          height="18"
-                          fill="var(--color-accent)"
-                        />
-                        <text
-                          x={rx + 4}
-                          y={Math.max(12, ry - 5)}
-                          fill="var(--color-on-solid)"
-                          fontSize="10"
-                          fontWeight="bold"
-                          fontFamily="monospace"
-                        >
-                          {d.label} detected {formatConfidence(d.confidence)}
-                        </text>
-                      </g>
-                    );
-                  })}
-                </svg>
-              )}
+              <div className="border-b border-stale-border bg-stale-bg px-3 py-1.5 text-center text-xs font-extrabold uppercase tracking-wide text-stale-ink">
+                EXAMPLE ONLY - no AI is running
+              </div>
+              <div className="relative">
+                <canvas
+                  ref={demoCanvasRef}
+                  width={320}
+                  height={240}
+                  className="block h-auto w-full"
+                  aria-label="EXAMPLE ONLY - no AI is running preview frame"
+                />
+                {detections.length > 0 && (
+                  <svg
+                    viewBox="0 0 320 240"
+                    className="pointer-events-none absolute inset-0 h-full w-full"
+                    aria-hidden="true"
+                  >
+                    {detections.map((d, i) => {
+                      if (!Array.isArray(d.bbox_norm)) return null;
+                      const [nx, ny, nw, nh] = d.bbox_norm;
+                      const rx = nx * 320;
+                      const ry = ny * 240;
+                      const rw = Math.max(4, nw * 320);
+                      const rh = Math.max(4, nh * 240);
+                      const boxLabel = 'EXAMPLE ONLY - no AI is running';
+                      return (
+                        <g key={`${d.label}-${i}`}>
+                          <rect
+                            x={rx}
+                            y={ry}
+                            width={rw}
+                            height={rh}
+                            fill="none"
+                            stroke="var(--color-accent)"
+                            strokeWidth="2.5"
+                            strokeDasharray="6 3"
+                          />
+                          <rect
+                            x={Math.max(4, Math.min(rx - 20, 108))}
+                            y={Math.max(0, ry - 20)}
+                            width="206"
+                            height="18"
+                            fill="var(--color-accent)"
+                          />
+                          <text
+                            x={Math.max(8, Math.min(rx - 16, 112))}
+                            y={Math.max(12, ry - 7)}
+                            fill="var(--color-on-solid)"
+                            fontSize="9.5"
+                            fontWeight="bold"
+                            fontFamily="monospace"
+                          >
+                            {boxLabel}
+                          </text>
+                        </g>
+                      );
+                    })}
+                  </svg>
+                )}
+              </div>
             </div>
           ) : !status?.frameUrl || frameImgError ? (
             <EmptyBox

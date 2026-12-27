@@ -327,6 +327,7 @@ test('AiIntelligencePage is wired in App.jsx, uses neutral wording, shows Not me
   // Accuracy must explicitly read "Not measured", and data cards show "Last updated".
   assert.match(aiPage, /Not measured/);
   assert.match(aiPage, /Last updated/i);
+  assert.match(aiPage, /EXAMPLE ONLY - no AI is running/);
 
   // Exact frame sync guard and stable SnapshotModal effect.
   assert.match(aiPage, /loadedFrame\?\.frameId === currentFrameId/);

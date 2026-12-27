@@ -1027,7 +1027,7 @@ export function installDemoRuntime() {
       const conf = state.settings.ai.confidenceThreshold;
       const demoDets = offline
         ? []
-        : [{ label: 'person', confidence: 0.86, bbox_norm: [0.34, 0.2, 0.28, 0.52], summary: 'person detected (86%)' }].filter(
+        : [{ label: 'person', confidence: 0.86, bbox_norm: [0.34, 0.2, 0.28, 0.52], summary: 'EXAMPLE ONLY - no AI is running' }].filter(
             (d) => d.confidence >= conf
           );
       return jsonRes({
