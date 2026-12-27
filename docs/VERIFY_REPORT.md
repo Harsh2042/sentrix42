@@ -25,7 +25,7 @@
 | Check | Result | Proof |
 | --- | --- | --- |
 | Build and syntax checks pass with no errors | PASS | Re-run on telemetry-rates commit (`task-1451`): `web` `npm run build` exited `0` (`dist/assets/index-Dt9Qf721.js 442.62 kB`). |
-| Automated test suite (`npm test`) exists and runs | PASS | Re-run on telemetry-rates commit (`task-1451`): `pretend-camera` 1/1, `pretend-rover` 2/2, `server` 4/4, `web` 5/5 (12/12 passed). |
+| Automated test suite (`npm test`) exists and runs | PASS | Re-run on `a282f7a` (`task-1605`): `pretend-camera` 1/1, `pretend-rover` 2/2, `server` 4/4, `web` 6/6 (13/13 passed). |
 | `git log --oneline` shows one commit per phase | FAIL | Historical only: no `.git` existed before baseline commit `fc2e17f`; no fake/backdated commits created. |
 | No passwords, keys, or `.env` files inside Git | NOT TESTED | Not re-run on `749a588` (earlier check at `2f81fa0` passed with 0 tracked secrets). |
 | Missing data shows `"Unknown"` / `"Unavailable"`, never `0` or made up | NOT TESTED | Not re-run on `749a588` (fixed in `07c78fe`). |
@@ -256,7 +256,12 @@
 | Configured telemetry rates enforced in `pretend-rover/` (`ultrasonic` `100 ms`, `motors`/`encoders` `200 ms`, `IR` on change + `1 s`, `battery`/`system`/`network`/`GPS` `1 s`, `temperature` `2 s`, `alerts` & `control.estop` immediate) | PASS | `pretend-rover/test/rover.test.js` (`task-1451`, 2/2 passed: idle motors at `200 ms`, ultrasonic `100 ms`, IR & E-stop alert `< 200 ms`). |
 | Stale threshold is `max(2000 ms, 3 × interval)` and `100 ms` drive / `300 ms` stop limit unchanged | PASS | `web/test/smoke.test.js` (`task-1451`, 5/5 passed: `motors`/`ultrasonic` `2000 ms`, `ir`/`battery`/`system`/`network`/`gps` `3000 ms`, `temperature` `6000 ms`, `alerts` `null`; `MOVE_RENEW_INTERVAL_MS=100`, `MOVE_LEASE_MS=300`). |
 | `"Last updated"` label present in source across all active data cards and `MiniChart` | PASS | Static assertion in `web/test/smoke.test.js` (`task-1451`) + `HARDCODED_COLOUR_HITS=0`. |
-| Visual Edge render of updated `"Last updated"` footers and per-sensor stale timers (`3 s` / `6 s`) | NOT TESTED | Not re-opened in Microsoft Edge after telemetry-rates change. |
+| Visual Edge render of updated `"Last updated"` footers and per-sensor stale timers (`3 s` / `6 s`) | PASS | Verified on `a282f7a` (`task-1576`, `recheck-sensors-temp-stale.png`): `Last updated:` rendered on `Overview`, `Network`, `Live Surveillance`, `Motor Management`, `Battery & Power`, and `Sensor Monitoring`. Stopping one sensor at a time: `ultrasonic` `OK@1.1s → Stale@2.6s`, `ir` `OK@1.8s → Stale@3.6s`, `gps` `OK@1.8s → Stale@3.6s`, `temperature` `OK@3.8s → Stale@6.7s` (others stayed `OK`). |
+| Strict Edge `5 s` continuous holds on `Forward`, `Reverse`, `Left`, `Right`, `Joystick`, `ArrowUp` | PASS | Verified on `a282f7a` (`task-1576`): `144/144` samples, `0` drops, all returned `(0,0)` on release (`Forward 50/50 ws=55`, `Reverse -50/-50 ws=55`, `Left 25/50 ws=55`, `Right 50/25 ws=55`, `Joystick 50/50 ws=54`, `ArrowUp 50/50 ws=54`). Also `stopOnHidden`, `stopOnBlur`, `motorFault`, `lowBattery`, `aiNotInstalled` passed. *(Earlier `task-1559` had an external mouse click on `Standby` in the visible Edge window.)* |
+| Missing `updated_at_ms` never makes a dead sensor look fresh | PASS | **Failed on `90b6dd7`** (fallback to packet `receivedAt` in `wsManager.js` and `?? entry?.receivedAt` in `RoverConnectionContext.jsx`). Fixed in `2212dd1`; verified in `web/test/smoke.test.js` (`task-1605`) and Edge `simClockMode:'omit'` (`task-1576`, `recheck-sensors-omit.png`: all 4 cards show `UNKNOWN`, `Last updated: Unknown`, never `OK`). |
+| ESP32 monotonic uptime (`millis()`) works without an internet clock | PASS | Fixed in `2212dd1`; verified in `web/test/smoke.test.js` (`0` boot uptime + reboot back to `0`) and Edge `simClockMode:'uptime'` (`task-1576`, `recheck-sensors-uptime.png`: `OK`, local wall clock + `uptime 80.8s`, never `1970`). |
+| 10-minute (`621 s`) soak test: fast readings not saved to SQLite; no runaway memory/DB growth | PASS | `task-1511` (`soak.mjs`): streamed `5,733` sensor (`100 ms`), `2,866` motor (`200 ms`), `573` each `battery`/`system`/`network`/`camera`/`ai` (`1 s`), and `50.53 MB` MJPEG video. `logRows`: `11 → 11` (`+0`); `sqliteDeltaBytes = 0`, `walDeltaBytes = 0`, `totalDataDirDeltaBytes = 0`; RSS deltas: `server -15.01 MB` (`63.30 → 48.29 MB`), `rover -12.73 MB` (`55.27 → 42.54 MB`), `camera +0.37 MB` (`64.74 → 65.11 MB`). |
+| Part 4 Edge UI re-run (`tabClose`, `estopAfterReload`, `unconfirmedEstop`) on `a282f7a` | NOT TESTED | Not completed on `a282f7a` (first run skipped post-reload `Take Control`; retries hit `ECONNREFUSED 127.0.0.1:9222` / sandbox `exitCode=21`). Covered on `749a588` (`task-1209`) and `safety.test.js` (`task-1605`). |
 
 ---
 
@@ -264,10 +269,10 @@
 
 Totals are counted strictly from every table row in **First Check**, **Phases 1–17**, and **Telemetry Cadence** (verified programmatically via regex; excludes *Required Documents*):
 
-- **PASS:** 49
+- **PASS:** 54
 - **FAIL:** 3 *(0 safety/code bugs: historical pre-Git history + superseded `PROTOCOL.md`/`PARTS.md` names)*
 - **NOT TESTED:** 55 *(10 real-hardware checks + 45 UI sub-items/earlier checks not re-run)*
-- **Total checks:** 107
+- **Total checks:** 112
 
 ### Remaining 3 FAIL Rows
 
