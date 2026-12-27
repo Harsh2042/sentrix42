@@ -188,6 +188,32 @@ export function LogsHistoryPage({ page, headingRef }) {
 
   const exportUrl = `/api/logs/export.csv${buildQueryString() ? `?${buildQueryString()}` : ''}`;
 
+  async function handleExportCsv() {
+    setLoadErr(null);
+    try {
+      const res = await fetch(exportUrl, { credentials: 'same-origin' });
+      if (res.status === 401) {
+        await refreshSession();
+        return;
+      }
+      if (!res.ok) {
+        setLoadErr(`CSV export failed (HTTP ${res.status}).`);
+        return;
+      }
+      const blob = await res.blob();
+      const objUrl = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = objUrl;
+      a.download = 'sentrix-logs-utc.csv';
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(objUrl), 2000);
+    } catch {
+      setLoadErr('CSV export failed.');
+    }
+  }
+
   return (
     <div className="mx-auto max-w-7xl space-y-6">
       {/* Header */}
@@ -218,14 +244,14 @@ export function LogsHistoryPage({ page, headingRef }) {
 
         {canReadLogs && (
           <div className="flex flex-wrap items-center gap-2">
-            <a
-              href={exportUrl}
-              download="sentrix-logs-utc.csv"
-              className="inline-flex min-h-9 items-center gap-1.5 rounded-md bg-accent px-3 py-1.5 text-sm font-semibold text-on-solid hover:bg-accent-hover"
+            <button
+              type="button"
+              onClick={handleExportCsv}
+              className="inline-flex min-h-9 items-center gap-1.5 rounded-md bg-accent px-3 py-1.5 text-sm font-semibold text-on-solid hover:bg-accent-hover cursor-pointer"
             >
               <Download className="h-4 w-4" aria-hidden="true" />
               Export CSV
-            </a>
+            </button>
             <button
               type="button"
               onClick={fetchLogs}

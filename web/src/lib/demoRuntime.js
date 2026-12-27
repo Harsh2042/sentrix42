@@ -7,6 +7,48 @@ export const IS_DEMO_MODE =
   typeof import.meta !== 'undefined' &&
   import.meta.env?.VITE_DEMO_MODE === 'true';
 
+function escapeDemoCsvCell(value) {
+  const s = value == null ? '' : String(value);
+  const safe = /^[=+\-@\t\r]/.test(s) ? `'${s}` : s;
+  return `"${safe.replace(/"/g, '""')}"`;
+}
+
+export function filterDemoLogs(entries, searchParams) {
+  const dateFrom = searchParams?.get('dateFrom') || '';
+  const dateTo = searchParams?.get('dateTo') || '';
+  const category = searchParams?.get('category') || '';
+  const part = searchParams?.get('part') || '';
+  const level = searchParams?.get('level') || '';
+  const q = (searchParams?.get('q') || '').trim().toLowerCase();
+
+  const fromMs = dateFrom ? Date.parse(`${dateFrom}T00:00:00.000Z`) : null;
+  const toMs = dateTo ? Date.parse(`${dateTo}T23:59:59.999Z`) : null;
+
+  return entries.filter((row) => {
+    if (fromMs !== null && Number.isFinite(fromMs) && row.epochMs < fromMs) return false;
+    if (toMs !== null && Number.isFinite(toMs) && row.epochMs > toMs) return false;
+    if (category && row.category !== category) return false;
+    if (part && row.part !== part) return false;
+    if (level && row.level !== level) return false;
+    if (q) {
+      const hay = `${row.description || ''} ${row.source || ''} ${row.category || ''} ${row.part || ''} ${row.level || ''}`.toLowerCase();
+      if (!hay.includes(q)) return false;
+    }
+    return true;
+  });
+}
+
+export function formatDemoLogsCsv(entries) {
+  return [
+    '"timestamp_utc","category","part","source","level","description","session_id"',
+    ...entries.map((r) =>
+      [r.timestampUtc, r.category, r.part, r.source, r.level, r.description, r.sessionId || '']
+        .map(escapeDemoCsvCell)
+        .join(',')
+    ),
+  ].join('\r\n');
+}
+
 const DEMO_USERS = {
   Admin: { id: 'demo-admin', username: 'demo_admin', role: 'Admin' },
   Operator: { id: 'demo-operator', username: 'demo_operator', role: 'Operator' },
@@ -881,11 +923,13 @@ export function installDemoRuntime() {
 
     if (p === '/api/logs') {
       if (!isAuth) return jsonRes({ error: 'Admin or Operator only.' }, 403);
-      return jsonRes({ timezone: 'UTC', format: 'ISO-8601 (UTC)', total: state.logs.length, entries: state.logs });
+      const filtered = filterDemoLogs(state.logs, parsed.searchParams);
+      return jsonRes({ timezone: 'UTC', format: 'ISO-8601 (UTC)', total: filtered.length, entries: filtered });
     }
     if (p === '/api/logs/export.csv') {
       if (!isAuth) return jsonRes({ error: 'Admin or Operator only.' }, 403);
-      const csv = ['"timestamp_utc","category","part","source","level","description","session_id"', ...state.logs.map((r) => [r.timestampUtc, r.category, r.part, r.source, r.level, r.description, r.sessionId || ''].map((x) => `"${String(x).replace(/"/g, '""')}"`).join(','))].join('\r\n');
+      const filtered = filterDemoLogs(state.logs, parsed.searchParams);
+      const csv = formatDemoLogsCsv(filtered);
       return new Response(csv, { status: 200, headers: { 'Content-Type': 'text/csv; charset=utf-8' } });
     }
 

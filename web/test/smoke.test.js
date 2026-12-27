@@ -235,3 +235,27 @@ test('fault controls call Admin-only server /api/sim/* endpoints, never pretend-
     assert.match(src, /isAdmin/, `${name} must hide fault controls from non-Admin roles`);
   }
 });
+
+test('Demo Mode log filtering, CSV formula escaping, and Blob download work cleanly', async () => {
+  const demo = await import('../src/lib/demoRuntime.js');
+  assert.equal(typeof demo.filterDemoLogs, 'function');
+  assert.equal(typeof demo.formatDemoLogsCsv, 'function');
+
+  const rows = [
+    { id: 1, timestampUtc: '2026-12-27T10:00:00.000Z', epochMs: Date.parse('2026-12-27T10:00:00.000Z'), category: 'emergency', part: 'motors', source: 'Admin', level: 'critical', description: '=SUM(1,2) stop', sessionId: 's1' },
+    { id: 2, timestampUtc: '2026-12-26T10:00:00.000Z', epochMs: Date.parse('2026-12-26T10:00:00.000Z'), category: 'lifecycle', part: 'server', source: 'server', level: 'info', description: 'Started', sessionId: 's1' },
+  ];
+  assert.equal(demo.filterDemoLogs(rows, new URLSearchParams('category=emergency')).length, 1);
+  assert.equal(demo.filterDemoLogs(rows, new URLSearchParams('level=critical')).length, 1);
+  assert.equal(demo.filterDemoLogs(rows, new URLSearchParams('part=server')).length, 1);
+  assert.equal(demo.filterDemoLogs(rows, new URLSearchParams('q=started')).length, 1);
+  assert.equal(demo.filterDemoLogs(rows, new URLSearchParams('dateFrom=2026-12-27')).length, 1);
+  assert.equal(demo.filterDemoLogs(rows, new URLSearchParams('dateTo=2026-12-26')).length, 1);
+
+  const csv = demo.formatDemoLogsCsv(rows);
+  assert.match(csv, /"'=SUM\(1,2\) stop"/, 'CSV must neutralize formula-injection cells');
+
+  const logsPage = fs.readFileSync(new URL('../src/pages/LogsHistoryPage.jsx', import.meta.url), 'utf8');
+  assert.doesNotMatch(logsPage, /href=\{exportUrl\}/, 'Export CSV must use fetch+Blob so Demo Mode works on Vercel');
+  assert.match(logsPage, /handleExportCsv/);
+});
