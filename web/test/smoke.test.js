@@ -288,3 +288,25 @@ test('Live Surveillance disables Snapshot when stream stopped in Demo Mode and d
   assert.match(demo, /p === '\/api\/camera\/snapshot'/);
   assert.match(demo, /409/);
 });
+
+test('Demo Mode validates settings, guards restart, raises camera/AI alerts, and drops WS on lostConnection', async () => {
+  const demo = await import('../src/lib/demoRuntime.js');
+  assert.equal(typeof demo.validateDemoBatteryLimits, 'function');
+  assert.equal(typeof demo.validateDemoMotorSettings, 'function');
+  assert.equal(typeof demo.validateDemoLogRetention, 'function');
+
+  assert.equal(demo.validateDemoBatteryLimits({ lowVoltageV: 9, criticalVoltageV: 12 }).ok, false);
+  assert.equal(demo.validateDemoBatteryLimits({ lowVoltageV: 11.1, criticalVoltageV: 10.5 }).ok, true);
+  assert.equal(demo.validateDemoMotorSettings({ maxSpeedLimitPct: 150, calibrationFactor: 1 }).ok, false);
+  assert.equal(demo.validateDemoMotorSettings({ maxSpeedLimitPct: 60, calibrationFactor: -1 }).ok, false);
+  assert.equal(demo.validateDemoMotorSettings({ maxSpeedLimitPct: 60, calibrationFactor: 1 }).ok, true);
+  assert.equal(demo.validateDemoLogRetention({ retentionDays: -5 }).ok, false);
+  assert.equal(demo.validateDemoLogRetention({ retentionDays: 30 }).ok, true);
+
+  const src = fs.readFileSync(new URL('../src/lib/demoRuntime.js', import.meta.url), 'utf8');
+  assert.match(src, /CAMERA_OFFLINE/);
+  assert.match(src, /AI_FAULT/);
+  assert.match(src, /lostConnection.*_emit\('close'|_dropForLinkLoss/);
+  assert.match(src, /Cannot restart while Emergency stop is latched|Cannot restart while rover is moving/);
+  assert.match(src, /already controlled by another tab|NOT_CONTROLLER/);
+});

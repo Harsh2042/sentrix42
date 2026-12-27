@@ -49,6 +49,41 @@ export function formatDemoLogsCsv(entries) {
   ].join('\r\n');
 }
 
+export function validateDemoBatteryLimits(body = {}) {
+  const low = Number(body.lowVoltageV);
+  const crit = Number(body.criticalVoltageV);
+  if (!Number.isFinite(low) || !Number.isFinite(crit)) {
+    return { ok: false, error: 'Low and critical voltages must be finite numbers.' };
+  }
+  if (low <= 0 || crit <= 0 || low > 100 || crit > 100) {
+    return { ok: false, error: 'Voltages must be between 0 and 100 V.' };
+  }
+  if (crit >= low) {
+    return { ok: false, error: 'Critical voltage must be strictly below low voltage.' };
+  }
+  return { ok: true, lowVoltageV: Number(low.toFixed(2)), criticalVoltageV: Number(crit.toFixed(2)) };
+}
+
+export function validateDemoMotorSettings(body = {}) {
+  const maxSpd = Number(body.maxSpeedLimitPct);
+  const cal = body.calibrationFactor === undefined ? 1.0 : Number(body.calibrationFactor);
+  if (!Number.isInteger(maxSpd) || maxSpd < 10 || maxSpd > 80) {
+    return { ok: false, error: 'maxSpeedLimitPct must be an integer between 10 and 80.' };
+  }
+  if (!Number.isFinite(cal) || cal <= 0 || cal > 5) {
+    return { ok: false, error: 'calibrationFactor must be a finite number between 0 and 5.' };
+  }
+  return { ok: true, maxSpeedLimitPct: maxSpd, calibrationFactor: Number(cal.toFixed(3)) };
+}
+
+export function validateDemoLogRetention(body = {}) {
+  const days = Number(body.retentionDays);
+  if (!Number.isInteger(days) || days < 1 || days > 365) {
+    return { ok: false, error: 'retentionDays must be an integer between 1 and 365.' };
+  }
+  return { ok: true, retentionDays: days };
+}
+
 const DEMO_USERS = {
   Admin: { id: 'demo-admin', username: 'demo_admin', role: 'Admin' },
   Operator: { id: 'demo-operator', username: 'demo_operator', role: 'Operator' },
@@ -584,9 +619,29 @@ export function installDemoRuntime() {
       if (body.brokenSensor) raiseAlert({ code: 'SENSOR_FAULT', severity: 'critical', category: 'sensor', title: 'Sensor Fault', message: '[SIMULATED] Ultrasonic sensor faulted.' });
       else clearAlert('SENSOR_FAULT', '[SIMULATED] Ultrasonic sensor restored.');
     }
-    if (typeof body.cameraLost === 'boolean') state.faults.cameraLost = body.cameraLost;
-    if (typeof body.aiFailed === 'boolean') state.faults.aiFailed = body.aiFailed;
-    if (typeof body.lostConnection === 'boolean') state.faults.lostConnection = body.lostConnection;
+    if (typeof body.cameraLost === 'boolean') {
+      state.faults.cameraLost = body.cameraLost;
+      if (body.cameraLost) raiseAlert({ code: 'CAMERA_OFFLINE', severity: 'warning', category: 'camera', title: 'Camera Offline', message: '[SIMULATED] Camera stream lost (CAMERA_OFFLINE).' });
+      else clearAlert('CAMERA_OFFLINE', '[SIMULATED] Camera stream restored.');
+    }
+    if (typeof body.aiFailed === 'boolean') {
+      state.faults.aiFailed = body.aiFailed;
+      if (body.aiFailed) raiseAlert({ code: 'AI_FAULT', severity: 'critical', category: 'ai', title: 'AI Fault', message: '[SIMULATED] AI runtime failure detected (AI_FAULT).' });
+      else clearAlert('AI_FAULT', '[SIMULATED] AI runtime recovered.');
+    }
+    if (typeof body.lostConnection === 'boolean') {
+      const wasLost = state.faults.lostConnection;
+      state.faults.lostConnection = body.lostConnection;
+      if (body.lostConnection && !wasLost) {
+        state.direction = 'none';
+        state.speedPct = 0;
+        state.leaseExpiresAt = 0;
+        broadcast('telemetry.network', { link_state: 'disconnected', error_code: 'COMM_LOSS' }, 'server');
+        for (const ws of [...sockets]) {
+          ws._dropForLinkLoss();
+        }
+      }
+    }
     const p = payloads();
     broadcast('telemetry.system', p.system);
     broadcast('telemetry.battery', p.battery);
@@ -612,6 +667,12 @@ export function installDemoRuntime() {
       sockets.add(this);
       setTimeout(() => {
         if (this.readyState !== DemoWebSocket.CONNECTING) return;
+        if (state.faults.lostConnection) {
+          this.readyState = DemoWebSocket.CLOSED;
+          sockets.delete(this);
+          this._emit('close', { code: 1011, reason: 'Simulated rover link lost' });
+          return;
+        }
         this.readyState = DemoWebSocket.OPEN;
         this._emit('open', {});
         this._deliver('telemetry.network', { link_state: 'connected', error_code: null }, 'server');
@@ -620,6 +681,13 @@ export function installDemoRuntime() {
           this._deliver(`telemetry.${k}`, p[k], 'rover');
         }
       }, 40);
+    }
+
+    _dropForLinkLoss() {
+      if (this.readyState === DemoWebSocket.CLOSED) return;
+      this.readyState = DemoWebSocket.CLOSED;
+      sockets.delete(this);
+      this._emit('close', { code: 1011, reason: 'Simulated rover link lost' });
     }
 
     addEventListener(type, fn) {
@@ -781,19 +849,7 @@ export function installDemoRuntime() {
     };
 
     if (isSim) {
-      if (p === '/sim/status' || p === '/health') return jsonRes(getSimStatus());
-      if (p === '/sim/faults' && method === 'POST') { applySimFaults(readBody()); return jsonRes(getSimStatus()); }
-      if (p === '/sim/drop' && method === 'POST') {
-        state.faults.lostConnection = true;
-        setTimeout(() => { state.faults.lostConnection = false; }, 3500);
-        return jsonRes(getSimStatus());
-      }
-      if (p === '/sim/limits' && method === 'POST') {
-        const b = readBody();
-        if (Number.isInteger(Number(b.maxSpeedPct))) state.settings.motors.maxSpeedLimitPct = Number(b.maxSpeedPct);
-        return jsonRes({ ok: true, maxSpeedPct: state.settings.motors.maxSpeedLimitPct });
-      }
-      return jsonRes({ error: 'Not implemented in Demo Mode' }, 404);
+      return jsonRes({ error: 'Direct browser calls to /sim/* are forbidden. Use /api/sim/* as Admin.' }, 403);
     }
 
     // Auth endpoints
@@ -864,11 +920,17 @@ export function installDemoRuntime() {
     }
     if (p === '/api/control/take' && method === 'POST') {
       if (!isAuth) return jsonRes({ error: 'Viewer cannot take control.' }, 403);
+      if (activeTabOwner && activeTabOwner !== tabId) {
+        return jsonRes({ error: 'Rover is already controlled by another tab.' }, 409);
+      }
       activeTabOwner = tabId;
       return jsonRes({ owner: { username: currentUser.username, role, acquiredAt: Date.now() }, isOwner: true, sameUserOtherTab: false, movementLocked: false, maxSpeedPct: state.settings.motors.maxSpeedLimitPct, hardwareMaxSpeedPct: 80 });
     }
     if (p === '/api/control/release' && method === 'POST') {
       if (!isAuth) return jsonRes({ error: 'Viewer cannot release control.' }, 403);
+      if (activeTabOwner && activeTabOwner !== tabId) {
+        return jsonRes({ error: 'NOT_CONTROLLER: only the controlling tab can release control.' }, 409);
+      }
       activeTabOwner = null;
       state.direction = 'none'; state.speedPct = 0; state.leaseExpiresAt = 0;
       return jsonRes({ owner: null, isOwner: false, sameUserOtherTab: false, movementLocked: false, maxSpeedPct: state.settings.motors.maxSpeedLimitPct, hardwareMaxSpeedPct: 80 });
@@ -886,8 +948,8 @@ export function installDemoRuntime() {
     }
     if (p === '/api/sim/drop' && method === 'POST') {
       if (!isAdmin) return jsonRes({ error: 'Admin role required.' }, 403);
-      state.faults.lostConnection = true;
-      setTimeout(() => { state.faults.lostConnection = false; }, 3500);
+      applySimFaults({ lostConnection: true });
+      setTimeout(() => { applySimFaults({ lostConnection: false }); }, 3500);
       return jsonRes({ ...getSimStatus(), available: true });
     }
     if (p === '/api/modes/history') return jsonRes({ entries: state.modeHistory });
@@ -895,16 +957,18 @@ export function installDemoRuntime() {
     if (p === '/api/settings/battery') {
       if (method === 'POST') {
         if (!isAdmin) return jsonRes({ error: 'Admin only.' }, 403);
-        const b = readBody();
-        state.settings.battery = { ...state.settings.battery, lowVoltageV: Number(b.lowVoltageV), criticalVoltageV: Number(b.criticalVoltageV), updatedAt: new Date().toISOString(), updatedBy: currentUser.username };
+        const v = validateDemoBatteryLimits(readBody());
+        if (!v.ok) return jsonRes({ error: v.error }, 400);
+        state.settings.battery = { ...state.settings.battery, lowVoltageV: v.lowVoltageV, criticalVoltageV: v.criticalVoltageV, updatedAt: new Date().toISOString(), updatedBy: currentUser.username };
       }
       return jsonRes(state.settings.battery);
     }
     if (p === '/api/settings/motors') {
       if (method === 'POST') {
         if (!isAuth) return jsonRes({ error: 'Admin or Operator only.' }, 403);
-        const b = readBody();
-        state.settings.motors = { ...state.settings.motors, maxSpeedLimitPct: Number(b.maxSpeedLimitPct), calibrationFactor: Number(b.calibrationFactor), updatedAt: new Date().toISOString(), updatedBy: currentUser.username };
+        const v = validateDemoMotorSettings(readBody());
+        if (!v.ok) return jsonRes({ error: v.error }, 400);
+        state.settings.motors = { ...state.settings.motors, maxSpeedLimitPct: v.maxSpeedLimitPct, calibrationFactor: v.calibrationFactor, updatedAt: new Date().toISOString(), updatedBy: currentUser.username };
       }
       return jsonRes(state.settings.motors);
     }
@@ -912,8 +976,9 @@ export function installDemoRuntime() {
       if (!isAuth) return jsonRes({ error: 'Admin or Operator only.' }, 403);
       if (method === 'POST') {
         if (!isAdmin) return jsonRes({ error: 'Admin only.' }, 403);
-        const b = readBody();
-        state.settings.logs = { ...state.settings.logs, retentionDays: Number(b.retentionDays), updatedAt: new Date().toISOString(), updatedBy: currentUser.username };
+        const v = validateDemoLogRetention(readBody());
+        if (!v.ok) return jsonRes({ error: v.error }, 400);
+        state.settings.logs = { ...state.settings.logs, retentionDays: v.retentionDays, updatedAt: new Date().toISOString(), updatedBy: currentUser.username };
       }
       return jsonRes(state.settings.logs);
     }
@@ -979,6 +1044,9 @@ export function installDemoRuntime() {
 
     if (p === '/api/system/restart' && method === 'POST') {
       if (!isAuth) return jsonRes({ error: 'Admin or Operator only.' }, 403);
+      const moving = state.speedPct > 0 && state.leaseExpiresAt > Date.now() && !state.estopLatched;
+      if (moving) return jsonRes({ error: 'Cannot restart while rover is moving.' }, 409);
+      if (state.estopLatched) return jsonRes({ error: 'Cannot restart while Emergency stop is latched.' }, 409);
       state.restartCount += 1;
       state.mode = 'standby';
       pushLog({ category: 'firmware', part: 'esp32', source: role, level: 'info', description: 'Simulated safe restart completed (Demo Mode).' });
