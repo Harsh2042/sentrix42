@@ -196,3 +196,23 @@ test('Vercel Demo Mode is strictly opt-in (off by default)', async () => {
   const { IS_DEMO_MODE } = await import('../src/lib/demoRuntime.js');
   assert.equal(IS_DEMO_MODE, false);
 });
+
+test('modals, sidebar, and keyboard listeners do not reset on 250ms parent re-renders', () => {
+  const cp = fs.readFileSync(new URL('../src/components/ChangePasswordModal.jsx', import.meta.url), 'utf8');
+  const rst = fs.readFileSync(new URL('../src/components/ResetEmergencyModal.jsx', import.meta.url), 'utf8');
+  const sb = fs.readFileSync(new URL('../src/components/Sidebar.jsx', import.meta.url), 'utf8');
+  const rc = fs.readFileSync(new URL('../src/pages/RobotControlPage.jsx', import.meta.url), 'utf8');
+  const app = fs.readFileSync(new URL('../src/App.jsx', import.meta.url), 'utf8');
+
+  // Form-reset effects must depend only on [open], never on inline callback props.
+  assert.doesNotMatch(cp, /\}, \[open, onClose\]\);/);
+  assert.doesNotMatch(rst, /\}, \[open, onClose\]\);/);
+  assert.doesNotMatch(sb, /\}, \[mobileOpen, onCloseMobile\]\);/);
+
+  // Keyboard listener on RobotControlPage must not tear down every 250ms when conn ticks.
+  assert.doesNotMatch(rc, /\}, \[conn, driveDisabled, startHold, stopDisabled, stopHold\]\);/);
+
+  // App.jsx must pass memoized callbacks, not inline arrows, to modals and Sidebar.
+  assert.doesNotMatch(app, /onClose=\{\(\) =>/);
+  assert.doesNotMatch(app, /onCloseMobile=\{\(\) =>/);
+});

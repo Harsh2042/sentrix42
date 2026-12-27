@@ -13,6 +13,11 @@ export function Sidebar({
 }) {
   const closeButtonRef = useRef(null);
   const wasOpenRef = useRef(false);
+  const onCloseMobileRef = useRef(onCloseMobile);
+
+  useEffect(() => {
+    onCloseMobileRef.current = onCloseMobile;
+  }, [onCloseMobile]);
 
   // Move focus into the drawer when opened on small screens, restore on close.
   useEffect(() => {
@@ -24,18 +29,18 @@ export function Sidebar({
     wasOpenRef.current = mobileOpen;
   }, [mobileOpen, mobileTriggerRef]);
 
-  // Allow closing the mobile drawer with Escape.
+  // Allow closing the mobile drawer with Escape without re-subscribing every 250ms tick.
   useEffect(() => {
     if (!mobileOpen) return;
     function handleKeyDown(event) {
       if (event.key === 'Escape') {
         event.preventDefault();
-        onCloseMobile();
+        onCloseMobileRef.current?.();
       }
     }
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [mobileOpen, onCloseMobile]);
+  }, [mobileOpen]);
 
   function handleNavigate(event, pageId) {
     event.preventDefault();

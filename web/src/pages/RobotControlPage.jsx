@@ -551,7 +551,7 @@ export function RobotControlPage({ page, headingRef }) {
       if (event.code === 'Space' && !stopDisabled) {
         event.preventDefault();
         stopHold(false);
-        conn.sendStop('operator_button').then((r) => setLastMoveInfo(r));
+        wsManager.sendStop('operator_button').then((r) => setLastMoveInfo(r));
         return;
       }
       const dir = KEY_MAP[event.key];
@@ -574,7 +574,7 @@ export function RobotControlPage({ page, headingRef }) {
       window.removeEventListener('keydown', handleKeyDown);
       window.removeEventListener('keyup', handleKeyUp);
     };
-  }, [conn, driveDisabled, startHold, stopDisabled, stopHold]);
+  }, [driveDisabled, startHold, stopDisabled, stopHold]);
 
   async function handleTakeControl() {
     setControlError(null);

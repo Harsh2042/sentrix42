@@ -8,24 +8,36 @@ export function ResetEmergencyModal({ open, onClose, onConfirmReset }) {
   const [error, setError] = useState(null);
   const [submitting, setSubmitting] = useState(false);
   const checkboxRef = useRef(null);
+  const onCloseRef = useRef(onClose);
+  const wasOpenRef = useRef(false);
+
+  useEffect(() => {
+    onCloseRef.current = onClose;
+  }, [onClose]);
+
+  // Reset confirmation state only when dialog transitions closed -> open (never on parent re-renders).
+  useEffect(() => {
+    if (open && !wasOpenRef.current) {
+      setConfirmed(false);
+      setReason('');
+      setError(null);
+      setSubmitting(false);
+      checkboxRef.current?.focus();
+    }
+    wasOpenRef.current = open;
+  }, [open]);
 
   useEffect(() => {
     if (!open) return;
-    setConfirmed(false);
-    setReason('');
-    setError(null);
-    setSubmitting(false);
-    checkboxRef.current?.focus();
-
     function handleKeyDown(event) {
       if (event.key === 'Escape') {
         event.preventDefault();
-        onClose();
+        onCloseRef.current?.();
       }
     }
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [open, onClose]);
+  }, [open]);
 
   if (!open) return null;
 

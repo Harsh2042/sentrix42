@@ -76,6 +76,16 @@ function AuthenticatedShell() {
     handleSelectPage('alerts');
   }, [handleSelectPage]);
 
+  const handleCloseMobile = useCallback(() => setMobileMenuOpen(false), []);
+  const handleOpenMobile = useCallback(() => setMobileMenuOpen(true), []);
+  const handleToggleCollapse = useCallback(() => setSidebarCollapsed((prev) => !prev), []);
+  const handleOpenChangePassword = useCallback(() => setChangePasswordOpen(true), []);
+  const handleCloseChangePassword = useCallback(() => setChangePasswordOpen(false), []);
+  const handleOpenResetModal = useCallback(() => setResetModalOpen(true), []);
+  const handleCloseResetModal = useCallback(() => setResetModalOpen(false), []);
+  const handleEmergencyStop = useCallback(() => conn.triggerEstop('operator_estop'), [conn.triggerEstop]);
+  const handleConfirmReset = useCallback((confirm, reason) => conn.resetEstop(confirm, reason), [conn.resetEstop]);
+
   const sysMeta = conn.getStreamMeta('system');
   const batMeta = conn.getStreamMeta('battery');
   const emergencyLatched = Boolean(conn.emergency?.latched || sysMeta.entry?.data?.estop_latched);
@@ -123,9 +133,9 @@ function AuthenticatedShell() {
         activePageId={activePageId}
         onSelectPage={handleSelectPage}
         mobileOpen={mobileMenuOpen}
-        onCloseMobile={() => setMobileMenuOpen(false)}
+        onCloseMobile={handleCloseMobile}
         collapsed={sidebarCollapsed}
-        onToggleCollapse={() => setSidebarCollapsed((prev) => !prev)}
+        onToggleCollapse={handleToggleCollapse}
         mobileTriggerRef={mobileTriggerRef}
       />
 
@@ -141,11 +151,11 @@ function AuthenticatedShell() {
           operator={operatorLabel}
           unreadAlerts={unreadAlertsLabel}
           mobileMenuOpen={mobileMenuOpen}
-          onOpenMobileMenu={() => setMobileMenuOpen(true)}
+          onOpenMobileMenu={handleOpenMobile}
           onOpenAlerts={handleOpenAlerts}
-          onOpenChangePassword={() => setChangePasswordOpen(true)}
+          onOpenChangePassword={handleOpenChangePassword}
           onLogout={logout}
-          onEmergencyStop={() => conn.triggerEstop('operator_estop')}
+          onEmergencyStop={handleEmergencyStop}
           emergencyLatched={emergencyLatched}
           mobileTriggerRef={mobileTriggerRef}
         />
@@ -153,7 +163,7 @@ function AuthenticatedShell() {
         <EmergencyBanner
           emergency={conn.emergency}
           userRole={user?.role}
-          onOpenReset={() => setResetModalOpen(true)}
+          onOpenReset={handleOpenResetModal}
           onDismissNotice={conn.clearResetNotice}
         />
 
@@ -205,7 +215,7 @@ function AuthenticatedShell() {
             <SecurityPage
               page={activePage}
               headingRef={headingRef}
-              onOpenChangePassword={() => setChangePasswordOpen(true)}
+              onOpenChangePassword={handleOpenChangePassword}
             />
           ) : (
             <PlaceholderPage page={activePage} headingRef={headingRef} />
@@ -215,13 +225,13 @@ function AuthenticatedShell() {
 
       <ChangePasswordModal
         open={changePasswordOpen}
-        onClose={() => setChangePasswordOpen(false)}
+        onClose={handleCloseChangePassword}
       />
 
       <ResetEmergencyModal
         open={resetModalOpen}
-        onClose={() => setResetModalOpen(false)}
-        onConfirmReset={(confirm, reason) => conn.resetEstop(confirm, reason)}
+        onClose={handleCloseResetModal}
+        onConfirmReset={handleConfirmReset}
       />
     </div>
   );
