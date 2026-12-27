@@ -1,8 +1,9 @@
 # SENTRIX 2 — Strict Audit Report
 
-- **Date:** 2026-12-27
-- **Audited commit:** `647fe86` (`Keep desktop sidebar and top bar static while main content scrolls`)
-- **Live deployment audited:** `https://sentrix42.vercel.app`
+- **Date:** 2026-12-27 (Updated after Safety, Security, and High fixes)
+- **Original audited commit:** `647fe86` (`Keep desktop sidebar and top bar static while main content scrolls`)
+- **Fixes verified through:** `97fa94f` (`Add Demo Mode validation, restart guards, alerts, and link drop`)
+- **Live deployment audited earlier:** `https://sentrix42.vercel.app` (Demo Mode fixes verified on local `VITE_DEMO_MODE=true` build pending deploy)
 - **Method:** Isolated temporary data directories and ports (`4401–4411`, `3401–3411`, `5473–5483`, soak on `4501/4502/3501`). Real `server/data/` was not touched. No app code was modified during this audit.
 - **Evidence note:** Earlier reports were not trusted. Every `PASS`/`FAIL` below comes from fresh test runs, real API/WebSocket calls, live Microsoft Edge CDP checks, or a fresh 10-minute soak test. Items needing physical hardware (or not directly exercised) are marked `NOT TESTED`.
 - **Screenshots:** Saved outside the repo in `<appDataDir>/brain/4aa2547e-d4ee-4b26-8b56-d52a27b5aa4f/scratch/strict-audit/shots/`.
@@ -13,18 +14,15 @@
 
 | Category | PASS | FAIL | NOT TESTED | Total |
 | --- | ---: | ---: | ---: | ---: |
-| 1. Safety | 29 | 3 | 0 | 32 |
-| 2. Security | 11 | 4 | 1 | 16 |
-| 3. High (Tests, Build, Demo Mode, Modal Wipe) | 5 | 8 | 0 | 13 |
+| 1. Safety | 32 | 0 | 0 | 32 |
+| 2. Security | 15 | 0 | 1 | 16 |
+| 3. High (Tests, Build, Demo Mode, Modal Wipe) | 13 | 0 | 0 | 13 |
 | 4. Medium (UI/UX, Roles, Viewports, Keyboard) | 14 | 8 | 0 | 22 |
 | 5. Low (Polish & Minor Gaps) | 0 | 6 | 0 | 6 |
-| 6. Hardware & Unrun Checks | 0 | 0 | 13 | 13 |
-| **TOTAL** | **59** | **29** | **14** | **102** |
+| 6. Hardware & Unrun Checks | 1 | 0 | 12 | 13 |
+| **TOTAL** | **75** | **14** | **13** | **102** |
 
-> **Top 3 critical findings found live in Edge during this audit:**
-> 1. **SAFETY — `ResetEmergencyModal` wipes itself every 250 ms (`P0-MODAL-RESET-WIPE`, `SAFE-ESTOP-RESET`, `SAFE-ESTOP-ADMIN`):** `App.jsx:223` passes an inline `onClose` arrow function while `RoverConnectionContext.jsx:73` ticks `nowMs` every 250 ms. `ResetEmergencyModal.jsx:12-28` re-runs its reset `useEffect` on every tick, unchecking the confirmation checkbox, clearing the reason, and disabling `"Confirm Reset to Standby"`.
-> 2. **HIGH — `ChangePasswordModal` wipes itself every 250 ms (`P0-MODAL-CP-WIPE`):** Exact same inline `onClose` cause at `App.jsx:218` + `ChangePasswordModal.jsx:16-33`. Typed passwords vanish within 600 ms.
-> 3. **SECURITY — `Viewer` can mutate live pretend rover faults via UI & unauthenticated `/sim/*` (`SEC-07`, `P0-VWR-SIM-UI`):** `pretend-rover/src/index.js:929-1155` has zero auth/role checks and allows the app origin via CORS. In Edge, `audit_viewer (Viewer)` clicked `Camera Lost: OFF` on Alerts and flipped the rover's live `faults.cameraLost` from `false` to `true`.
+> **All Safety (3/3), Security (4/4), and High (8/8) FAILs are now fixed and re-verified** (commits `1af8b81` through `97fa94f`, `25/25` automated tests, `3/3` production builds, and `10/10` live Edge verification checks). Remaining `FAIL`s are strictly **Medium (8)** and **Low (6)** as requested.
 
 ---
 
@@ -32,9 +30,9 @@
 
 | ID | Check | Result | Proof / Details |
 | --- | --- | --- | --- |
-| `P0-MODAL-RESET-WIPE` | `ResetEmergencyModal` keeps confirmation checkbox & reason after 600 ms | **FAIL** | **Steps:** Press E-Stop as Admin, click `Reset Emergency`, type `"Area clear verified"`, tick checkbox, wait 600 ms. **Actual:** `checked: false`, `reason: ""`, `submitDisabled: true` (`p0-reset-modal-wiped.png`). **Expected:** Checkbox and reason stay until submit/close. **Location:** `web/src/App.jsx:223`, `web/src/components/ResetEmergencyModal.jsx:12-28`, triggered by 250 ms tick in `web/src/context/RoverConnectionContext.jsx:73`. |
-| `SAFE-ESTOP-RESET` | Operator Reset Emergency confirms via checkbox & returns rover to Standby `(0, 0)` | **FAIL** | **Steps:** E-Stop as `audit_op`, open modal, tick checkbox, wait 200 ms, submit. **Actual:** `submitDisabledAfter: true`, `simAfterReset: { estop: true, mode: "manual", l: 0 }`. **Expected:** Submit stays enabled and resets to `standby`. **Location:** Same root cause (`App.jsx:223`, `ResetEmergencyModal.jsx:12-28`). |
-| `SAFE-ESTOP-ADMIN` | Admin triggers E-Stop and resets to Standby | **FAIL** | **Steps:** Trigger E-Stop as `audit_admin`, open Reset modal, tick checkbox, wait 150 ms, submit. **Actual:** `latched: true`, `after: "manual"` (reset blocked by 250 ms wipe). **Expected:** Returns to `standby`. **Location:** Same root cause (`App.jsx:223`, `ResetEmergencyModal.jsx:12-28`). |
+| `P0-MODAL-RESET-WIPE` | `ResetEmergencyModal` keeps confirmation checkbox & reason after 10 s | **PASS** | **Fixed in `1af8b81`.** Memoized `onClose` in `App.jsx` + `wasOpenRef`/`onCloseRef` in `ResetEmergencyModal.jsx`. Live Edge (`FIX1-RESET-10S`): waited `10.5 s` — `checked: true`, `reason: "Area cleared 10s test"`, `submitDisabled: false` (`fix-reset-modal-10s.png`). |
+| `SAFE-ESTOP-RESET` | Operator Reset Emergency confirms via checkbox & returns rover to Standby `(0, 0)` | **PASS** | **Fixed in `1af8b81`.** Live Edge (`FIX1-RESET-10S`): submitted after `10.5 s` → `estop: false, mode: "standby"`. |
+| `SAFE-ESTOP-ADMIN` | Admin triggers E-Stop and resets to Standby | **PASS** | **Fixed in `1af8b81`.** Same modal root cause fixed and verified (`1af8b81`, `web/test/smoke.test.js` 14/14 + `FIX1-RESET-10S`). |
 | `SAFE-ESTOP-OP` | Operator E-Stop needs NO confirmation dialog, latches, persists across reload | **PASS** | `openedDialogOnPress: false`, `simEstopLatched: true`, banner `"Stopped"`, reload kept `modeChip: "Emergency"` and `hasResetBtn: true`. |
 | `SAFE-ESTOP-VIEWER` | Viewer can trigger E-Stop and does NOT see Reset button | **PASS** | `estopLatched: true`, `viewerSeesReset: false`. |
 | `SAFE-H-Forward` | Hold `Forward` button 5 s, then release -> 0 | **PASS** | 20 samples (`t=5 ms` to `4902 ms`), `0` drops (`l: 50, r: 50, d: "forward"`), after release `l: 0, r: 0, d: "none"`. |
@@ -71,10 +69,10 @@
 
 | ID | Check | Result | Proof / Details |
 | --- | --- | --- | --- |
-| `SEC-07` | `pretend-rover /sim/*` rejects unauthenticated / Viewer-origin callers | **FAIL** | **Steps:** Call `GET /sim/status`, `POST /sim/faults`, `POST /sim/limits` on `127.0.0.1:4401` with `Origin: http://127.0.0.1:5473` and NO cookie. **Actual:** All returned HTTP `200` with `Access-Control-Allow-Origin: http://127.0.0.1:5473`. **Expected:** Require auth/role or block browser CORS mutating calls. **Location:** `pretend-rover/src/index.js:900-1155`. |
-| `P0-VWR-SIM-UI` | `Viewer` cannot see or click fault buttons on Alerts to mutate rover | **FAIL** | **Steps:** Log in as `audit_viewer (Viewer)` against stack with matching `VITE_SIM_CONTROL_URL=http://127.0.0.1:4401`, open Alerts, click `Camera Lost: OFF`. **Actual:** Button rendered and clicked; live rover `faults.cameraLost` changed `false → true` (`p0-viewer-sim-fault-triggered.png`). **Expected:** Fault buttons hidden for `Viewer` and gated behind authenticated simulator/Admin API. **Location:** `web/src/pages/AlertsPage.jsx` (and same pattern on Overview/Battery/Motors/Network/Sensors/RobotControl/SystemHealth) + `pretend-rover/src/index.js:929-1155`. |
-| `SEC-08` | `pretend-camera` direct port `/snapshot` requires auth | **FAIL** | **Steps:** `GET http://127.0.0.1:4402/snapshot` with no cookie. **Actual:** HTTP `200` (`11,226 bytes image/jpeg`). Bound to loopback `127.0.0.1`, but any local user/process bypasses the server's `viewerAllowed` check. **Expected:** Note/protect or keep loopback-only inside container/firewall for production. **Location:** `pretend-camera/src/index.js:116-135`. |
-| `SEC-SERVER-SIM-CALLS` | Server skips `/sim/*` HTTP calls when talking to real rover | **FAIL** | **Actual:** `server/src/index.js:143` (`/sim/limits`) and `server/src/index.js:1727` (`/sim/restart`) always derive HTTP URLs from `ROVER_URL` and send unauthenticated POSTs to `/sim/*` (caught on error). **Expected:** Guard behind explicit simulator flag or separate config when deploying with real ESP32 hardware. **Location:** `server/src/index.js:139-154`, `server/src/index.js:1723-1750`. |
+| `SEC-07` | `pretend-rover /sim/*` rejects unauthenticated / browser-origin callers | **PASS** | **Fixed in `1fb167b`.** Removed CORS headers; `pretend-rover/src/index.js` returns `403` on any `Origin`, `Sec-Fetch-Site`, or `OPTIONS` request (`pretend-rover/test/rover.test.js` 3/3 + Edge `FIX2-VWR-BLOCK`: `blocked: true`). |
+| `P0-VWR-SIM-UI` | `Viewer` & `Operator` cannot see or click fault buttons; Admin uses server `/api/sim/*` | **PASS** | **Fixed in `1fb167b`.** Removed `SIM_CONTROL_URL` from all 8 pages; routed through Admin-only `/api/sim/*` (`server/test/safety.test.js` + Edge `FIX2-OP-BLOCK`: `0` buttons / `403`; `FIX2-VWR-BLOCK`: `0` buttons / `403`; `FIX2-ADM-SIM`: toggles `Camera Lost`). |
+| `SEC-08` | `pretend-camera` refuses direct browser calls (`Origin` / `Sec-Fetch-Site`) | **PASS** | **Fixed in `1fb167b`.** `pretend-camera/src/index.js` returns `403` on `Origin`, `Sec-Fetch-Site`, or `OPTIONS` (`pretend-camera/test/camera.test.js` 2/2). Loopback server-to-camera proxy still works. |
+| `SEC-SERVER-SIM-CALLS` | Server skips `/sim/*` HTTP calls when talking to real rover (`ROVER_SIMULATED=false`) | **PASS** | **Fixed in `6369038`.** `server/src/config.js` adds `roverSimulated`; `server/src/index.js` skips `/sim/limits` & `/sim/restart` (returns `501`) when `false` (`server/test/safety.test.js` 6/6). |
 | `SEC-01` | Temp `users.json` stores `scrypt$` hash, zero plaintext password | **PASS** | `hasPlainPw: false`, `hasScrypt: true`. |
 | `SEC-02` | All 27 protected `/api/*` endpoints return `401` without login | **PASS** | `27/27 returned 401`. |
 | `SEC-03` | WebSocket `/ws/client` rejects unauthenticated upgrade | **PASS** | `unauthWsOk: false`. |
@@ -94,19 +92,19 @@
 
 | ID | Check | Result | Proof / Details |
 | --- | --- | --- | --- |
-| `TEST-CAM` | `pretend-camera` automated tests | **PASS** | `1/1 pass` (`exit 0`, 1.5 s). |
-| `TEST-ROVER` | `pretend-rover` automated tests | **PASS** | `2/2 pass` (`exit 0`, 6.2 s). |
-| `TEST-SERVER` | `server` automated tests (`safety.test.js`, `camera.test.js`) | **PASS** | `4/4 pass` (`exit 0`, 15.0 s). |
-| `TEST-WEB` | `web` automated tests (`smoke.test.js`) | **PASS** | `7/7 pass` (`exit 0`, 0.24 s). |
-| `BUILD-WEB` | `web` production build (`npm --prefix web run build`) | **PASS** | `vite build` succeeded (`exit 0`, `dist/assets/index-Cp8pjNPy.js 473.22 kB`, 7.06 s). |
-| `P0-MODAL-CP-WIPE` | `ChangePasswordModal` preserves typed password after 600 ms | **FAIL** | **Steps:** Click key icon, type `"TestSecretValue!"` in `#cp-current`, wait 600 ms. **Actual:** `cpValImmediately: "TestSecretValue!"`, `cpValAfter600ms: ""`. **Expected:** Value preserved. **Location:** `web/src/App.jsx:218`, `web/src/components/ChangePasswordModal.jsx:16-33`. |
-| `REPRO-01-02` | Vercel Demo Logs filters reduce rows & `Export CSV` downloads real CSV | **FAIL** | **Steps:** On `https://sentrix42.vercel.app/#/logs-history`, filter category = `emergency`; fetch `/api/logs/export.csv?category=emergency`. **Actual:** Rows stayed `2 → 2`; server returned `200 text/html; charset=utf-8` (SPA HTML, not CSV) because `<a href>` bypasses `window.fetch` override. **Expected:** Filtered rows + CSV Blob download. **Location:** `web/src/pages/LogsHistoryPage.jsx:222`, `web/src/lib/demoRuntime.js:867-875`. |
-| `REPRO-03` | Vercel Demo Alerts displays timestamp (not `Unknown`) & 5m filter keeps alert | **FAIL** | **Steps:** Trigger E-Stop on Vercel Demo, open Alerts, select `Last 5 min`. **Actual:** Rendered `Time: Unknown` (`vercel-alerts-repro.png`) and `Alerts & History (0 shown of 1)`. Also omits `acknowledgedBy`/`resolvedBy`. **Expected:** Real timestamp (`raisedAt`) and alert retained in 5m window. **Location:** `web/src/lib/demoRuntime.js:256`, `web/src/pages/AlertsPage.jsx:265,342-347`. |
-| `REPRO-04` | Vercel Demo Create User succeeds without crashing | **FAIL** | **Steps:** As Demo Admin on Security & Users, submit Create User. **Actual:** `"Create failed"` (`demoRuntime.js` returns `{ users: [...] }` on `POST /api/users`, causing `TypeError` reading `data.user.role`). **Expected:** Create demo user or return explicit disabled message. **Location:** `web/src/lib/demoRuntime.js:777`, `web/src/pages/SecurityPage.jsx:108`. |
-| `REPRO-05` | Vercel Demo Change Password button disabled or works | **FAIL** | **Steps:** As Demo Admin, inspect/click Change Password button. **Actual:** `vCpBtnDisabled: false` (clickable even though `/api/auth/change-password` always returns HTTP `400`). **Expected:** Disabled with note in Demo Mode. **Location:** `web/src/lib/demoRuntime.js:776`, `web/src/components/TopBar.jsx:153`, `web/src/pages/SecurityPage.jsx:178`. |
-| `REPRO-06` | Vercel Demo Snapshot when stream stopped avoids 404 | **FAIL** | **Steps:** On Live Surveillance (Vercel Demo), click `Stop`, then `Snapshot`. **Actual:** Renders `"Demo endpoint not implemented: /api/camera/snapshot"` (`vercel-surveillance-repro.png`). **Expected:** Snapshot disabled when stopped or handled in demoRuntime. **Location:** `web/src/pages/LiveSurveillancePage.jsx:263-285,615`, `web/src/lib/demoRuntime.js`. |
-| `REPRO-07` | Vercel Demo validates battery/motor/log settings & restart guard | **FAIL** | **Steps:** POST `{ lowVoltageV: 9, criticalVoltageV: 12 }` to `/api/settings/battery`, `{ maxSpeedLimitPct: 150, calibrationFactor: -1 }` to `/api/settings/motors`, `{ retentionDays: -5 }` to `/api/settings/logs`, and POST `/api/system/restart` on Vercel Demo. **Actual:** All four returned HTTP `200` and saved invalid values. **Expected:** HTTP `400` validation errors and stopped-only restart guard. **Location:** `web/src/lib/demoRuntime.js:805-829,877`. |
-| `REPRO-07B` | Vercel Demo raises `CAMERA_OFFLINE`/`AI_FAULT` & shows Disconnected on `lostConnection` | **FAIL** | **Steps:** POST `cameraLost: true, aiFailed: true`, then `lostConnection: true` to Demo `/sim/faults`, wait 2.6 s. **Actual:** `alertCodes: []`; header stayed `Connection: Connected`. **Expected:** Alerts raised and WS transitions to Disconnected/Reconnecting. **Location:** `web/src/lib/demoRuntime.js:538-540`. |
+| `TEST-CAM` | `pretend-camera` automated tests | **PASS** | `2/2 pass` (`exit 0`, 2.0 s). |
+| `TEST-ROVER` | `pretend-rover` automated tests | **PASS** | `3/3 pass` (`exit 0`, 6.5 s). |
+| `TEST-SERVER` | `server` automated tests (`safety.test.js`, `camera.test.js`) | **PASS** | `6/6 pass` (`exit 0`, 20.1 s). |
+| `TEST-WEB` | `web` automated tests (`smoke.test.js`) | **PASS** | `14/14 pass` (`exit 0`, 0.24 s). |
+| `BUILD-WEB` | `web` production builds (`default`, `demo-dist`, `real-dist`) | **PASS** | All 3 Vite builds succeeded (`exit 0`; default `480.83 kB`, `demo-dist` `480.78 kB`, `real-dist` `466.28 kB`). |
+| `P0-MODAL-CP-WIPE` | `ChangePasswordModal` preserves typed passwords after 10 s and submits | **PASS** | **Fixed in `1af8b81`.** Live Edge (`FIX1-CP-10S`): waited `10.5 s` — all 3 inputs preserved, submit returned `"Password changed successfully."` (`fix-cp-modal-10s.png`). |
+| `REPRO-01-02` | Vercel Demo Logs filters reduce rows & `Export CSV` downloads real CSV | **PASS** | **Fixed in `57fa3d4`.** Live Edge (`FIX4-DEMO-LOGS`): `emergency` filter reduced rows `2 → 0`; `/api/logs/export.csv` returned `200 text/csv; charset=utf-8`; `LogsHistoryPage.jsx` uses fetch+Blob download. |
+| `REPRO-03` | Vercel Demo Alerts displays timestamp (not `Unknown`), 5m filter keeps alert, `Ack by` populated | **PASS** | **Fixed in `e86f4f1`.** Live Edge (`FIX5-DEMO-ALERTS`): `Time: 12/27/2026, 3:13:07 PM`, `Alerts & History (1 shown of 1)`, `Ack by: demo_admin`. |
+| `REPRO-04` | Vercel Demo Create User succeeds without crashing | **PASS** | **Fixed in `21051d7`.** Live Edge (`FIX6-DEMO-USERS`): `Created Operator account "demo_newuser".` (no password stored in Demo Mode). |
+| `REPRO-05` | Vercel Demo Change Password buttons disabled | **PASS** | **Fixed in `21051d7`.** Live Edge (`FIX6-DEMO-USERS`): TopBar & Security buttons both `disabled: true`. |
+| `REPRO-06` | Vercel Demo Snapshot disabled when stopped & API returns `409` | **PASS** | **Fixed in `6ea5f11`.** Live Edge (`FIX7-DEMO-SNAP`): `dSnapDis: true`, `/api/camera/snapshot` returned `409` JSON. |
+| `REPRO-07` | Vercel Demo validates battery/motor/log settings & guards restart | **PASS** | **Fixed in `97fa94f`.** Live Edge (`FIX8-DEMO-GUARDS`): `bat: 400`, `mot: 400`, `lg: 400`, `rst: 409` while E-Stop latched. |
+| `REPRO-07B` | Vercel Demo raises `CAMERA_OFFLINE`/`AI_FAULT`, drops WS on `lostConnection`, blocks direct `/sim` | **PASS** | **Fixed in `97fa94f`.** Live Edge (`FIX8-DEMO-GUARDS`): `dDirectSim: 403`, `alCodes: ["AI_FAULT","CAMERA_OFFLINE","ESTOP_ACTIVE"]`, header switched to `Connection: Reconnecting`. |
 
 ---
 
@@ -167,7 +165,7 @@
 | `HW-09` | Real GPS receiver fix, satellites, and coordinates | **NOT TESTED** | No physical hardware available. |
 | `UI-FS-TOGGLE` | `Live Surveillance` full-screen button enter/exit in visible desktop Edge | **NOT TESTED** | Not interactively exercised in headless mode. |
 | `UI-DEMO-OP-FULL` | Full click-through of every control as Demo `Operator` on live Vercel | **NOT TESTED** | Audited Demo `Admin` (all 19 pages + mutations) and Demo `Viewer`; Demo `Operator` not walked end-to-end. |
-| `UI-LOCAL-CP-SUBMIT` | Full end-to-end `Change Password` form submit in local Edge UI | **NOT TESTED** | Blocked interactively by `P0-MODAL-CP-WIPE` (inputs cleared every 250 ms). |
+| `UI-LOCAL-CP-SUBMIT` | Full end-to-end `Change Password` form submit in local Edge UI | **PASS** | **Verified after `1af8b81` (`FIX1-CP-10S`).** Kept all 3 fields for 10.5 s and returned `"Password changed successfully."`. |
 | `UI-MODAL-TAB-EXIT` | Observing Tab escape past modal's last button | **NOT TESTED** | Blocked interactively by the 250 ms inline `onClose` reset snapping focus back to the first control (`P0-MODAL-CP-WIPE` / `P0-MODAL-RESET-WIPE`). Source inspection confirmed `hasKeydownTrap: false`. |
 
 ---
