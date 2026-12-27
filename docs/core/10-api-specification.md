@@ -41,6 +41,20 @@ Session cookie: `sentrix_session` (`HttpOnly; SameSite=Strict`). Unauthenticated
 | `GET` | `/api/camera/status` | `Admin`, `Operator` (`Viewer` if enabled) | Returns live state (`unavailable`/`connecting`/`live`/`stale`/`offline`/`error`), name, protocol, width, height, FPS, `latencyMs: null`, lastFrameAt, uptimeMs, errors (`403` for `Viewer` when disabled) |
 | `GET` | `/api/camera/stream` | `Admin`, `Operator` (`Viewer` if enabled) | Server-proxied `multipart/x-mixed-replace` MJPEG stream (`401` if logged out, `403` for `Viewer` when disabled; completely separate from rover WS) |
 | `GET` | `/api/camera/snapshot` | `Admin`, `Operator` | Validated single JPEG download (`403` for `Viewer` even when viewing is enabled; `401` if logged out) |
+| `POST` | `/api/ai/ingest` | `AI_INGEST_TOKEN` bearer only | Dedicated ingest endpoint for Python detector (`503` if unset; `401` on cookies/`Origin`/`Sec-Fetch-Site`; `400` on forbidden control keys) |
+| `GET` | `/api/ai/status` | Any session | AI service status (`online`/`stale`/`offline`), device, model/licence, FPS, latency, `accuracy: "Not measured"`, synced `frameId` & detections |
+| `GET` | `/api/ai/frame` | Any session | Exact checked JPEG frame for `?id=<frameId>` |
+| `GET` | `/api/ai/events` | Any session | Filtered detection history (`dateFrom`, `dateTo`, `label`) |
+| `GET` | `/api/ai/events/:id/snapshot` | Any session | Local JPEG snapshot for a detection event |
+| `GET` | `/api/settings/ai` | Any session | Returns `confidenceThreshold` (default `0.50`) and `alertsEnabled` |
+| `POST` | `/api/settings/ai` | `Admin` | Saves validated `confidenceThreshold` (`0.10–0.99`) and `alertsEnabled` |
+| `GET` | `/api/missions` | Any session | Lists active/paused mission and mission history with event/reading counts |
+| `POST` | `/api/missions/start` | `Admin`, `Operator` | Starts one mission (`409` if another mission is already `active` or `paused`) |
+| `GET` | `/api/missions/:id` | Any session | Full mission summary, event timeline, and 5 s telemetry readings |
+| `GET` | `/api/missions/:id/export.csv` | Any session | Downloads formula-safe UTC CSV containing summary, events, readings, and `simulated` flag |
+| `POST` | `/api/missions/:id/pause` | `Admin`, `Operator` | Pauses mission, stops rover, and sets mode to `standby` (keeps E-stop latched if active) |
+| `POST` | `/api/missions/:id/resume` | `Admin`, `Operator` | Resumes mission without moving rover or leaving `standby` |
+| `POST` | `/api/missions/:id/end` | `Admin`, `Operator` | Ends mission, stops rover, sets `standby`, and finalizes duration/stop status |
 | `POST` | `/api/system/restart` | `Admin`, `Operator` | Safe restart only when rover online and fresh telemetry confirms stopped (`409` otherwise) |
 
 ## WebSocket Endpoint

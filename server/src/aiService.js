@@ -69,7 +69,7 @@ function getSnapshotsDir() {
   return path.join(config.dataDir, 'ai-snapshots');
 }
 
-export function createAiService({ onBroadcastTelemetry, onBroadcastAlert }) {
+export function createAiService({ onBroadcastTelemetry, onBroadcastAlert, onDetectionEvent }) {
   const frameCache = new Map(); // frameId -> { jpeg: Buffer, width: number, height: number }
   const frameOrder = [];
   const activeLabels = new Map(); // label -> lastSeenMs (server-side dedupe guard)
@@ -256,6 +256,17 @@ export function createAiService({ onBroadcastTelemetry, onBroadcastAlert }) {
         if (stored && typeof onBroadcastAlert === 'function') {
           onBroadcastAlert(alertPayload);
         }
+      }
+      if (typeof onDetectionEvent === 'function') {
+        onDetectionEvent({
+          eventId,
+          label: lbl,
+          confidence: det.confidence,
+          summary,
+          source,
+          modelName,
+          epochMs: eventTsMs,
+        });
       }
       savedEvents.push({ eventId, label: lbl, summary });
     }

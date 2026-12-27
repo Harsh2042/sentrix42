@@ -336,3 +336,19 @@ test('AiIntelligencePage is wired in App.jsx, uses neutral wording, shows Not me
   assert.match(demo, /p === '\/api\/ai\/events'/);
   assert.match(demo, /p === '\/api\/settings\/ai'/);
 });
+
+test('MissionSessionsPage is wired in App.jsx, shows Not available in demo, labels Simulated, and avoids modal reset bugs', () => {
+  const app = fs.readFileSync(new URL('../src/App.jsx', import.meta.url), 'utf8');
+  const mp = fs.readFileSync(new URL('../src/pages/MissionSessionsPage.jsx', import.meta.url), 'utf8');
+  const demo = fs.readFileSync(new URL('../src/lib/demoRuntime.js', import.meta.url), 'utf8');
+
+  assert.match(app, /MissionSessionsPage/);
+  assert.match(app, /activePage\.id === 'mission-sessions'/);
+  assert.match(mp, /Not available in demo/);
+  assert.match(demo, /Not available in demo/);
+  assert.match(mp, /Simulated/);
+  assert.match(mp, /Last updated/i);
+  assert.match(mp, /Unavailable/);
+  assert.doesNotMatch(mp, /\}, \[open, onCancel\]\);/);
+  assert.doesNotMatch(mp, /\b(intruder|threat)\b/i);
+});

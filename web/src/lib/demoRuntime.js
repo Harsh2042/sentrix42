@@ -1119,6 +1119,10 @@ export function installDemoRuntime() {
       return jsonRes(al);
     }
 
+    if (p === '/api/missions' || p.startsWith('/api/missions/')) {
+      return jsonRes({ error: 'Not available in demo' }, 501);
+    }
+
     if (p === '/api/logs') {
       if (!isAuth) return jsonRes({ error: 'Admin or Operator only.' }, 403);
       const filtered = filterDemoLogs(state.logs, parsed.searchParams);

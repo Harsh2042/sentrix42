@@ -265,14 +265,41 @@
 
 ---
 
+## Phase 18 — AI Intelligence & Detection History
+
+| Check | Result | Proof |
+| --- | --- | --- |
+| Separate Python `ai/` (`webcam_server.py`, `download_model.py`, `detector.py`, `events.py`) runs offline with `yolo26n.pt` (`AGPL-3.0`) | PASS | `ai/test_ai.py` (`8/8 PASS`); live offline CPU check on `ultralytics/assets/bus.jpg` (`489.9 ms`, `2.0 FPS`); `webcam_server.py` enforces `127.0.0.1`-only binding + single-instance lock + MSMF→`CAP_DSHOW` fallback + `2 s` offline single-warning watchdog. |
+| `AI_INGEST_TOKEN` isolated strictly to `POST /api/ai/ingest`; rejects cookies/`Origin`/`Sec-Fetch-Site` and forbidden control keys | PASS | `server/test/ai.test.js` (`503` unconfigured, `401` on all other HTTP endpoints & WS upgrade, `400` on `command`/`direction`/`speed_pct`/`mode`/`estop`/`pwm`). |
+| Neutral wording (`"detected"`, never `"intruder"`/`"threat"`), accuracy `"Not measured"`, synced checked frame + boxes, local snapshots, Admin-only settings | PASS | `server/test/ai.test.js`, `web/test/smoke.test.js`, and Edge `verify-ai.mjs` (`10/10 PASS`: `svgRects=10`, `busRows=1`, `noneRows=0`, modal Escape, `draftAfter3.5s=0.65`, `overflowPx=0` at `360 px`, `Offline` drive+E-stop pass, `Viewer` `403`). |
+| Real hardware rover camera & accuracy evaluation (mAP / Precision / Recall) | NOT TESTED | No real rover camera attached; accuracy explicitly displayed as **`Not measured`**. |
+
+---
+
+## Phase 19 — Mission Sessions
+
+| Check | Result | Proof |
+| --- | --- | --- |
+| `Operator` and `Admin` can `start`, `pause`, `resume`, and `end`; `Viewer` is read-only (`403` on writes) | PASS | `server/test/missions.test.js` (`403` on start/pause/resume/end for `Viewer`) and Edge `verify-missions.mjs` (`MIS-VIEWER-READONLY`: `readOnly=true, hasStart=false, status=403`). |
+| Only one mission open at a time (`409 Conflict` when active or paused) | PASS | `server/test/missions.test.js` (`POST /api/missions/start` while active returned `409`). |
+| `Pause` and `End` stop rover and set `standby`; `Resume` never moves rover by itself | PASS | `server/test/missions.test.js` (`roverStopConfirmed=true, standbyConfirmed=true, leftDutyPct=0, mode='standby'` after pause/resume/end) and Edge `verify-missions.mjs` (`MIS-PAUSE-STOP`, `MIS-RESUME-SAFE`, `MIS-END-MODAL`). |
+| Server restart marks any open mission `"interrupted"` (`end_reason='server_restart'`) | PASS | `server/test/missions.test.js` (killed server with open mission, restarted on same `DATA_DIR` → `status='interrupted'`, `interrupted` event recorded, new mission allowed afterward). |
+| Saves operator, start, end, duration, move starts/stops, E-stops, alerts, AI detections, and 1 rover reading every `5 s` (`Simulated` labeled, missing values `null`/`Unavailable`) | PASS | `server/test/missions.test.js` (canonical `motors.channels`, `range_sensors`, `environment.temp_c` verified; `>=3` readings including 5 s timer; `simulated=true`) and Edge `verify-missions.mjs` (`MIS-SUMMARY-CSV`, `missions-summary-1280.png`). |
+| History list, mission summary view, formula-safe password-free CSV export, and `360 px` mobile layout | PASS | `server/test/missions.test.js` (`"'=SUM(1,2) Test Mission"`, no password in CSV) and Edge `verify-missions.mjs` (`csvOk=true`, `overflowPx=0`). |
+| Demo Mode displays `"Not available in demo"` and returns `501` on `/api/missions*` | PASS | `web/test/smoke.test.js` (`16/16 PASS`), `MissionSessionsPage.jsx`, and `demoRuntime.js`. |
+| Strict Edge drive check re-run (`Forward`, `Reverse`, `Left`, `Right`, `Joystick`, `ArrowUp`, `HIDDEN`, `BLUR`, `TABCLOSE`) | PASS | `drive-check.mjs` solo run (`task-2563`): **9/9 PASS**, `0` drops on all 6 five-second holds, `HIDDEN`/`BLUR`/`TABCLOSE` all dropped to `0` (`TABCLOSE` unlocked Tab 2). *(Earlier parallel run `task-2547` hit transient drops under simultaneous CPU load.)* |
+| Real ESP32 rover mission recording (`is_simulated=0`) | NOT TESTED | No physical rover hardware connected. |
+
+---
+
 ## Summary Totals
 
-Totals are counted strictly from every table row in **First Check**, **Phases 1–17**, and **Telemetry Cadence** (verified programmatically via regex; excludes *Required Documents*):
+Totals are counted strictly from every table row in **First Check**, **Phases 1–19**, and **Telemetry Cadence** (verified programmatically via regex; excludes *Required Documents*):
 
-- **PASS:** 54
+- **PASS:** 65
 - **FAIL:** 3 *(0 safety/code bugs: historical pre-Git history + superseded `PROTOCOL.md`/`PARTS.md` names)*
-- **NOT TESTED:** 55 *(10 real-hardware checks + 45 UI sub-items/earlier checks not re-run)*
-- **Total checks:** 112
+- **NOT TESTED:** 57 *(12 real-hardware checks + 45 UI sub-items/earlier checks not re-run)*
+- **Total checks:** 125
 
 ### Remaining 3 FAIL Rows
 

@@ -87,6 +87,61 @@ export function initLogsDb() {
     );
     CREATE INDEX IF NOT EXISTS idx_ai_events_epoch ON ai_events(epoch_ms DESC);
     CREATE INDEX IF NOT EXISTS idx_ai_events_label ON ai_events(label);
+    CREATE TABLE IF NOT EXISTS missions (
+      mission_id TEXT PRIMARY KEY,
+      title TEXT NOT NULL,
+      status TEXT NOT NULL,
+      operator_username TEXT NOT NULL,
+      operator_role TEXT NOT NULL,
+      started_at_ms INTEGER NOT NULL,
+      started_at_utc TEXT NOT NULL,
+      ended_at_ms INTEGER,
+      ended_at_utc TEXT,
+      paused_at_ms INTEGER,
+      paused_total_ms INTEGER NOT NULL DEFAULT 0,
+      duration_ms INTEGER,
+      active_duration_ms INTEGER,
+      is_simulated INTEGER NOT NULL DEFAULT 0,
+      end_reason TEXT,
+      rover_stop_confirmed INTEGER
+    );
+    CREATE INDEX IF NOT EXISTS idx_missions_started ON missions(started_at_ms DESC);
+    CREATE INDEX IF NOT EXISTS idx_missions_status ON missions(status);
+    CREATE TABLE IF NOT EXISTS mission_events (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      mission_id TEXT NOT NULL,
+      epoch_ms INTEGER NOT NULL,
+      timestamp_utc TEXT NOT NULL,
+      event_type TEXT NOT NULL,
+      actor TEXT,
+      summary TEXT NOT NULL,
+      details_json TEXT,
+      is_simulated INTEGER NOT NULL DEFAULT 0
+    );
+    CREATE INDEX IF NOT EXISTS idx_mission_events_mid ON mission_events(mission_id, epoch_ms ASC, id ASC);
+    CREATE TABLE IF NOT EXISTS mission_readings (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      mission_id TEXT NOT NULL,
+      epoch_ms INTEGER NOT NULL,
+      timestamp_utc TEXT NOT NULL,
+      mode TEXT,
+      estop_latched INTEGER,
+      battery_voltage_v REAL,
+      battery_soc_pct REAL,
+      battery_current_a REAL,
+      motor_left_duty_pct REAL,
+      motor_right_duty_pct REAL,
+      motor_direction TEXT,
+      motor_left_rpm REAL,
+      motor_right_rpm REAL,
+      ultrasonic_cm REAL,
+      ir_triggered INTEGER,
+      temperature_c REAL,
+      rssi_dbm REAL,
+      link_state TEXT,
+      is_simulated INTEGER NOT NULL DEFAULT 0
+    );
+    CREATE INDEX IF NOT EXISTS idx_mission_readings_mid ON mission_readings(mission_id, epoch_ms ASC, id ASC);
   `);
   pruneOldLogs();
   return db;

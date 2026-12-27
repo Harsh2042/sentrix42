@@ -29,6 +29,22 @@ Created and managed by [server/src/logsDb.js](../../server/src/logsDb.js) using 
 - `idx_logs_part` on `logs(part)`
 - `idx_logs_level` on `logs(level)`
 
+### Table: `ai_events` (Phase 18)
+
+Stores one row per new AI detection event (not every frame), with optional local-only snapshot filename inside `server/data/ai-snapshots/` (excluded from Git via `.gitignore`). Pruned together with `logs` in `pruneOldLogs()`.
+
+- Columns: `id`, `event_id` (unique), `timestamp_utc`, `epoch_ms`, `label`, `summary`, `confidence`, `bbox_json`, `source`, `model_name`, `model_version`, `device`, `snapshot_file`, `session_id`.
+- Indexes: `idx_ai_events_epoch`, `idx_ai_events_label`.
+
+### Tables: `missions`, `mission_events`, `mission_readings` (Phase 19)
+
+Managed by [server/src/missions.js](../../server/src/missions.js) inside `sentrix-logs.sqlite`.
+
+- **`missions`:** `mission_id` (PK), `title`, `status` (`active`, `paused`, `ended`, `interrupted`), `operator_username`, `operator_role`, `started_at_ms`, `started_at_utc`, `ended_at_ms`, `ended_at_utc`, `paused_at_ms`, `paused_total_ms`, `duration_ms`, `active_duration_ms`, `is_simulated`, `end_reason`, `rover_stop_confirmed`. On startup, any open mission (`active` or `paused`) is marked `interrupted` (`end_reason = 'server_restart'`).
+- **`mission_events`:** `id`, `mission_id`, `epoch_ms`, `timestamp_utc`, `event_type` (`start`, `pause`, `resume`, `end`, `interrupted`, `move_start`, `move_stop`, `estop`, `estop_reset`, `alert`, `detection`), `actor`, `summary`, `details_json`, `is_simulated`.
+- **`mission_readings`:** One rover reading every `5 s` while `status = 'active'` (`mode`, `estop_latched`, `battery_voltage_v`, `battery_soc_pct`, `battery_current_a`, `motor_left_duty_pct`, `motor_right_duty_pct`, `motor_direction`, `motor_left_rpm`, `motor_right_rpm`, `ultrasonic_cm`, `ir_triggered`, `temperature_c`, `rssi_dbm`, `link_state`, `is_simulated`). Missing/unavailable readings are stored as `NULL`, never `0`.
+- Indexes: `idx_missions_started`, `idx_missions_status`, `idx_mission_events_mid`, `idx_mission_readings_mid`.
+
 ### Retention & Pruning
 
 - `pruneOldLogs()` deletes rows where `epoch_ms < now - retentionDays * 86400000`.

@@ -34,6 +34,7 @@ import { loadModeHistory, recordModeEvent } from './modeHistory.js';
 import { getAiSettings, getBatteryLimits, getCameraSettings, getLogRetentionSettings, getMotorSettings, saveAiSettings, saveBatteryLimits, saveCameraSettings, saveLogRetentionSettings, saveMotorSettings } from './settings.js';
 import { createCameraProxy, resolveCameraConfig } from './cameraProxy.js';
 import { createAiService, verifyAiIngestToken } from './aiService.js';
+import { createMissionService } from './missions.js';
 import { acknowledgeAlert, listAlerts, recordIncomingAlert, resolveAlert } from './alerts.js';
 import { addLog, closeLogsDb, exportLogsCsv, initLogsDb, pruneOldLogs, queryLogs } from './logsDb.js';
 
@@ -73,9 +74,80 @@ const cameraProxy = createCameraProxy({
   getSessionId: currentLinkSession,
 });
 
+let missionService = null;
+
+function sendServerRoverCommand(type, payload, timeoutMs = 1200) {
+  if (!roverWs || roverWs.readyState !== WebSocket.OPEN) {
+    return Promise.resolve({ ok: false, payload: null });
+  }
+  return new Promise((resolve) => {
+    const reqId = `srv-${type.replace('.', '-')}-${Date.now().toString(36)}-${Math.random().toString(16).slice(2, 6)}`;
+    let settled = false;
+    const done = (ok, ackPayload = null) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      pendingRequests.delete(reqId);
+      resolve({ ok, payload: ackPayload });
+    };
+    const timer = setTimeout(() => done(false, null), timeoutMs);
+    pendingRequests.set(reqId, {
+      client: null,
+      commandType: type,
+      fromMode: type === 'mode.set' ? getCurrentModeForHistory() : undefined,
+      targetMode: type === 'mode.set' ? payload?.mode : undefined,
+      onAck: (ackPayload) => done(ackPayload?.status === 'accepted', ackPayload),
+    });
+    try {
+      const outbound = buildEnvelope({
+        seq: nextRoverSeq(),
+        type,
+        source: 'server',
+        target: 'rover',
+        payload,
+        requestId: reqId,
+      });
+      roverWs.send(outbound);
+    } catch {
+      done(false, null);
+    }
+  });
+}
+
+async function haltRoverAndSetStandby(reason = 'mission_halt') {
+  // control.stop reason must match docs/messages.md ALLOWED_STOP_REASONS ('mode_change' / 'other').
+  const stopRes = await sendServerRoverCommand('control.stop', {
+    reason: 'mode_change',
+    brake_mode: 'active_brake',
+  });
+  let standby = false;
+  if (!getEmergencyState().estopLatched) {
+    const modeRes = await sendServerRoverCommand('mode.set', {
+      mode: 'standby',
+      reason,
+    });
+    standby = modeRes.ok;
+  }
+  return { stopped: stopRes.ok, standby };
+}
+
+missionService = createMissionService({
+  getLatestTelemetry: (streamKey) => {
+    if (!latestTelemetry.has(streamKey)) return null;
+    return {
+      payload: latestTelemetry.get(streamKey),
+      receivedAt: latestTelemetryAt.get(streamKey) ?? null,
+    };
+  },
+  getEmergencyLatched: () => getEmergencyState().estopLatched,
+  getRoverLinkState: () => roverLinkState,
+  haltRoverAndSetStandby,
+});
+
 const aiService = createAiService({
   onBroadcastTelemetry: (payload) => broadcastTelemetry('telemetry.ai', payload, 'ai'),
   onBroadcastAlert: (payload) => broadcastTelemetry('telemetry.alerts', payload, 'ai'),
+  onDetectionEvent: (ev) => missionService.recordDetection(ev),
 });
 
 function buildEmergencyAlertPayload(em, event = 'raised') {
@@ -234,6 +306,7 @@ function releaseControlOwner({ reason = 'operator_release', ip = null, auditEven
   const prev = controlOwner;
   controlOwner = null;
   sendSafeStopToRover(reason === 'link_loss' ? 'link_loss' : 'operator_release');
+  missionService?.recordMoveStop(reason, prev.username);
   recordAudit({
     event: auditEvent,
     username: prev.username,
@@ -265,7 +338,10 @@ function sendToClient(client, type, payload, source = 'server', requestId = unde
 
 function broadcastTelemetry(type, payload, source = 'rover', requestId = undefined) {
   if (type === 'telemetry.alerts') {
-    recordIncomingAlert(payload, source);
+    const stored = recordIncomingAlert(payload, source);
+    if (stored) {
+      missionService?.recordAlert(payload, source);
+    }
   }
   for (const client of clients) {
     // Re-check session hasn't expired before pushing telemetry.
@@ -422,7 +498,9 @@ function rejectPendingOnRoverLoss() {
       );
     }
     pendingRequests.delete(reqId);
+    if (pending.onAck) pending.onAck(null);
   }
+  missionService?.recordMoveStop('rover_link_loss', 'server');
 }
 
 function clearRoverTimers() {
@@ -605,6 +683,21 @@ function handleRoverMessage(rawData) {
           sessionId: currentLinkSession(),
         });
       }
+      if (pending.onAck) {
+        pending.onAck(msg.payload);
+      }
+      if (pending.commandType === 'control.move' && msg.payload?.status === 'accepted') {
+        missionService?.recordMoveStart({
+          direction: pending.moveDirection,
+          speedPct: pending.moveSpeedPct,
+          actor: pending.client ? `${pending.client.username} (${pending.client.role})` : 'server',
+        });
+      } else if (pending.commandType === 'control.stop' && msg.payload?.status === 'accepted') {
+        missionService?.recordMoveStop(
+          pending.stopReason || 'operator_stop',
+          pending.client ? `${pending.client.username} (${pending.client.role})` : 'server'
+        );
+      }
       if (pending.commandType === 'control.estop') {
         if (msg.payload?.status === 'accepted') {
           const em = setEmergencyStopped();
@@ -671,6 +764,9 @@ function handleRoverMessage(rawData) {
             ip: pending.client?.ip || null,
           });
           broadcastTelemetry('telemetry.alerts', buildEmergencyAlertPayload(em, 'cleared'), 'server');
+          missionService?.recordEstopReset({
+            actor: pending.client ? `${pending.client.username} (${pending.client.role})` : 'operator',
+          });
         } else {
           recordAudit({
             event: 'estop_reset_rejected',
@@ -776,6 +872,10 @@ function handleRoverMessage(rawData) {
         });
         lastTelemetrySnapshots.cameraStatus = st;
       }
+    } else if (msg.type === 'telemetry.motors') {
+      if (msg.payload?.commanded_speed_pct === 0) {
+        missionService?.recordMoveStop('motors_zero', 'rover');
+      }
     } else if (msg.type === 'telemetry.ai') {
       const st = msg.payload?.status || 'unknown';
       const lbl = msg.payload?.detections?.[0]?.label || null;
@@ -879,6 +979,9 @@ function forwardToRover(msg, client) {
       commandType: msg.type,
       fromMode: msg.type === 'mode.set' ? getCurrentModeForHistory() : undefined,
       targetMode: msg.type === 'mode.set' ? msg.payload.mode : undefined,
+      moveDirection: msg.type === 'control.move' ? msg.payload.direction : undefined,
+      moveSpeedPct: msg.type === 'control.move' ? msg.payload.speed_pct : undefined,
+      stopReason: msg.type === 'control.stop' ? (msg.payload.reason || 'operator_stop') : undefined,
     });
     if (msg.type !== 'system.ping') {
       addLog({
@@ -1177,6 +1280,7 @@ function handleClientMessage(client, rawData) {
       ip: client.ip,
     });
     broadcastTelemetry('telemetry.alerts', buildEmergencyAlertPayload(nextEm, 'raised'), 'server');
+    missionService?.recordEstop({ reason: msg.payload.reason, actor: `${session.username} (${session.role})` });
     forwardToRover(msg, client);
     return;
   }
@@ -1884,6 +1988,111 @@ const httpServer = http.createServer(async (req, res) => {
     return;
   }
 
+  // Phase 19 Mission Sessions (read all logged-in roles; start/pause/resume/end Admin & Operator only).
+  if (req.method === 'GET' && url.pathname === '/api/missions') {
+    const auth = requireHttpSession(req, res, action, null, { touch: false });
+    if (!auth) return;
+    const limit = Number(url.searchParams.get('limit') || 100);
+    sendJson(res, 200, missionService.listMissions(limit));
+    return;
+  }
+
+  if (req.method === 'POST' && url.pathname === '/api/missions/start') {
+    const auth = requireHttpSession(req, res, action, ['Admin', 'Operator']);
+    if (!auth) return;
+    let body = {};
+    try {
+      body = await readJsonBody(req);
+    } catch (err) {
+      sendJson(res, 400, { error: err.message });
+      return;
+    }
+    const result = await missionService.startMission({
+      title: body.title,
+      username: auth.session.username,
+      role: auth.session.role,
+    });
+    if (!result.ok) {
+      sendJson(res, result.status, { error: result.error });
+      return;
+    }
+    recordAudit({
+      event: 'mission_started',
+      username: auth.session.username,
+      role: auth.session.role,
+      channel: 'http',
+      action,
+      reason: result.mission.missionId,
+      ip,
+    });
+    sendJson(res, 201, result.mission);
+    return;
+  }
+
+  const misExportMatch = url.pathname.match(/^\/api\/missions\/(mis-[a-zA-Z0-9-]+)\/export\.csv$/);
+  if (req.method === 'GET' && misExportMatch) {
+    const auth = requireHttpSession(req, res, action, null, { touch: false });
+    if (!auth) return;
+    const csv = missionService.exportMissionCsv(misExportMatch[1]);
+    if (csv === null) {
+      sendJson(res, 404, { error: 'Mission not found.' });
+      return;
+    }
+    res.writeHead(200, {
+      'Content-Type': 'text/csv; charset=utf-8',
+      'Content-Disposition': `attachment; filename="${misExportMatch[1]}.csv"`,
+      'Cache-Control': 'no-store',
+    });
+    res.end(csv);
+    return;
+  }
+
+  const misActionMatch = url.pathname.match(/^\/api\/missions\/(mis-[a-zA-Z0-9-]+)\/(pause|resume|end)$/);
+  if (req.method === 'POST' && misActionMatch) {
+    const auth = requireHttpSession(req, res, action, ['Admin', 'Operator']);
+    if (!auth) return;
+    const [, missionId, verb] = misActionMatch;
+    const fn =
+      verb === 'pause'
+        ? missionService.pauseMission
+        : verb === 'resume'
+          ? missionService.resumeMission
+          : missionService.endMission;
+    const result = await fn({
+      missionId,
+      username: auth.session.username,
+      role: auth.session.role,
+    });
+    if (!result.ok) {
+      sendJson(res, result.status, { error: result.error });
+      return;
+    }
+    recordAudit({
+      event: `mission_${verb}`,
+      username: auth.session.username,
+      role: auth.session.role,
+      channel: 'http',
+      action,
+      reason: missionId,
+      ip,
+    });
+    sendJson(res, 200, result);
+    return;
+  }
+
+  const misDetailMatch = url.pathname.match(/^\/api\/missions\/(mis-[a-zA-Z0-9-]+)$/);
+  if (req.method === 'GET' && misDetailMatch) {
+    const auth = requireHttpSession(req, res, action, null, { touch: false });
+    if (!auth) return;
+    const detail = missionService.getMissionDetail(misDetailMatch[1]);
+    if (!detail) {
+      sendJson(res, 404, { error: 'Mission not found.' });
+      return;
+    }
+    sendJson(res, 200, detail);
+    return;
+  }
+
   // Safe restart (Admin/Operator only; strictly refused unless rover is stopped).
   if (req.method === 'POST' && url.pathname === '/api/system/restart') {
     const auth = requireHttpSession(req, res, action, ['Admin', 'Operator']);
@@ -2421,6 +2630,7 @@ function shutdown() {
     level: 'info',
     description: 'Server shutting down.',
   });
+  missionService?.shutdown();
   closeLogsDb();
   cameraProxy.shutdown();
   clearInterval(sessionSweepTimer);
@@ -2475,6 +2685,10 @@ setAuditMirror((entry) => {
 
 httpServer.listen(config.port, config.host, () => {
   initLogsDb();
+  const interrupted = missionService.init();
+  if (interrupted > 0) {
+    console.warn(`[server] Marked ${interrupted} open mission(s) as interrupted after server restart.`);
+  }
   addLog({
     category: 'lifecycle',
     part: 'server',
