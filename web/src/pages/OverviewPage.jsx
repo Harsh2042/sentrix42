@@ -33,6 +33,7 @@ import {
 } from '../components/StateBox';
 import { MiniChart } from '../components/MiniChart';
 import { formatModeName } from '../lib/modeLabel';
+import { formatStaleLabel } from '../lib/telemetryRates';
 
 const CONNECTION_TEXT = {
   connected: 'Connected',
@@ -99,12 +100,13 @@ function SimBadge({ label = 'Simulated' }) {
   );
 }
 
-function FreshnessFooter({ entry, ageMs, stale }) {
+function FreshnessFooter({ entry, ageMs, stale, staleAfterMs }) {
   if (!entry) return null;
+  const staleText = formatStaleLabel(staleAfterMs);
   return (
     <div className="mt-3 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-t border-current/15 pt-2 font-mono text-[11px] opacity-85">
       <span title={new Date(entry.timestamp).toISOString()}>
-        {stale ? 'Stale (> 2s)' : 'Fresh'} · {formatAge(ageMs)} ({formatTime(entry.timestamp)})
+        {stale ? staleText : 'Fresh'} · Last updated: {formatTime(entry.timestamp)} ({formatAge(ageMs)})
       </span>
       <span>Source: {sourceLabel(entry.source)}</span>
     </div>
@@ -112,7 +114,7 @@ function FreshnessFooter({ entry, ageMs, stale }) {
 }
 
 function MetricCard({ title, icon: CardIcon, meta, connectionState, hasError, renderBody }) {
-  const { entry, ageMs, stale } = meta;
+  const { entry, ageMs, stale, staleAfterMs } = meta;
 
   if (!entry) {
     if (connectionState === 'connecting' || connectionState === 'reconnecting') {
@@ -123,18 +125,19 @@ function MetricCard({ title, icon: CardIcon, meta, connectionState, hasError, re
 
   const errMsg = hasError ? hasError(entry.data) : null;
   const body = renderBody(entry.data);
+  const staleText = formatStaleLabel(staleAfterMs);
 
   if (stale) {
     return (
       <StaleBox
         compact
         title={title}
-        description={errMsg ? `Stale (> 2s) · ${errMsg}` : 'Reading has not refreshed for over 2 seconds.'}
+        description={errMsg ? `${staleText} · ${errMsg}` : `Reading has not refreshed within ${(staleAfterMs ?? 2000) / 1000} seconds.`}
         lastUpdated={`${formatTime(entry.timestamp)} (${formatAge(ageMs)})`}
       >
         <div className="mb-2 flex items-center gap-2"><SimBadge /></div>
         {body}
-        <FreshnessFooter entry={entry} ageMs={ageMs} stale />
+        <FreshnessFooter entry={entry} ageMs={ageMs} stale staleAfterMs={staleAfterMs} />
       </StaleBox>
     );
   }
@@ -144,7 +147,7 @@ function MetricCard({ title, icon: CardIcon, meta, connectionState, hasError, re
       <ErrorBox compact title={title} description={errMsg}>
         <div className="mb-2 flex items-center gap-2"><SimBadge /></div>
         {body}
-        <FreshnessFooter entry={entry} ageMs={ageMs} stale={false} />
+        <FreshnessFooter entry={entry} ageMs={ageMs} stale={false} staleAfterMs={staleAfterMs} />
       </ErrorBox>
     );
   }
@@ -164,7 +167,7 @@ function MetricCard({ title, icon: CardIcon, meta, connectionState, hasError, re
         </div>
         <div className="mt-2.5">{body}</div>
       </div>
-      <FreshnessFooter entry={entry} ageMs={ageMs} stale={false} />
+      <FreshnessFooter entry={entry} ageMs={ageMs} stale={false} staleAfterMs={staleAfterMs} />
     </section>
   );
 }
@@ -690,6 +693,7 @@ export function OverviewPage({ page, headingRef, onNavigate }) {
             unit="V"
             source={sourceLabel(batMeta.entry?.source || 'rover')}
             freshnessLabel={batMeta.entry ? formatAge(batMeta.ageMs) : 'Unknown'}
+            lastUpdatedAt={batMeta.entry?.timestamp ?? null}
             stale={batMeta.stale}
             strokeColor="var(--color-chart-1)"
             badge={<SimBadge />}
@@ -701,6 +705,7 @@ export function OverviewPage({ page, headingRef, onNavigate }) {
             unit="m"
             source={sourceLabel(sensorMeta.entry?.source || 'rover')}
             freshnessLabel={sensorMeta.entry ? formatAge(sensorMeta.ageMs) : 'Unknown'}
+            lastUpdatedAt={sensorMeta.entry?.timestamp ?? null}
             stale={sensorMeta.stale}
             strokeColor="var(--color-chart-2)"
             badge={<SimBadge />}
@@ -712,6 +717,7 @@ export function OverviewPage({ page, headingRef, onNavigate }) {
             unit="dBm"
             source={sourceLabel(netMeta.entry?.source || 'rover')}
             freshnessLabel={netMeta.entry ? formatAge(netMeta.ageMs) : 'Unknown'}
+            lastUpdatedAt={netMeta.entry?.timestamp ?? null}
             stale={netMeta.stale}
             strokeColor="var(--color-chart-3)"
             badge={<SimBadge />}
@@ -727,16 +733,21 @@ export function OverviewPage({ page, headingRef, onNavigate }) {
             <SimBadge />
           </div>
           {lastConfirmed ? (
-            <KeyValGrid
-              items={[
-                ['Command', lastConfirmed.type],
-                ['Status', lastConfirmed.status],
-                ['Source', lastConfirmed.source],
-                ['RTT', lastConfirmed.rttMs != null ? `${lastConfirmed.rttMs} ms` : null],
-                ['Timestamp', formatTime(lastConfirmed.timestamp)],
-                ['Seq', lastConfirmed.seq],
-              ]}
-            />
+            <>
+              <KeyValGrid
+                items={[
+                  ['Command', lastConfirmed.type],
+                  ['Status', lastConfirmed.status],
+                  ['Source', lastConfirmed.source],
+                  ['RTT', lastConfirmed.rttMs != null ? `${lastConfirmed.rttMs} ms` : null],
+                  ['Timestamp', formatTime(lastConfirmed.timestamp)],
+                  ['Seq', lastConfirmed.seq],
+                ]}
+              />
+              <p className="border-t border-border pt-2 font-mono text-[11px] text-ink-muted">
+                Last updated: {formatTime(lastConfirmed.timestamp)} ({formatAge(Math.max(0, conn.nowMs - lastConfirmed.timestamp))}) · Source: {lastConfirmed.source}
+              </p>
+            </>
           ) : (
             <EmptyBox
               compact
@@ -771,7 +782,7 @@ export function OverviewPage({ page, headingRef, onNavigate }) {
                 ]}
               />
               <p className="border-t border-border pt-2 font-mono text-[11px] text-ink-muted">
-                Time: {formatTime(lastAi.timestamp)} ({formatAge(Math.max(0, conn.nowMs - lastAi.receivedAt))}) · Source: {sourceLabel(lastAi.source)}
+                Last updated: {formatTime(lastAi.timestamp)} ({formatAge(Math.max(0, conn.nowMs - lastAi.receivedAt))}) · Source: {sourceLabel(lastAi.source)}
               </p>
             </>
           ) : (

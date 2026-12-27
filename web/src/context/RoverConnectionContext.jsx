@@ -1,5 +1,11 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
-import { STALE_AFTER_MS, wsManager } from '../lib/wsManager';
+import {
+  getStaleThresholdMs,
+  STALE_AFTER_MS,
+  STREAM_STALE_AFTER_MS,
+  TELEMETRY_INTERVAL_MS,
+  wsManager,
+} from '../lib/wsManager';
 
 const RoverConnectionContext = createContext(null);
 
@@ -71,23 +77,47 @@ export function RoverConnectionProvider({ children }) {
 
     function getStreamMeta(streamName) {
       const entry = snapshot.streams[streamName];
+      const thresholdMs = getStaleThresholdMs(streamName);
       if (!entry) {
-        return { entry: null, ageMs: null, stale: false };
+        return { entry: null, ageMs: null, stale: false, staleAfterMs: thresholdMs };
       }
       const ageMs = Math.max(0, nowMs - entry.receivedAt);
-      const stale = streamName !== 'alerts' && ageMs > STALE_AFTER_MS;
-      return { entry, ageMs, stale };
+      const stale = thresholdMs !== null && ageMs > thresholdMs;
+      return { entry, ageMs, stale, staleAfterMs: thresholdMs };
+    }
+
+    function getSensorMeta(subKey) {
+      const entry = snapshot.streams.sensors;
+      const thresholdMs = getStaleThresholdMs(subKey);
+      const receivedAt = snapshot.sensorSubUpdatedAt?.[subKey] ?? entry?.receivedAt ?? null;
+      const timestamp = snapshot.sensorSubMsgTs?.[subKey] ?? entry?.timestamp ?? null;
+      if (!entry || receivedAt == null) {
+        return {
+          entry: null,
+          timestamp: null,
+          receivedAt: null,
+          ageMs: null,
+          stale: false,
+          staleAfterMs: thresholdMs,
+        };
+      }
+      const ageMs = Math.max(0, nowMs - receivedAt);
+      const stale = thresholdMs !== null && ageMs > thresholdMs;
+      return { entry, timestamp, receivedAt, ageMs, stale, staleAfterMs: thresholdMs };
     }
 
     return {
       ...snapshot,
       nowMs,
       staleAfterMs: STALE_AFTER_MS,
+      telemetryIntervals: TELEMETRY_INTERVAL_MS,
+      streamStaleAfterMs: STREAM_STALE_AFTER_MS,
       isSimulated: IS_SIMULATED,
       activeAlertCount,
       unreadAlertCount,
       refreshUnreadAlerts,
       getStreamMeta,
+      getSensorMeta,
       connect: () => wsManager.connect(),
       disconnect: () => wsManager.disconnect(),
       sendPing: (target) => wsManager.sendPing(target),

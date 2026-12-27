@@ -25,6 +25,7 @@ import {
   StaleBox,
   UnavailableBox,
 } from '../components/StateBox';
+import { formatStaleLabel } from '../lib/telemetryRates';
 
 const MOVE_RENEW_INTERVAL_MS = 100;
 const MOVE_LEASE_MS = 300;
@@ -57,6 +58,12 @@ function formatTime(epochMs) {
       second: '2-digit',
     }) + `.${String(d.getMilliseconds()).padStart(3, '0')}`
   );
+}
+
+function formatAgeShort(ageMs) {
+  if (ageMs == null) return 'Unknown';
+  if (ageMs < 1000) return `${ageMs} ms ago`;
+  return `${(ageMs / 1000).toFixed(1)} s ago`;
 }
 
 function SimBadge() {
@@ -273,8 +280,8 @@ function MotorCard({ label, channel, motorMeta, connectionState }) {
       <StaleBox
         compact
         title={label}
-        description="Motor data is stale (> 2s)."
-        lastUpdated={formatTime(motorMeta.entry.timestamp)}
+        description={`Motor data is ${formatStaleLabel(motorMeta.staleAfterMs).toLowerCase()}.`}
+        lastUpdated={`${formatTime(motorMeta.entry.timestamp)} (${formatAgeShort(motorMeta.ageMs)})`}
       >
         <div className="mb-2"><SimBadge /></div>
         {content}
@@ -284,7 +291,7 @@ function MotorCard({ label, channel, motorMeta, connectionState }) {
 
   if (channel?.fault && channel.fault !== 'none') {
     return (
-      <ErrorBox compact title={label} description={`Motor fault: ${channel.fault}`}>
+      <ErrorBox compact title={label} description={`Motor fault: ${channel.fault}`} lastUpdated={formatTime(motorMeta.entry.timestamp)}>
         <div className="mb-2"><SimBadge /></div>
         {content}
       </ErrorBox>
@@ -302,7 +309,7 @@ function MotorCard({ label, channel, motorMeta, connectionState }) {
       </div>
       {content}
       <p className="border-t border-border pt-2 font-mono text-[11px] text-ink-muted">
-        Time: {formatTime(motorMeta.entry.timestamp)} · Seq: {motorMeta.entry.seq}
+        Last updated: {formatTime(motorMeta.entry.timestamp)} ({formatAgeShort(motorMeta.ageMs)}) · Seq: {motorMeta.entry.seq}
       </p>
     </section>
   );

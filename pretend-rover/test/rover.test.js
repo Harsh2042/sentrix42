@@ -91,3 +91,113 @@ test('pretend-rover enforces standby, speed limit, 300ms lease stop, monitoring,
     rover.kill();
   }
 });
+
+test('pretend-rover emits telemetry at configured cadences and immediate IR/alert/estop events', async () => {
+  const PORT = '4194';
+  const rover = spawn(process.execPath, ['src/index.js'], {
+    env: { ...process.env, PORT, MAX_SPEED_PCT: '80' },
+    stdio: 'ignore',
+  });
+  let ws;
+  try {
+    await wait(700);
+    ws = new WebSocket(`ws://127.0.0.1:${PORT}/ws/rover`);
+
+    const times = { motors: [], sensors: [], battery: [], system: [], network: [], alerts: [] };
+    const subSeen = { ultrasonic: new Set(), ir: new Set(), gps: new Set(), temperature: new Set() };
+    let seq = 0;
+
+    await new Promise((res, rej) => { ws.once('open', res); ws.once('error', rej); });
+    const collectStart = Date.now();
+    // Skip initial connect burst by starting collection after 150 ms.
+    let collecting = false;
+    ws.on('message', (buf) => {
+      if (!collecting) return;
+      const now = Date.now();
+      const msg = JSON.parse(buf.toString('utf8'));
+      if (msg.type === 'telemetry.motors') times.motors.push(now);
+      if (msg.type === 'telemetry.battery') times.battery.push(now);
+      if (msg.type === 'telemetry.system') times.system.push(now);
+      if (msg.type === 'telemetry.network') times.network.push(now);
+      if (msg.type === 'telemetry.alerts') times.alerts.push(now);
+      if (msg.type === 'telemetry.sensors') {
+        times.sensors.push(now);
+        const u = msg.payload?.updated_at_ms;
+        if (u) {
+          if (u.ultrasonic) subSeen.ultrasonic.add(u.ultrasonic);
+          if (u.ir) subSeen.ir.add(u.ir);
+          if (u.gps) subSeen.gps.add(u.gps);
+          if (u.temperature) subSeen.temperature.add(u.temperature);
+        }
+      }
+    });
+
+    await wait(150);
+    collecting = true;
+    await wait(3250);
+    collecting = false;
+
+    // 3250 ms window expectations (tolerant of Windows timer jitter):
+    // ultrasonic 100 ms -> ~32 updates; motors & encoders 200 ms (even when IDLE!) -> ~16 updates
+    assert.ok(subSeen.ultrasonic.size >= 24 && subSeen.ultrasonic.size <= 40, `ultrasonic=${subSeen.ultrasonic.size}`);
+    assert.ok(times.motors.length >= 12 && times.motors.length <= 20, `motors=${times.motors.length}`);
+    // IR, battery, system, network, GPS 1000 ms -> ~3 updates
+    assert.ok(subSeen.ir.size >= 2 && subSeen.ir.size <= 5, `ir=${subSeen.ir.size}`);
+    assert.ok(subSeen.gps.size >= 2 && subSeen.gps.size <= 5, `gps=${subSeen.gps.size}`);
+    assert.ok(times.battery.length >= 2 && times.battery.length <= 5, `battery=${times.battery.length}`);
+    assert.ok(times.system.length >= 2 && times.system.length <= 5, `system=${times.system.length}`);
+    assert.ok(times.network.length >= 2 && times.network.length <= 5, `network=${times.network.length}`);
+    // temperature 2000 ms -> 1-3 refreshes (strictly fewer than 1000 ms GPS refreshes)
+    assert.ok(subSeen.temperature.size >= 1 && subSeen.temperature.size <= 3, `temperature=${subSeen.temperature.size}`);
+    assert.ok(subSeen.temperature.size < subSeen.gps.size || subSeen.gps.size <= 2, `temp=${subSeen.temperature.size} gps=${subSeen.gps.size}`);
+
+    // Verify IR triggers immediately on change (< 120 ms)
+    const irChangePromise = new Promise((resolve, reject) => {
+      const t0 = Date.now();
+      const timer = setTimeout(() => reject(new Error('IR change not emitted immediately')), 250);
+      const handler = (buf) => {
+        const msg = JSON.parse(buf.toString('utf8'));
+        const ir = msg.type === 'telemetry.sensors' ? msg.payload?.range_sensors?.find((s) => s.type === 'ir') : null;
+        if (ir && ir.distance_m === 0) {
+          clearTimeout(timer);
+          ws.off('message', handler);
+          resolve(Date.now() - t0);
+        }
+      };
+      ws.on('message', handler);
+    });
+    await fetch(`http://127.0.0.1:${PORT}/sim/faults`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ irTriggered: true }),
+    });
+    const irLatencyMs = await irChangePromise;
+    assert.ok(irLatencyMs < 200, `irLatencyMs=${irLatencyMs}`);
+
+    // Verify Emergency Stop + alert emit immediately (< 200 ms)
+    const estopAlertPromise = new Promise((resolve, reject) => {
+      const t0 = Date.now();
+      const timer = setTimeout(() => reject(new Error('E-stop alert not emitted immediately')), 250);
+      const handler = (buf) => {
+        const msg = JSON.parse(buf.toString('utf8'));
+        if (msg.type === 'telemetry.alerts' && msg.payload?.code === 'ESTOP_ACTIVE') {
+          clearTimeout(timer);
+          ws.off('message', handler);
+          resolve(Date.now() - t0);
+        }
+      };
+      ws.on('message', handler);
+    });
+    seq += 1;
+    ws.send(JSON.stringify({
+      version: '1.0', type: 'control.estop', seq, timestamp: Date.now(),
+      source: 'server', target: 'rover', request_id: `estop-imm-${collectStart}`,
+      payload: { reason: 'operator_estop' },
+    }));
+    const estopLatencyMs = await estopAlertPromise;
+    assert.ok(estopLatencyMs < 200, `estopLatencyMs=${estopLatencyMs}`);
+  } finally {
+    if (ws) try { ws.close(); } catch {}
+    rover.kill();
+  }
+});

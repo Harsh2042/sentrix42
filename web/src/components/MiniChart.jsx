@@ -4,6 +4,19 @@ import { EmptyBox } from './StateBox';
  * Lightweight accessible inline SVG sparkline chart for Overview.
  * Renders only when real history samples exist (never invents placeholder data).
  */
+function formatChartTime(epochMs) {
+  if (typeof epochMs !== 'number' || !Number.isFinite(epochMs)) return 'Unknown';
+  const d = new Date(epochMs);
+  return (
+    d.toLocaleTimeString([], {
+      hour12: false,
+      hour: '2-digit',
+      minute: '2-digit',
+      second: '2-digit',
+    }) + `.${String(d.getMilliseconds()).padStart(3, '0')}`
+  );
+}
+
 export function MiniChart({
   title,
   samples,
@@ -11,6 +24,7 @@ export function MiniChart({
   unit = '',
   source = 'rover',
   freshnessLabel = 'Unknown',
+  lastUpdatedAt = null,
   stale = false,
   strokeColor = 'var(--color-chart-1)',
   badge = null,
@@ -135,7 +149,7 @@ export function MiniChart({
           Min: {minVal} · Max: {maxVal} {unit} ({validPoints.length} pts)
         </span>
         <span>
-          Src: {source} · {freshnessLabel}
+          Last updated: {formatChartTime(lastUpdatedAt ?? validPoints[validPoints.length - 1]?.t)} ({freshnessLabel}) · Src: {source}
         </span>
       </div>
     </section>

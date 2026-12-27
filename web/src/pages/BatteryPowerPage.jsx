@@ -17,6 +17,7 @@ import {
 } from '../context/RoverConnectionContext';
 import { EmptyBox, ErrorBox, StaleBox, UnavailableBox } from '../components/StateBox';
 import { MiniChart } from '../components/MiniChart';
+import { formatStaleLabel } from '../lib/telemetryRates';
 
 function formatTime(epochMs) {
   if (epochMs == null) return 'Unknown';
@@ -279,7 +280,7 @@ export function BatteryPowerPage({ page, headingRef }) {
       {!disconnected && batMeta.stale && (
         <StaleBox
           compact
-          title="Battery reading is stale (> 2s)"
+          title={`Battery reading is ${formatStaleLabel(batMeta.staleAfterMs).toLowerCase()}`}
           lastUpdated={`${formatTime(batMeta.entry?.timestamp)} (${formatAge(batMeta.ageMs)})`}
         />
       )}
@@ -287,99 +288,119 @@ export function BatteryPowerPage({ page, headingRef }) {
       {/* Primary Metrics Grid */}
       <section aria-label="Battery metrics" className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         {/* Voltage */}
-        <article className="rounded-lg border border-border bg-surface p-4 space-y-1">
-          <div className="flex items-center justify-between">
-            <h2 className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-ink-muted">
-              {isCritical || isLow ? (
-                <BatteryWarning className="h-4 w-4 text-error-ink" aria-hidden="true" />
-              ) : (
-                <BatteryCharging className="h-4 w-4 text-accent" aria-hidden="true" />
-              )}
-              Voltage
-            </h2>
-            <SimBadge />
+        <article className="flex flex-col justify-between rounded-lg border border-border bg-surface p-4 space-y-2">
+          <div className="space-y-1">
+            <div className="flex items-center justify-between">
+              <h2 className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-ink-muted">
+                {isCritical || isLow ? (
+                  <BatteryWarning className="h-4 w-4 text-error-ink" aria-hidden="true" />
+                ) : (
+                  <BatteryCharging className="h-4 w-4 text-accent" aria-hidden="true" />
+                )}
+                Voltage
+              </h2>
+              <SimBadge />
+            </div>
+            <p className="font-mono text-3xl font-extrabold text-ink">
+              {voltageV != null ? `${voltageV} V` : 'Unknown'}
+            </p>
+            <p className="text-xs text-ink-muted">
+              Limits: Low &le; {limits.lowVoltageV} V · Critical &le; {limits.criticalVoltageV} V
+            </p>
           </div>
-          <p className="font-mono text-3xl font-extrabold text-ink">
-            {voltageV != null ? `${voltageV} V` : 'Unknown'}
-          </p>
-          <p className="text-xs text-ink-muted">
-            Limits: Low &le; {limits.lowVoltageV} V · Critical &le; {limits.criticalVoltageV} V
+          <p className="border-t border-border pt-2 font-mono text-[11px] text-ink-muted">
+            Last updated: {batMeta.entry ? `${formatTime(batMeta.entry.timestamp)} (${formatAge(batMeta.ageMs)})` : 'Unknown'}
           </p>
         </article>
 
         {/* Percentage (ONLY when valid method / fuel gauge reported) */}
-        <article className="rounded-lg border border-border bg-surface p-4 space-y-1">
-          <div className="flex items-center justify-between">
-            <h2 className="text-xs font-bold uppercase tracking-wide text-ink-muted">
-              Percentage (SoC)
-            </h2>
-            <SimBadge />
+        <article className="flex flex-col justify-between rounded-lg border border-border bg-surface p-4 space-y-2">
+          <div className="space-y-1">
+            <div className="flex items-center justify-between">
+              <h2 className="text-xs font-bold uppercase tracking-wide text-ink-muted">
+                Percentage (SoC)
+              </h2>
+              <SimBadge />
+            </div>
+            {hasFuelGauge ? (
+              <>
+                <p className="font-mono text-3xl font-extrabold text-ink">
+                  {socPct != null ? `${socPct}%` : 'Unknown'}
+                </p>
+                <p className="text-xs text-ink-muted">
+                  Reported directly by battery monitor (never guessed from motor power).
+                </p>
+              </>
+            ) : (
+              <>
+                <p className="font-mono text-lg font-bold text-ink-muted">Unavailable</p>
+                <p className="text-xs text-ink-muted">
+                  No valid BMS / fuel-gauge calculation available. Never guessed.
+                </p>
+              </>
+            )}
           </div>
-          {hasFuelGauge ? (
-            <>
-              <p className="font-mono text-3xl font-extrabold text-ink">
-                {socPct != null ? `${socPct}%` : 'Unknown'}
-              </p>
-              <p className="text-xs text-ink-muted">
-                Reported directly by battery monitor (never guessed from motor power).
-              </p>
-            </>
-          ) : (
-            <>
-              <p className="font-mono text-lg font-bold text-ink-muted">Unavailable</p>
-              <p className="text-xs text-ink-muted">
-                No valid BMS / fuel-gauge calculation available. Never guessed.
-              </p>
-            </>
-          )}
+          <p className="border-t border-border pt-2 font-mono text-[11px] text-ink-muted">
+            Last updated: {batMeta.entry ? `${formatTime(batMeta.entry.timestamp)} (${formatAge(batMeta.ageMs)})` : 'Unknown'}
+          </p>
         </article>
 
         {/* Current & Power (ONLY if current sensor exists) */}
-        <article className="rounded-lg border border-border bg-surface p-4 space-y-1">
-          <div className="flex items-center justify-between">
-            <h2 className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-ink-muted">
-              <Zap className="h-4 w-4 text-accent" aria-hidden="true" />
-              Current & Power
-            </h2>
-            <SimBadge />
+        <article className="flex flex-col justify-between rounded-lg border border-border bg-surface p-4 space-y-2">
+          <div className="space-y-1">
+            <div className="flex items-center justify-between">
+              <h2 className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-ink-muted">
+                <Zap className="h-4 w-4 text-accent" aria-hidden="true" />
+                Current & Power
+              </h2>
+              <SimBadge />
+            </div>
+            {hasCurrentSensor ? (
+              <>
+                <p className="font-mono text-2xl font-extrabold text-ink">
+                  {currentA != null ? `${currentA} A` : 'Unknown'}
+                </p>
+                <p className="font-mono text-sm font-bold text-ink-muted">
+                  Power: {powerW != null ? `${powerW} W` : 'Unknown'}
+                </p>
+              </>
+            ) : (
+              <>
+                <p className="font-mono text-lg font-bold text-ink-muted">Not fitted</p>
+                <p className="text-xs text-ink-muted">
+                  No current sensor detected. Never guessed from motor power.
+                </p>
+              </>
+            )}
           </div>
-          {hasCurrentSensor ? (
-            <>
-              <p className="font-mono text-2xl font-extrabold text-ink">
-                {currentA != null ? `${currentA} A` : 'Unknown'}
-              </p>
-              <p className="font-mono text-sm font-bold text-ink-muted">
-                Power: {powerW != null ? `${powerW} W` : 'Unknown'}
-              </p>
-            </>
-          ) : (
-            <>
-              <p className="font-mono text-lg font-bold text-ink-muted">Not fitted</p>
-              <p className="text-xs text-ink-muted">
-                No current sensor detected. Never guessed from motor power.
-              </p>
-            </>
-          )}
+          <p className="border-t border-border pt-2 font-mono text-[11px] text-ink-muted">
+            Last updated: {batMeta.entry ? `${formatTime(batMeta.entry.timestamp)} (${formatAge(batMeta.ageMs)})` : 'Unknown'}
+          </p>
         </article>
 
         {/* Charging State (ONLY if hardware reports it) */}
-        <article className="rounded-lg border border-border bg-surface p-4 space-y-1">
-          <div className="flex items-center justify-between">
-            <h2 className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-ink-muted">
-              <PlugZap className="h-4 w-4 text-accent" aria-hidden="true" />
-              Charging State
-            </h2>
-            <SimBadge />
+        <article className="flex flex-col justify-between rounded-lg border border-border bg-surface p-4 space-y-2">
+          <div className="space-y-1">
+            <div className="flex items-center justify-between">
+              <h2 className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-ink-muted">
+                <PlugZap className="h-4 w-4 text-accent" aria-hidden="true" />
+                Charging State
+              </h2>
+              <SimBadge />
+            </div>
+            <p
+              className={`font-mono font-bold ${
+                chargingReported && fresh ? 'text-2xl text-ink' : 'text-lg text-ink-muted'
+              }`}
+            >
+              {fresh ? chargingLabel : 'Unknown'}
+            </p>
+            <p className="text-xs text-ink-muted">
+              Remaining time: <strong>Unavailable</strong> (never guessed from motor power).
+            </p>
           </div>
-          <p
-            className={`font-mono font-bold ${
-              chargingReported && fresh ? 'text-2xl text-ink' : 'text-lg text-ink-muted'
-            }`}
-          >
-            {fresh ? chargingLabel : 'Unknown'}
-          </p>
-          <p className="text-xs text-ink-muted">
-            Remaining time: <strong>Unavailable</strong> (never guessed from motor power).
+          <p className="border-t border-border pt-2 font-mono text-[11px] text-ink-muted">
+            Last updated: {batMeta.entry ? `${formatTime(batMeta.entry.timestamp)} (${formatAge(batMeta.ageMs)})` : 'Unknown'}
           </p>
         </article>
       </section>
@@ -397,6 +418,7 @@ export function BatteryPowerPage({ page, headingRef }) {
             unit="V"
             source="rover"
             freshnessLabel={batMeta.entry ? formatAge(batMeta.ageMs) : 'Unknown'}
+            lastUpdatedAt={batMeta.entry?.timestamp ?? null}
             stale={batMeta.stale}
             strokeColor="var(--color-chart-1)"
             badge={<SimBadge />}
@@ -410,6 +432,7 @@ export function BatteryPowerPage({ page, headingRef }) {
                 unit="A"
                 source="rover"
                 freshnessLabel={batMeta.entry ? formatAge(batMeta.ageMs) : 'Unknown'}
+                lastUpdatedAt={batMeta.entry?.timestamp ?? null}
                 stale={batMeta.stale}
                 strokeColor="var(--color-chart-2)"
                 badge={<SimBadge />}
@@ -421,6 +444,7 @@ export function BatteryPowerPage({ page, headingRef }) {
                 unit="W"
                 source="rover"
                 freshnessLabel={batMeta.entry ? formatAge(batMeta.ageMs) : 'Unknown'}
+                lastUpdatedAt={batMeta.entry?.timestamp ?? null}
                 stale={batMeta.stale}
                 strokeColor="var(--color-chart-3)"
                 badge={<SimBadge />}

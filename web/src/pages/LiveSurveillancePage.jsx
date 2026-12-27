@@ -84,23 +84,28 @@ function sourceLabel(source) {
   }
 }
 
-function MetricCard({ label, value, subtext = null }) {
+function MetricCard({ label, value, subtext = null, lastUpdatedText = 'Unknown' }) {
   const isUnavail = value === 'Unavailable';
   return (
-    <div className="rounded-lg border border-border bg-surface p-4">
-      <dt className="text-xs font-medium uppercase tracking-wide text-ink-muted">
-        {label}
-      </dt>
-      <dd
-        className={`mt-1 break-words font-mono text-sm font-bold ${
-          isUnavail ? 'text-ink-muted' : 'text-ink'
-        }`}
-      >
-        {value}
-      </dd>
-      {subtext && (
-        <p className="mt-1 text-xs text-ink-muted">{subtext}</p>
-      )}
+    <div className="flex flex-col justify-between rounded-lg border border-border bg-surface p-4 space-y-2">
+      <div>
+        <dt className="text-xs font-medium uppercase tracking-wide text-ink-muted">
+          {label}
+        </dt>
+        <dd
+          className={`mt-1 break-words font-mono text-sm font-bold ${
+            isUnavail ? 'text-ink-muted' : 'text-ink'
+          }`}
+        >
+          {value}
+        </dd>
+        {subtext && (
+          <p className="mt-1 text-xs text-ink-muted">{subtext}</p>
+        )}
+      </div>
+      <p className="border-t border-border pt-1.5 font-mono text-[11px] text-ink-muted">
+        Last updated: {lastUpdatedText}
+      </p>
     </div>
   );
 }
@@ -118,6 +123,7 @@ export function LiveSurveillancePage({ page, headingRef }) {
   const [settingsLoading, setSettingsLoading] = useState(true);
 
   const [status, setStatus] = useState(null);
+  const [statusUpdatedAt, setStatusUpdatedAt] = useState(null);
   const [streamActive, setStreamActive] = useState(true);
   const [streamKey, setStreamKey] = useState(1);
   const [imgLoaded, setImgLoaded] = useState(false);
@@ -181,6 +187,7 @@ export function LiveSurveillancePage({ page, headingRef }) {
         return;
       }
       setStatus(data);
+      setStatusUpdatedAt(Date.now());
       if (data.state === 'live' && imgFailed && streamActive) {
         // Camera recovered; clear failed flag so user sees updated state clearly.
         setImgFailed(false);
@@ -587,24 +594,43 @@ export function LiveSurveillancePage({ page, headingRef }) {
           <section aria-label="Camera readings">
             <h2 className="mb-3 text-base font-bold text-ink">Camera Readings</h2>
             <dl className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-              <MetricCard label="Camera Name" value={status?.name || 'Unavailable'} />
+              <MetricCard
+                label="Camera Name"
+                value={status?.name || 'Unavailable'}
+                lastUpdatedText={formatUtcTime(statusUpdatedAt)}
+              />
               <MetricCard
                 label="Protocol"
                 value={status?.protocol ? status.protocol.toUpperCase() : 'Unavailable'}
+                lastUpdatedText={formatUtcTime(statusUpdatedAt)}
               />
-              <MetricCard label="Resolution" value={resolutionLabel} />
-              <MetricCard label="FPS" value={fpsLabel} />
+              <MetricCard
+                label="Resolution"
+                value={resolutionLabel}
+                lastUpdatedText={formatUtcTime(statusUpdatedAt)}
+              />
+              <MetricCard
+                label="FPS"
+                value={fpsLabel}
+                lastUpdatedText={formatUtcTime(statusUpdatedAt)}
+              />
               <MetricCard
                 label="Latency"
                 value={latencyLabel}
                 subtext={latencyLabel === 'Unavailable' ? 'Not measured end-to-end' : null}
+                lastUpdatedText={formatUtcTime(statusUpdatedAt)}
               />
               <MetricCard
                 label="Last Frame Time"
                 value={formatUtcTime(status?.lastFrameAt)}
                 subtext={ageText}
+                lastUpdatedText={formatUtcTime(statusUpdatedAt)}
               />
-              <MetricCard label="Camera Uptime" value={formatUptime(status?.uptimeMs)} />
+              <MetricCard
+                label="Camera Uptime"
+                value={formatUptime(status?.uptimeMs)}
+                lastUpdatedText={formatUtcTime(statusUpdatedAt)}
+              />
               <MetricCard
                 label="Current Error"
                 value={status?.error || 'None'}
@@ -613,6 +639,7 @@ export function LiveSurveillancePage({ page, headingRef }) {
                     ? `Active viewers: ${status.activeViewers}`
                     : 'Active viewers: Unavailable'
                 }
+                lastUpdatedText={formatUtcTime(statusUpdatedAt)}
               />
             </dl>
           </section>

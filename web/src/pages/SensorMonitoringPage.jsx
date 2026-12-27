@@ -79,7 +79,7 @@ const STATUS_STYLE = {
     icon: ClockAlert,
     card: 'border-stale-border border-2 bg-stale-bg text-stale-ink',
     pill: 'border-stale-border bg-surface text-stale-ink',
-    note: 'No fresh update received within 2 seconds.',
+    note: 'Reading missed 3 updates (stale threshold reached).',
   },
   disconnected: {
     badge: 'Disconnected',
@@ -195,9 +195,9 @@ function SensorCard({
         )}
       </div>
 
-      {/* Last update */}
+      {/* Last updated */}
       <p className="border-t border-current/20 pt-2 font-mono text-[11px] opacity-85">
-        Last update: {lastUpdateMs ? `${formatTime(lastUpdateMs)} (${formatAge(ageMs)})` : 'Unavailable'}
+        Last updated: {lastUpdateMs ? `${formatTime(lastUpdateMs)} (${formatAge(ageMs)})` : 'Unavailable'}
       </p>
     </article>
   );
@@ -209,6 +209,10 @@ export function SensorMonitoringPage({ page, headingRef }) {
   const [simStatus, setSimStatus] = useState(null);
 
   const sensorMeta = conn.getStreamMeta('sensors');
+  const ultraMeta = conn.getSensorMeta('ultrasonic');
+  const irMeta = conn.getSensorMeta('ir');
+  const gpsMeta = conn.getSensorMeta('gps');
+  const tempMeta = conn.getSensorMeta('temperature');
   const batMeta = conn.getStreamMeta('battery');
   const disconnected =
     conn.connectionState !== 'connected' || conn.roverLinkState !== 'connected';
@@ -250,6 +254,7 @@ export function SensorMonitoringPage({ page, headingRef }) {
   const tempC = sData?.environment?.temp_c ?? null;
   const voltageV = bData?.voltage_v ?? null;
   const imu = sData?.imu ?? null;
+  const gps = sData?.gps ?? null;
 
   function resolveStatus({ present, valid = true, isFault = false, isWarning = false, meta }) {
     if (disconnected) return 'disconnected';
@@ -265,7 +270,7 @@ export function SensorMonitoringPage({ page, headingRef }) {
     valid: Boolean(ultra?.valid),
     isFault: ultra?.status === 'fault' || ultra?.status === 'timeout' || ultra?.status === 'out_of_range' || ultra?.distance_m == null,
     isWarning: typeof ultra?.distance_m === 'number' && ultra.distance_m < 0.5,
-    meta: sensorMeta,
+    meta: ultraMeta,
   });
 
   const irStatus = resolveStatus({
@@ -273,7 +278,7 @@ export function SensorMonitoringPage({ page, headingRef }) {
     valid: Boolean(ir?.valid),
     isFault: ir?.status !== 'ok' || (ir?.distance_m !== 0 && ir?.distance_m !== 1),
     isWarning: ir?.distance_m === 0,
-    meta: sensorMeta,
+    meta: irMeta,
   });
 
   const tempStatus = resolveStatus({
@@ -281,7 +286,7 @@ export function SensorMonitoringPage({ page, headingRef }) {
     valid: typeof tempC === 'number' && Number.isFinite(tempC),
     isFault: typeof tempC === 'number' && (tempC < -40 || tempC > 125),
     isWarning: typeof tempC === 'number' && tempC > 45,
-    meta: sensorMeta,
+    meta: tempMeta,
   });
 
   const voltStatus = resolveStatus({
@@ -291,6 +296,16 @@ export function SensorMonitoringPage({ page, headingRef }) {
     isWarning: Boolean(bData?.low_voltage_warning) || (typeof voltageV === 'number' && voltageV < 11.1),
     meta: batMeta,
   });
+
+  const gpsStatus = gps
+    ? resolveStatus({
+        present: true,
+        valid: gps.fix_type !== 'none',
+        isFault: false,
+        isWarning: gps.fix_type === '2d',
+        meta: gpsMeta,
+      })
+    : null;
 
   const imuStatus = imu
     ? resolveStatus({
@@ -428,8 +443,9 @@ export function SensorMonitoringPage({ page, headingRef }) {
           }
           unit="m"
           status={ultraStatus}
-          lastUpdateMs={sensorMeta.entry?.timestamp}
-          ageMs={sensorMeta.ageMs}
+          statusNote={ultraStatus === 'stale' ? `No fresh update received within ${(ultraMeta.staleAfterMs ?? 2000) / 1000} seconds (rate: 100 ms).` : null}
+          lastUpdateMs={ultraMeta.timestamp}
+          ageMs={ultraMeta.ageMs}
           warningLimit="< 0.50 m"
           warningExplanation="Alerts operator when an obstacle enters the caution zone (valid range: 0.05–4.0 m)."
         >
@@ -439,8 +455,9 @@ export function SensorMonitoringPage({ page, headingRef }) {
             valueKey="value"
             unit="m"
             source="rover"
-            freshnessLabel={sensorMeta.entry ? formatAge(sensorMeta.ageMs) : 'Unavailable'}
-            stale={sensorMeta.stale}
+            freshnessLabel={ultraMeta.entry ? formatAge(ultraMeta.ageMs) : 'Unavailable'}
+            lastUpdatedAt={ultraMeta.timestamp}
+            stale={ultraMeta.stale}
             strokeColor="var(--color-chart-2)"
           />
         </SensorCard>
@@ -461,8 +478,9 @@ export function SensorMonitoringPage({ page, headingRef }) {
           }
           unit=""
           status={irStatus}
-          lastUpdateMs={sensorMeta.entry?.timestamp}
-          ageMs={sensorMeta.ageMs}
+          statusNote={irStatus === 'stale' ? `No fresh update received within ${(irMeta.staleAfterMs ?? 3000) / 1000} seconds (rate: on change + 1 s).` : null}
+          lastUpdateMs={irMeta.timestamp}
+          ageMs={irMeta.ageMs}
           warningLimit="State = ON (Triggered)"
           warningExplanation="Digital obstacle/edge trip. Inspect path immediately when triggered."
           supportsCalibration
@@ -516,8 +534,9 @@ export function SensorMonitoringPage({ page, headingRef }) {
           }
           unit="°C"
           status={tempStatus}
-          lastUpdateMs={sensorMeta.entry?.timestamp}
-          ageMs={sensorMeta.ageMs}
+          statusNote={tempStatus === 'stale' ? `No fresh update received within ${(tempMeta.staleAfterMs ?? 6000) / 1000} seconds (rate: 2 s).` : null}
+          lastUpdateMs={tempMeta.timestamp}
+          ageMs={tempMeta.ageMs}
           warningLimit="> 45.0 °C"
           warningExplanation="High electronics temperature risks throttling or hardware damage (final limit TBD)."
         >
@@ -527,8 +546,9 @@ export function SensorMonitoringPage({ page, headingRef }) {
             valueKey="value"
             unit="°C"
             source="rover"
-            freshnessLabel={sensorMeta.entry ? formatAge(sensorMeta.ageMs) : 'Unavailable'}
-            stale={sensorMeta.stale}
+            freshnessLabel={tempMeta.entry ? formatAge(tempMeta.ageMs) : 'Unavailable'}
+            lastUpdatedAt={tempMeta.timestamp}
+            stale={tempMeta.stale}
             strokeColor="var(--color-chart-4)"
           />
         </SensorCard>
@@ -547,6 +567,7 @@ export function SensorMonitoringPage({ page, headingRef }) {
           }
           unit="V"
           status={voltStatus}
+          statusNote={voltStatus === 'stale' ? `No fresh update received within ${(batMeta.staleAfterMs ?? 3000) / 1000} seconds (rate: 1 s).` : null}
           lastUpdateMs={batMeta.entry?.timestamp}
           ageMs={batMeta.ageMs}
           warningLimit="< 11.1 V (illustrative)"
@@ -559,12 +580,32 @@ export function SensorMonitoringPage({ page, headingRef }) {
             unit="V"
             source="rover"
             freshnessLabel={batMeta.entry ? formatAge(batMeta.ageMs) : 'Unavailable'}
+            lastUpdatedAt={batMeta.entry?.timestamp ?? null}
             stale={batMeta.stale}
             strokeColor="var(--color-chart-1)"
           />
         </SensorCard>
 
-        {/* 5. Optional IMU card (shown only when installed — demonstrates calibration) */}
+        {/* 5. GPS (shown when reported; updates every 1 s, stale after 3 s) */}
+        {gps && (
+          <SensorCard
+            name="GPS Receiver"
+            typeLabel="GPS (1 s cadence)"
+            icon={Compass}
+            valueText={
+              gps.lat_deg != null && gps.lon_deg != null
+                ? `${gps.lat_deg.toFixed(4)}, ${gps.lon_deg.toFixed(4)}`
+                : 'Unavailable'
+            }
+            unit=""
+            status={gpsStatus}
+            statusNote={gpsStatus === 'stale' ? `No fresh update received within ${(gpsMeta.staleAfterMs ?? 3000) / 1000} seconds (rate: 1 s).` : `Fix: ${gps.fix_type || 'Unknown'} · Satellites: ${gps.satellites ?? 'Unknown'}`}
+            lastUpdateMs={gpsMeta.timestamp}
+            ageMs={gpsMeta.ageMs}
+          />
+        )}
+
+        {/* 6. Optional IMU card (shown only when installed — demonstrates calibration) */}
         {imu && (
           <SensorCard
             name="Onboard IMU"

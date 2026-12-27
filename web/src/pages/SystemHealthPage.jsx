@@ -103,6 +103,7 @@ function PartHealthCard({
   icon: PartIcon,
   healthState,
   connectionStateText,
+  lastUpdatedAt,
   ageMs,
   errorText,
   lastGoodAt,
@@ -151,6 +152,12 @@ function PartHealthCard({
           <dt className="opacity-75">Temperature</dt>
           <dd className="font-mono font-semibold text-ink">
             {tempC != null ? `${tempC} °C` : 'Not measured'}
+          </dd>
+        </div>
+        <div className="col-span-2">
+          <dt className="opacity-75">Last updated</dt>
+          <dd className="font-mono font-semibold text-ink">
+            {lastUpdatedAt != null ? `${formatTime(lastUpdatedAt)}${ageMs != null ? ` (${formatAge(ageMs)})` : ''}` : 'Unknown'}
           </dd>
         </div>
         <div className="col-span-2">
@@ -357,7 +364,7 @@ export function SystemHealthPage({ page, headingRef }) {
 
     // 3. Part-by-part honest diagnostics
     const checks = [
-      ['ESP32 Telemetry Freshness', espHealth, sysMeta.entry?.data?.error_code || 'Checked age <= 2s'],
+      ['ESP32 Telemetry Freshness', espHealth, sysMeta.entry?.data?.error_code || `Checked age <= ${(sysMeta.staleAfterMs ?? 3000) / 1000}s`],
       ['Motor Driver Status', motorHealth, motorMeta.entry?.data?.error_code || 'No channel faults'],
       ['Sensors Validity', sensorHealth, sensorMeta.entry?.data?.error_code || 'All reported sensors valid'],
       ['Camera Metadata', camHealth, camMeta.entry?.data?.error_code || camMeta.entry?.data?.status || 'Unknown'],
@@ -466,6 +473,7 @@ export function SystemHealthPage({ page, headingRef }) {
           healthState={espHealth}
           simulated={IS_SIMULATED}
           connectionStateText={roverConnected ? 'Online' : 'Offline'}
+          lastUpdatedAt={sysMeta.entry?.timestamp ?? null}
           ageMs={sysMeta.ageMs}
           errorText={sData?.error_code || null}
           lastGoodAt={conn.lastGoodAt.system}
@@ -484,6 +492,7 @@ export function SystemHealthPage({ page, headingRef }) {
           healthState={motorHealth}
           simulated={IS_SIMULATED}
           connectionStateText={motorMeta.entry ? (motorMeta.stale ? 'Stale' : 'Reporting') : 'No Data'}
+          lastUpdatedAt={motorMeta.entry?.timestamp ?? null}
           ageMs={motorMeta.ageMs}
           errorText={
             motorMeta.entry?.data?.error_code ||
@@ -504,6 +513,7 @@ export function SystemHealthPage({ page, headingRef }) {
           healthState={sensorHealth}
           simulated={IS_SIMULATED}
           connectionStateText={sensorMeta.entry ? (sensorMeta.stale ? 'Stale' : 'Reporting') : 'No Data'}
+          lastUpdatedAt={sensorMeta.entry?.timestamp ?? null}
           ageMs={sensorMeta.ageMs}
           errorText={sensorMeta.entry?.data?.error_code || null}
           lastGoodAt={conn.lastGoodAt.sensors}
@@ -520,6 +530,7 @@ export function SystemHealthPage({ page, headingRef }) {
           healthState={camHealth}
           simulated={IS_SIMULATED}
           connectionStateText={camMeta.entry ? (camMeta.stale ? 'Stale' : camMeta.entry.data.status) : 'No Data'}
+          lastUpdatedAt={camMeta.entry?.timestamp ?? null}
           ageMs={camMeta.ageMs}
           errorText={camMeta.entry?.data?.error_code || null}
           lastGoodAt={conn.lastGoodAt.camera}
@@ -544,6 +555,7 @@ export function SystemHealthPage({ page, headingRef }) {
                   : aiMeta.entry.data.status
                 : 'No Data'
           }
+          lastUpdatedAt={aiMeta.entry?.timestamp ?? null}
           ageMs={aiMeta.ageMs}
           errorText={aiMeta.entry?.data?.error_code || null}
           lastGoodAt={conn.lastGoodAt.ai}
@@ -559,6 +571,7 @@ export function SystemHealthPage({ page, headingRef }) {
           icon={Server}
           healthState={srvHealth}
           connectionStateText={conn.connectionState}
+          lastUpdatedAt={conn.lastMessageAt ?? serverHealth?.checkedAt ?? null}
           ageMs={conn.lastMessageAt != null ? Math.max(0, conn.nowMs - conn.lastMessageAt) : null}
           errorText={serverHealth && !serverHealth.ok ? `HTTP ${serverHealth.status}` : null}
           lastGoodAt={serverHealth?.ok ? serverHealth.checkedAt : null}

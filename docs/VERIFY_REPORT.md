@@ -24,8 +24,8 @@
 
 | Check | Result | Proof |
 | --- | --- | --- |
-| Build and syntax checks pass with no errors | PASS | Re-run on Phase 17: `node --check` on `server/src/{settings,cameraProxy,index}.js` exited `0`; `web` `npm run build` exited `0` (`dist/assets/index-BvibaNve.js 434.56 kB`). |
-| Automated test suite (`npm test`) exists and runs | PASS | Re-run on Phase 17 (`task-1326`): `pretend-camera` 1/1, `pretend-rover` 1/1, `server` 4/4 (`safety.test.js` + `camera.test.js`), `web` 3/3 (9/9 passed). |
+| Build and syntax checks pass with no errors | PASS | Re-run on telemetry-rates commit (`task-1451`): `web` `npm run build` exited `0` (`dist/assets/index-Dt9Qf721.js 442.62 kB`). |
+| Automated test suite (`npm test`) exists and runs | PASS | Re-run on telemetry-rates commit (`task-1451`): `pretend-camera` 1/1, `pretend-rover` 2/2, `server` 4/4, `web` 5/5 (12/12 passed). |
 | `git log --oneline` shows one commit per phase | FAIL | Historical only: no `.git` existed before baseline commit `fc2e17f`; no fake/backdated commits created. |
 | No passwords, keys, or `.env` files inside Git | NOT TESTED | Not re-run on `749a588` (earlier check at `2f81fa0` passed with 0 tracked secrets). |
 | Missing data shows `"Unknown"` / `"Unavailable"`, never `0` or made up | NOT TESTED | Not re-run on `749a588` (fixed in `07c78fe`). |
@@ -249,14 +249,25 @@
 
 ---
 
+## Telemetry Cadence, Stale Rule & Last-Updated Check
+
+| Check | Result | Proof |
+| --- | --- | --- |
+| Configured telemetry rates enforced in `pretend-rover/` (`ultrasonic` `100 ms`, `motors`/`encoders` `200 ms`, `IR` on change + `1 s`, `battery`/`system`/`network`/`GPS` `1 s`, `temperature` `2 s`, `alerts` & `control.estop` immediate) | PASS | `pretend-rover/test/rover.test.js` (`task-1451`, 2/2 passed: idle motors at `200 ms`, ultrasonic `100 ms`, IR & E-stop alert `< 200 ms`). |
+| Stale threshold is `max(2000 ms, 3 × interval)` and `100 ms` drive / `300 ms` stop limit unchanged | PASS | `web/test/smoke.test.js` (`task-1451`, 5/5 passed: `motors`/`ultrasonic` `2000 ms`, `ir`/`battery`/`system`/`network`/`gps` `3000 ms`, `temperature` `6000 ms`, `alerts` `null`; `MOVE_RENEW_INTERVAL_MS=100`, `MOVE_LEASE_MS=300`). |
+| `"Last updated"` label present in source across all active data cards and `MiniChart` | PASS | Static assertion in `web/test/smoke.test.js` (`task-1451`) + `HARDCODED_COLOUR_HITS=0`. |
+| Visual Edge render of updated `"Last updated"` footers and per-sensor stale timers (`3 s` / `6 s`) | NOT TESTED | Not re-opened in Microsoft Edge after telemetry-rates change. |
+
+---
+
 ## Summary Totals
 
-Totals are counted strictly from every table row in **First Check** and **Phases 1–17** (verified programmatically via regex; excludes *Required Documents*):
+Totals are counted strictly from every table row in **First Check**, **Phases 1–17**, and **Telemetry Cadence** (verified programmatically via regex; excludes *Required Documents*):
 
-- **PASS:** 46
+- **PASS:** 49
 - **FAIL:** 3 *(0 safety/code bugs: historical pre-Git history + superseded `PROTOCOL.md`/`PARTS.md` names)*
-- **NOT TESTED:** 54 *(10 real-hardware checks + 44 UI sub-items/earlier checks not re-run)*
-- **Total checks:** 103
+- **NOT TESTED:** 55 *(10 real-hardware checks + 45 UI sub-items/earlier checks not re-run)*
+- **Total checks:** 107
 
 ### Remaining 3 FAIL Rows
 

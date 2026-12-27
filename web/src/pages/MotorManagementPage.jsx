@@ -17,6 +17,7 @@ import {
 import { TAB_ID } from '../lib/wsManager';
 import { EmptyBox, ErrorBox, LoadingBox, StaleBox, UnavailableBox } from '../components/StateBox';
 import { MiniChart } from '../components/MiniChart';
+import { formatStaleLabel } from '../lib/telemetryRates';
 
 function formatTime(epochMs) {
   if (epochMs == null) return 'Unknown';
@@ -122,8 +123,8 @@ function MotorChannelCard({ title, channel, driverEnabled, estopCut, motorMeta }
       <StaleBox
         compact
         title={title}
-        description="Motor telemetry is stale (> 2s)."
-        lastUpdated={formatTime(motorMeta.entry?.timestamp)}
+        description={`Motor telemetry is ${formatStaleLabel(motorMeta.staleAfterMs).toLowerCase()}.`}
+        lastUpdated={`${formatTime(motorMeta.entry?.timestamp)} (${formatAge(motorMeta.ageMs)})`}
       >
         <div className="mb-2"><SimBadge /></div>
         {body}
@@ -133,7 +134,7 @@ function MotorChannelCard({ title, channel, driverEnabled, estopCut, motorMeta }
 
   if (hasFault) {
     return (
-      <ErrorBox compact title={title} description={`Active motor fault signal: ${fault}`}>
+      <ErrorBox compact title={title} description={`Active motor fault signal: ${fault}`} lastUpdated={`${formatTime(motorMeta.entry?.timestamp)} (${formatAge(motorMeta.ageMs)})`}>
         <div className="mb-2"><SimBadge /></div>
         {body}
       </ErrorBox>
@@ -151,7 +152,7 @@ function MotorChannelCard({ title, channel, driverEnabled, estopCut, motorMeta }
       </div>
       {body}
       <p className="border-t border-border pt-2 font-mono text-[11px] text-ink-muted">
-        Output percent is motor duty only (not speed or RPM). Updated: {formatTime(motorMeta.entry?.timestamp)} ({formatAge(motorMeta.ageMs)})
+        Output percent is motor duty only (not speed or RPM). Last updated: {formatTime(motorMeta.entry?.timestamp)} ({formatAge(motorMeta.ageMs)})
       </p>
     </article>
   );
@@ -416,28 +417,48 @@ export function MotorManagementPage({ page, headingRef }) {
       ) : (
         <>
           <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            <div className="rounded-lg border border-border bg-surface p-4">
-              <p className="text-xs font-semibold uppercase text-ink-muted">Driver State</p>
-              <p className="mt-1 font-mono text-xl font-bold text-ink">
-                {mData.estop_cut ? 'Cut (E-Stop)' : mData.enabled ? 'On' : 'Off'}
+            <div className="flex flex-col justify-between rounded-lg border border-border bg-surface p-4 space-y-2">
+              <div>
+                <p className="text-xs font-semibold uppercase text-ink-muted">Driver State</p>
+                <p className="mt-1 font-mono text-xl font-bold text-ink">
+                  {mData.estop_cut ? 'Cut (E-Stop)' : mData.enabled ? 'On' : 'Off'}
+                </p>
+              </div>
+              <p className="border-t border-border pt-2 font-mono text-[11px] text-ink-muted">
+                Last updated: {formatTime(motorMeta.entry?.timestamp)} ({formatAge(motorMeta.ageMs)})
               </p>
             </div>
-            <div className="rounded-lg border border-border bg-surface p-4">
-              <p className="text-xs font-semibold uppercase text-ink-muted">Commanded Output Percent</p>
-              <p className="mt-1 font-mono text-xl font-bold text-ink">
-                {typeof mData.commanded_speed_pct === 'number' ? `${mData.commanded_speed_pct}%` : 'Unknown'}
+            <div className="flex flex-col justify-between rounded-lg border border-border bg-surface p-4 space-y-2">
+              <div>
+                <p className="text-xs font-semibold uppercase text-ink-muted">Commanded Output Percent</p>
+                <p className="mt-1 font-mono text-xl font-bold text-ink">
+                  {typeof mData.commanded_speed_pct === 'number' ? `${mData.commanded_speed_pct}%` : 'Unknown'}
+                </p>
+              </div>
+              <p className="border-t border-border pt-2 font-mono text-[11px] text-ink-muted">
+                Last updated: {formatTime(motorMeta.entry?.timestamp)} ({formatAge(motorMeta.ageMs)})
               </p>
             </div>
-            <div className="rounded-lg border border-border bg-surface p-4">
-              <p className="text-xs font-semibold uppercase text-ink-muted">Brake</p>
-              <p className="mt-1 font-mono text-xl font-bold text-ink">
-                {mData.brake_active ? 'Active' : 'Released'}
+            <div className="flex flex-col justify-between rounded-lg border border-border bg-surface p-4 space-y-2">
+              <div>
+                <p className="text-xs font-semibold uppercase text-ink-muted">Brake</p>
+                <p className="mt-1 font-mono text-xl font-bold text-ink">
+                  {mData.brake_active ? 'Active' : 'Released'}
+                </p>
+              </div>
+              <p className="border-t border-border pt-2 font-mono text-[11px] text-ink-muted">
+                Last updated: {formatTime(motorMeta.entry?.timestamp)} ({formatAge(motorMeta.ageMs)})
               </p>
             </div>
-            <div className="rounded-lg border border-border bg-surface p-4">
-              <p className="text-xs font-semibold uppercase text-ink-muted">Reported Channels</p>
-              <p className="mt-1 font-mono text-xl font-bold text-ink">
-                {channels.length}
+            <div className="flex flex-col justify-between rounded-lg border border-border bg-surface p-4 space-y-2">
+              <div>
+                <p className="text-xs font-semibold uppercase text-ink-muted">Reported Channels</p>
+                <p className="mt-1 font-mono text-xl font-bold text-ink">
+                  {channels.length}
+                </p>
+              </div>
+              <p className="border-t border-border pt-2 font-mono text-[11px] text-ink-muted">
+                Last updated: {formatTime(motorMeta.entry?.timestamp)} ({formatAge(motorMeta.ageMs)})
               </p>
             </div>
           </section>
@@ -581,6 +602,7 @@ export function MotorManagementPage({ page, headingRef }) {
             unit="%"
             source="rover"
             freshnessLabel={motorMeta.entry ? formatAge(motorMeta.ageMs) : 'Unknown'}
+            lastUpdatedAt={motorMeta.entry?.timestamp ?? null}
             stale={motorMeta.stale}
             strokeColor="var(--color-chart-1)"
             badge={<SimBadge />}
@@ -592,6 +614,7 @@ export function MotorManagementPage({ page, headingRef }) {
             unit="%"
             source="rover"
             freshnessLabel={motorMeta.entry ? formatAge(motorMeta.ageMs) : 'Unknown'}
+            lastUpdatedAt={motorMeta.entry?.timestamp ?? null}
             stale={motorMeta.stale}
             strokeColor="var(--color-chart-2)"
             badge={<SimBadge />}
@@ -605,6 +628,7 @@ export function MotorManagementPage({ page, headingRef }) {
                 unit="rpm"
                 source="rover"
                 freshnessLabel={motorMeta.entry ? formatAge(motorMeta.ageMs) : 'Unknown'}
+                lastUpdatedAt={motorMeta.entry?.timestamp ?? null}
                 stale={motorMeta.stale}
                 strokeColor="var(--color-chart-3)"
                 badge={<SimBadge />}
@@ -616,6 +640,7 @@ export function MotorManagementPage({ page, headingRef }) {
                 unit="rpm"
                 source="rover"
                 freshnessLabel={motorMeta.entry ? formatAge(motorMeta.ageMs) : 'Unknown'}
+                lastUpdatedAt={motorMeta.entry?.timestamp ?? null}
                 stale={motorMeta.stale}
                 strokeColor="var(--color-chart-5)"
                 badge={<SimBadge />}

@@ -20,6 +20,7 @@ import {
   ErrorBox,
   StaleBox,
 } from '../components/StateBox';
+import { formatStaleLabel } from '../lib/telemetryRates';
 
 const WEAK_SIGNAL_DBM = -75;
 
@@ -333,8 +334,8 @@ export function NetworkPage({ page, headingRef }) {
 
           <p className="border-t border-border pt-2 font-mono text-[11px] text-ink-muted">
             {netMeta.entry
-              ? `Reading: ${netMeta.stale ? 'Stale (> 2s)' : 'Fresh'} · ${formatAge(netMeta.ageMs)} (${formatTime(netMeta.entry.timestamp)}) · Fields that cannot be measured display Unavailable.`
-              : 'No Wi-Fi telemetry received yet. All unmeasured values display Unavailable.'}
+              ? `${netMeta.stale ? formatStaleLabel(netMeta.staleAfterMs) : 'Fresh'} · Last updated: ${formatTime(netMeta.entry.timestamp)} (${formatAge(netMeta.ageMs)}) · Unmeasured fields display Unavailable.`
+              : 'Last updated: Unknown · No Wi-Fi telemetry received yet.'}
           </p>
         </div>
 
@@ -370,6 +371,10 @@ export function NetworkPage({ page, headingRef }) {
             <Field label="Timeout Count" value={String(conn.timeoutCount)} />
             <Field label="Seq (Out / In)" value={`${conn.outSeq} / ${conn.inSeq}`} />
           </dl>
+
+          <p className="border-t border-border pt-2 font-mono text-[11px] text-ink-muted">
+            Last updated: {conn.lastMessageAt ? `${formatTime(conn.lastMessageAt)} (${formatAge(lastMsgAge)})` : 'Unknown'}
+          </p>
 
           <div className="flex flex-wrap gap-2 border-t border-border pt-3">
             <button

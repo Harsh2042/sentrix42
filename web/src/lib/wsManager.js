@@ -1,6 +1,21 @@
+import {
+  computeStaleAfterMs,
+  getStaleThresholdMs,
+  STALE_MIN_MS,
+  STREAM_STALE_AFTER_MS,
+  TELEMETRY_INTERVAL_MS,
+} from './telemetryRates.js';
+
 const PROTOCOL_VERSION = '1.0';
 const MAX_MESSAGE_BYTES = 4096;
 export const STALE_AFTER_MS = 2000;
+export {
+  computeStaleAfterMs,
+  getStaleThresholdMs,
+  STALE_MIN_MS,
+  STREAM_STALE_AFTER_MS,
+  TELEMETRY_INTERVAL_MS,
+};
 
 function getDefaultWsUrl() {
   if (import.meta.env.VITE_SERVER_WS_URL) {
@@ -135,6 +150,18 @@ class RoverWsManager {
       timeoutCount: 0,
       errorHistory: [], // newest first, max 30
       streams: createEmptyStreams(),
+      sensorSubUpdatedAt: {
+        ultrasonic: null,
+        ir: null,
+        gps: null,
+        temperature: null,
+      },
+      sensorSubMsgTs: {
+        ultrasonic: null,
+        ir: null,
+        gps: null,
+        temperature: null,
+      },
       lastGoodAt: createEmptyLastGood(),
       history: createEmptyHistory(),
       batterySession: createEmptyBatterySession(),
@@ -913,6 +940,33 @@ class RoverWsManager {
             }
           }
 
+          // Track independent sample times for ultrasonic (100 ms), IR (change + 1 s),
+          // GPS (1 s), and temperature (2 s) so a fast ultrasonic packet never masks a
+          // stalled temperature/GPS/IR reading.
+          const subTimes = msg.payload?.updated_at_ms;
+          const prevSubAt = this.state.sensorSubUpdatedAt;
+          const prevSubMsgTs = this.state.sensorSubMsgTs;
+          const nextSubAt = { ...prevSubAt };
+          const nextSubMsgTs = { ...prevSubMsgTs };
+          let tempRefreshed = false;
+          for (const key of ['ultrasonic', 'ir', 'gps', 'temperature']) {
+            const rawTs = subTimes?.[key];
+            if (typeof rawTs === 'number' && Number.isFinite(rawTs)) {
+              if (rawTs !== prevSubMsgTs[key]) {
+                nextSubMsgTs[key] = rawTs;
+                nextSubAt[key] = receivedAt;
+                if (key === 'temperature') tempRefreshed = true;
+              }
+            } else {
+              // Backward compatibility if an older firmware omits updated_at_ms.
+              nextSubMsgTs[key] = msg.timestamp;
+              nextSubAt[key] = receivedAt;
+              if (key === 'temperature') tempRefreshed = true;
+            }
+          }
+          extraPatch.sensorSubUpdatedAt = nextSubAt;
+          extraPatch.sensorSubMsgTs = nextSubMsgTs;
+
           nextHistory = {
             ...this.state.history,
             sensor: [
@@ -923,8 +977,8 @@ class RoverWsManager {
               },
             ].slice(-MAX_HISTORY_POINTS),
             temperature:
-              typeof envTemp === 'number' && Number.isFinite(envTemp)
-                ? [...this.state.history.temperature, { t: msg.timestamp, value: envTemp }].slice(-MAX_HISTORY_POINTS)
+              tempRefreshed && typeof envTemp === 'number' && Number.isFinite(envTemp)
+                ? [...this.state.history.temperature, { t: nextSubMsgTs.temperature ?? msg.timestamp, value: envTemp }].slice(-MAX_HISTORY_POINTS)
                 : this.state.history.temperature,
             irEvents: nextIrEvents,
           };

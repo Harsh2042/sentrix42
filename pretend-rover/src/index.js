@@ -66,6 +66,68 @@ let hasConnectedOnce = false;
 let outSeq = 0;
 let lastInSeq = 0;
 
+// Separate sample caches & timestamps matching configured telemetry cadences:
+// ultrasonic 100 ms | motors & encoders 200 ms | IR on change + 1 s |
+// battery, system, network, GPS 1 s | temperature 2 s | alerts & estop immediate.
+const sensorCache = {
+  ultrasonicDistanceM: null,
+  ultrasonicUpdatedAt: 0,
+  irDistanceM: 1,
+  irUpdatedAt: 0,
+  gps: null,
+  gpsUpdatedAt: 0,
+  envTempC: 26.4,
+  sysTempC: 36.5,
+  batTempC: 28.5,
+  motorLeftTempC: 32.1,
+  motorRightTempC: 31.9,
+  tempUpdatedAt: 0,
+};
+
+function refreshUltrasonicSample(now = Date.now()) {
+  sensorCache.ultrasonicDistanceM = simState.faults.brokenSensor
+    ? null
+    : Number((1.85 + Math.sin(now / 2500) * 0.25).toFixed(2));
+  sensorCache.ultrasonicUpdatedAt = now;
+}
+
+function refreshIrSample(now = Date.now()) {
+  sensorCache.irDistanceM = simState.faults.irTriggered ? 0 : 1;
+  sensorCache.irUpdatedAt = now;
+}
+
+function refreshGpsSample(now = Date.now()) {
+  sensorCache.gps = {
+    fix_type: '3d',
+    lat_deg: 28.6139,
+    lon_deg: 77.209,
+    alt_m: 216.0,
+    speed_mps: simState.speedPct > 0 ? Number((simState.speedPct * 0.01).toFixed(2)) : 0,
+    heading_deg: 142.0,
+    hdop: 1.2,
+    satellites: 8,
+    fix_age_ms: 220,
+  };
+  sensorCache.gpsUpdatedAt = now;
+}
+
+function refreshTempSamples(now = Date.now()) {
+  sensorCache.envTempC = Number((26.4 + Math.sin(now / 6000) * 0.8).toFixed(1));
+  sensorCache.sysTempC = Number((36.5 + Math.cos(now / 5000) * 1.2).toFixed(1));
+  sensorCache.batTempC = Number((28.5 + (simState.faults.lowBattery ? 3.5 : 0)).toFixed(1));
+  sensorCache.motorLeftTempC = 32.1;
+  sensorCache.motorRightTempC = 31.9;
+  sensorCache.tempUpdatedAt = now;
+}
+
+{
+  const initNow = Date.now();
+  refreshUltrasonicSample(initNow);
+  refreshIrSample(initNow);
+  refreshGpsSample(initNow);
+  refreshTempSamples(initNow);
+}
+
 function nextSeq() {
   outSeq += 1;
   return outSeq;
@@ -147,7 +209,7 @@ function buildSystemPayload() {
     restart_count: simState.restartCount,
     cpu_pct: Number((18 + Math.sin(now / 3000) * 6).toFixed(1)),
     memory_free_bytes: 184320,
-    temperature_c: Number((36.5 + Math.cos(now / 5000) * 1.2).toFixed(1)),
+    temperature_c: sensorCache.sysTempC,
     fw_version: '0.1.0-sim',
     last_reset_reason: 'power_on',
     clock_synced: true,
@@ -224,7 +286,7 @@ function buildBatteryPayload() {
     current_a: current,
     power_w: power,
     soc_pct: soc,
-    temp_c: Number((28.5 + (isLow ? 3.5 : 0)).toFixed(1)),
+    temp_c: sensorCache.batTempC,
     cell_count: null,
     low_voltage_warning: isLow,
     critical_voltage_cutoff: false,
@@ -285,7 +347,7 @@ function buildMotorsPayload() {
             ? Number((Math.abs(leftDuty) * 0.025).toFixed(2))
             : 0.05
           : null,
-        temp_c: simState.hasMotorTemp ? 32.1 : null,
+        temp_c: simState.hasMotorTemp ? sensorCache.motorLeftTempC : null,
         fault: simState.motorFault,
       },
       {
@@ -299,7 +361,7 @@ function buildMotorsPayload() {
             ? Number((Math.abs(rightDuty) * 0.025).toFixed(2))
             : 0.05
           : null,
-        temp_c: simState.hasMotorTemp ? 31.9 : null,
+        temp_c: simState.hasMotorTemp ? sensorCache.motorRightTempC : null,
         fault: 'none',
       },
     ],
@@ -320,7 +382,7 @@ function buildSensorsPayload() {
       {
         id: 'front_center',
         type: 'ultrasonic',
-        distance_m: broken ? null : Number((1.85 + Math.sin(now / 2500) * 0.25).toFixed(2)),
+        distance_m: broken ? null : sensorCache.ultrasonicDistanceM,
         min_range_m: 0.05,
         max_range_m: 4.0,
         valid: !broken,
@@ -330,7 +392,7 @@ function buildSensorsPayload() {
         id: 'front_ir_edge',
         type: 'ir',
         // On/off IR sensor encoded within docs/messages.md range_sensors schema: 0 = triggered, 1 = clear.
-        distance_m: simState.faults.irTriggered ? 0 : 1,
+        distance_m: sensorCache.irDistanceM,
         min_range_m: 0,
         max_range_m: 1,
         valid: true,
@@ -345,20 +407,16 @@ function buildSensorsPayload() {
       gyro_dps: { x: 0.0, y: 0.0, z: 0.0 },
       calibrated: true,
     },
-    gps: {
-      fix_type: '3d',
-      lat_deg: 28.6139,
-      lon_deg: 77.209,
-      alt_m: 216.0,
-      speed_mps: simState.speedPct > 0 ? Number((simState.speedPct * 0.01).toFixed(2)) : 0,
-      heading_deg: 142.0,
-      hdop: 1.2,
-      satellites: 8,
-      fix_age_ms: 220,
-    },
+    gps: sensorCache.gps,
     environment: {
-      temp_c: Number((26.4 + Math.sin(now / 6000) * 0.8).toFixed(1)),
+      temp_c: sensorCache.envTempC,
       humidity_pct: 47.0,
+    },
+    updated_at_ms: {
+      ultrasonic: sensorCache.ultrasonicUpdatedAt,
+      ir: sensorCache.irUpdatedAt,
+      gps: sensorCache.gpsUpdatedAt,
+      temperature: sensorCache.tempUpdatedAt,
     },
     error_code: broken ? 'SENSOR_FAULT' : null,
   };
@@ -738,6 +796,7 @@ function applyFaultChanges(next) {
 
   if (typeof next.brokenSensor === 'boolean' && next.brokenSensor !== simState.faults.brokenSensor) {
     simState.faults.brokenSensor = next.brokenSensor;
+    refreshUltrasonicSample(Date.now());
     console.log(`[SIMULATED] Broken sensor fault: ${next.brokenSensor ? 'ON' : 'OFF'}`);
     if (next.brokenSensor) {
       emitAlert({
@@ -941,6 +1000,7 @@ const server = http.createServer(async (req, res) => {
       }
       if (typeof body.irTriggered === 'boolean' && body.irTriggered !== simState.faults.irTriggered) {
         simState.faults.irTriggered = body.irTriggered;
+        refreshIrSample(Date.now());
         console.log(`[SIMULATED] IR obstacle sensor: ${body.irTriggered ? 'TRIGGERED' : 'CLEAR'}`);
         emitStream('sensors');
       }
@@ -1121,29 +1181,41 @@ const leaseInterval = setInterval(() => {
   }
 }, 50);
 
-// Periodic simulated telemetry at 1 Hz (motors at 5 Hz while moving).
+// Periodic simulated telemetry on a 100 ms base tick:
+// - ultrasonic: every 100 ms (tick % 1 === 0)
+// - motors & encoders: every 200 ms (tick % 2 === 0)
+// - IR (also immediate on change), GPS, battery, system, network (+ camera/ai sim): every 1000 ms (tick % 10 === 0)
+// - temperature: every 2000 ms (tick % 20 === 0)
+// - alerts and emergency stop: emitted immediately on event
 let tickCount = 0;
 const telemetryInterval = setInterval(() => {
   if (!activeSocket || activeSocket.readyState !== activeSocket.OPEN) return;
   if (simState.faults.lostConnection) return;
 
+  const now = Date.now();
   tickCount += 1;
-  const moving = simState.speedPct > 0 && simState.leaseExpiresAt > Date.now() && !simState.estopLatched;
 
-  if (moving || tickCount % 5 === 0) {
-    emitStream('motors');
+  if (tickCount % 20 === 0) {
+    refreshTempSamples(now);
   }
 
-  // Emit all periodic readings every 1000 ms (5 * 200 ms) so UI 2s staleness test stays crisp.
-  if (tickCount % 5 === 0) {
+  if (tickCount % 10 === 0) {
+    refreshIrSample(now);
+    refreshGpsSample(now);
     emitStream('system');
     emitStream('network');
     emitStream('battery');
-    emitStream('sensors');
     emitStream('camera');
     emitStream('ai');
   }
-}, 200);
+
+  if (tickCount % 2 === 0) {
+    emitStream('motors');
+  }
+
+  refreshUltrasonicSample(now);
+  emitStream('sensors');
+}, 100);
 
 // Optional interactive terminal shortcuts for quick fault testing.
 if (process.stdin.isTTY) {

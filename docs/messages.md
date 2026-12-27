@@ -500,18 +500,23 @@ All telemetry readings use the common envelope (Section 3) with `source: "rover"
 
 > **Illustrative numbers:** Numeric values in the JSON examples below are illustrative Phase 1 examples only, not specifications for the final hardware.
 
-### Summary of Reading Cadences
+### Summary of Reading Cadences & Stale Rules
 
-| Message Type | Normal Interval | Active/Degraded Interval | Event-Driven Trigger |
+> **Stale rule:** Mark data stale after **3 missed updates, but never sooner than `2000 ms`** (`stale_after_ms = max(2000, 3 × send_interval_ms)`). Drive command renewal (`control.move`: `100 ms`) and dead-man stop limit (`lease_ms`: `300 ms`) stay unchanged.
+
+| Data / Message Type | Send Interval | Stale After (`max(2000, 3 × interval)`) | Event-Driven Trigger |
 | --- | --- | --- | --- |
-| `telemetry.system` | `1000 ms` (1 Hz) | `1000 ms` (1 Hz) | State, mode, or E-stop change |
-| `telemetry.network` | `2000 ms` (0.5 Hz) | `1000 ms` (1 Hz) when degraded | Link state change |
-| `telemetry.battery` | `1000 ms` (1 Hz) | `1000 ms` (1 Hz) | Threshold crossing (`ok`/`low`/`critical`/`fault`) |
-| `telemetry.motors` | `1000 ms` (1 Hz) when idle | `200 ms` (5 Hz) while moving | Motor/driver fault or E-stop cut |
-| `telemetry.sensors` | `1000 ms` (1 Hz) in `standby` | `500 ms` (2 Hz) in `manual`/`autonomous`; GPS `1 Hz` | Obstacle threshold crossing or fault |
-| `telemetry.camera` | `5000 ms` (0.2 Hz) when idle | `1000 ms` (1 Hz) when streaming | Stream start/stop/error |
-| `telemetry.ai` | `5000 ms` (0.2 Hz) when idle | `500 ms` (2 Hz) when active | Fault or high-priority detection change |
-| `telemetry.alerts` | Event-driven (no idle flood) | Immediate on raise/update/clear | Snapshot on `telemetry.request` |
+| `telemetry.motors` (incl. encoders) | `200 ms` (5 Hz) | `2000 ms` | Motor/driver fault or E-stop cut |
+| `ultrasonic` (in `telemetry.sensors`) | `100 ms` (10 Hz) | `2000 ms` | Obstacle threshold crossing or fault |
+| `IR` (in `telemetry.sensors`) | `1000 ms` (1 Hz) + on change | `3000 ms` | Immediate on state change |
+| `telemetry.battery` | `1000 ms` (1 Hz) | `3000 ms` | Threshold crossing (`ok`/`low`/`critical`/`fault`) |
+| `telemetry.system` | `1000 ms` (1 Hz) | `3000 ms` | State, mode, or E-stop change |
+| `telemetry.network` | `1000 ms` (1 Hz) | `3000 ms` | Link state change |
+| `GPS` (in `telemetry.sensors`) | `1000 ms` (1 Hz) | `3000 ms` | Fix state change |
+| `temperature` (`sensors.environment`, `system`, `battery`, `motors`) | `2000 ms` (0.5 Hz) | `6000 ms` | Thermal fault / warning |
+| `telemetry.camera` *(unchanged)* | `5000 ms` idle / `1000 ms` streaming | `3000 ms` (streaming) | Stream start/stop/error |
+| `telemetry.ai` *(unchanged)* | `5000 ms` idle / `500 ms` active | `2000 ms` (active) | Fault or high-priority detection change |
+| `telemetry.alerts` & `control.estop` | Immediate | Never timer-stale | Immediate on raise/update/clear/trigger |
 
 ---
 
@@ -520,7 +525,7 @@ All telemetry readings use the common envelope (Section 3) with `source: "rover"
 Overall rover health, mode, E-stop flags, lease status, uptime, and controller resource metrics.
 
 - **Direction:** `rover → server → web_app`
-- **How often it is sent:** Every `1000 ms` (`1 Hz`), immediately on mode/state/E-stop change, and on `telemetry.request`.
+- **How often it is sent:** Every `1000 ms` (`1 Hz`), immediately on mode/state/E-stop change, and on `telemetry.request`. (Stale after `3000 ms`; `temperature_c` refreshes every `2000 ms`.)
 
 #### Example
 
@@ -580,7 +585,7 @@ Overall rover health, mode, E-stop flags, lease status, uptime, and controller r
 Link quality, latency, packet loss, and traffic metrics. Contains **no** Wi-Fi passwords, PSKs, tokens, or auth headers.
 
 - **Direction:** `rover → server → web_app` (and `server → web_app` for client-to-server link view when applicable)
-- **How often it is sent:** Every `2000 ms` (`0.5 Hz`) normally, `1000 ms` (`1 Hz`) while `degraded` or `reconnecting`, immediately on `link_state` change, and on `telemetry.request`.
+- **How often it is sent:** Every `1000 ms` (`1 Hz`), immediately on `link_state` change, and on `telemetry.request`. (Stale after `3000 ms`.)
 
 #### Example
 
@@ -637,7 +642,7 @@ Link quality, latency, packet loss, and traffic metrics. Contains **no** Wi-Fi p
 Main battery pack voltage, current, power, state of charge, temperature, and cutoff warning flags. Exact chemistry, cell count, and low/critical voltage cutoffs are `TBD` in [parts-list.md](./parts-list.md).
 
 - **Direction:** `rover → server → web_app`
-- **How often it is sent:** Every `1000 ms` (`1 Hz`), immediately on `status` change (`ok` ↔ `low` ↔ `critical` ↔ `fault`), and on `telemetry.request`.
+- **How often it is sent:** Every `1000 ms` (`1 Hz`), immediately on `status` change (`ok` ↔ `low` ↔ `critical` ↔ `fault`), and on `telemetry.request`. (Stale after `3000 ms`; `temp_c` refreshes every `2000 ms`.)
 
 #### Example
 
@@ -691,7 +696,7 @@ Main battery pack voltage, current, power, state of charge, temperature, and cut
 Drive enable state, commanded output, brake status, and per-channel motor/encoder telemetry. Channel count (`2` vs `4`, etc.) is `TBD` pending chassis selection.
 
 - **Direction:** `rover → server → web_app`
-- **How often it is sent:** Every `200 ms` (`5 Hz`) while moving (`active_lease_remaining_ms > 0` or any channel non-zero), `1000 ms` (`1 Hz`) while idle/stopped, immediately on motor fault or E-stop cut, and on `telemetry.request`.
+- **How often it is sent:** Every `200 ms` (`5 Hz`) continuously (motors and encoders), immediately on motor fault or E-stop cut, and on `telemetry.request`. (Stale after `2000 ms` — `max(2000, 3 × 200)`; `temp_c` refreshes every `2000 ms`.)
 
 #### Example
 
@@ -767,7 +772,7 @@ Drive enable state, commanded output, brake status, and per-channel motor/encode
 Range/obstacle sensors, IMU, GPS/GNSS, and optional environment readings. Exact sensor models are `TBD` in [parts-list.md](./parts-list.md); unsupported subsystems serialize as `null`.
 
 - **Direction:** `rover → server → web_app`
-- **How often it is sent:** Every `500 ms` (`2 Hz`) in `manual`/`autonomous`, `1000 ms` (`1 Hz`) in `standby` (GPS field updates at `1 Hz` unless faster receiver selected), immediately on obstacle proximity warning or sensor fault, and on `telemetry.request`.
+- **How often it is sent:** `telemetry.sensors` emits every `100 ms` (`10 Hz`) to carry fresh `ultrasonic` readings (`stale > 2000 ms`); `IR` refreshes on state change **and** every `1000 ms` (`stale > 3000 ms`); `GPS` refreshes every `1000 ms` (`stale > 3000 ms`); `environment.temp_c` refreshes every `2000 ms` (`stale > 6000 ms`). Also emitted immediately on IR change, obstacle proximity warning, or sensor fault, and on `telemetry.request`.
 
 #### Example
 
@@ -850,6 +855,7 @@ Range/obstacle sensors, IMU, GPS/GNSS, and optional environment readings. Exact 
 | `gps.fix_age_ms` | integer \| null | `>= 0` | `ms` |
 | `environment.temp_c` | number \| null | `-40` to `125` | `°C` |
 | `environment.humidity_pct` | number \| null | `0` to `100` | `%` |
+| `updated_at_ms` | object \| null | Optional per-sub-sensor sample timestamps: `{ ultrasonic, ir, gps, temperature }` (UTC Unix `ms`, or `null`). Lets receivers detect stale slower sensors even while `ultrasonic` updates every `100 ms`. | `ms` |
 | `error_code` | string \| null | `null` or registry code | — |
 
 #### Error Codes
