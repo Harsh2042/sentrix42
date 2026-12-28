@@ -75,15 +75,23 @@ const MODE_DEFS = [
   },
 ];
 
-function formatTime(epochMs) {
+function formatLocalTime(epochMs) {
   if (epochMs == null) return 'Unknown';
-  return new Date(epochMs).toLocaleString();
+  return new Date(epochMs).toLocaleString([], {
+    year: 'numeric',
+    month: 'short',
+    day: '2-digit',
+    hour12: false,
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+  });
 }
 
 function SimBadge() {
   if (!IS_SIMULATED) return null;
   return (
-    <span className="inline-flex items-center rounded border border-stale-border bg-stale-bg px-1.5 py-0.5 text-[11px] font-bold uppercase tracking-wide text-stale-ink">
+    <span className="sx-badge-lavender inline-flex items-center px-2.5 py-0.5 text-[12px] font-semibold">
       Simulated
     </span>
   );
@@ -218,10 +226,10 @@ export function OperatingModesPage({ page, headingRef, onNavigate }) {
   return (
     <div className="mx-auto max-w-7xl space-y-6">
       {/* Header */}
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-4">
+      <div className="flex flex-wrap items-center justify-between gap-4 border-b border-border pb-4">
         <div className="flex items-center gap-3">
           <div
-            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-border bg-surface text-accent"
+            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-border bg-surface text-accent shadow-[0_2px_10px_rgb(23_19_16_/_0.04)]"
             aria-hidden="true"
           >
             <Icon className="h-5 w-5" />
@@ -231,13 +239,13 @@ export function OperatingModesPage({ page, headingRef, onNavigate }) {
               <h1
                 ref={headingRef}
                 tabIndex={-1}
-                className="text-2xl font-bold tracking-tight text-ink focus:outline-none"
+                className="font-display text-[28px] font-bold leading-tight tracking-tight text-ink focus:outline-none"
               >
                 {page.title}
               </h1>
               <SimBadge />
             </div>
-            <p className="text-sm text-ink-muted">
+            <p className="text-[15px] text-ink-muted">
               Starts in Standby. The rover checks every mode change.
             </p>
           </div>
@@ -247,32 +255,32 @@ export function OperatingModesPage({ page, headingRef, onNavigate }) {
       {/* Current Mode Hero + Ownership shortcut */}
       <section className="grid grid-cols-1 gap-4 lg:grid-cols-3">
         <div
-          className={`rounded-lg border-2 p-5 lg:col-span-2 ${
+          className={`rounded-2xl p-6 lg:col-span-2 ${
             emergencyLatched
-              ? 'border-danger-solid-active bg-danger-solid text-on-solid'
+              ? 'border-2 border-danger-solid bg-danger-solid text-on-solid shadow-[0_2px_10px_rgb(23_19_16_/_0.08)]'
               : sysMeta.stale
-                ? 'border-stale-border bg-stale-bg text-stale-ink'
-                : 'border-accent bg-surface text-ink'
+                ? 'border-2 border-stale-border bg-stale-bg text-stale-ink shadow-[0_2px_10px_rgb(23_19_16_/_0.04)]'
+                : 'sx-card-purple text-ink'
           }`}
         >
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <p className="text-xs font-bold uppercase tracking-wide opacity-80">
+            <p className={`text-[12px] font-semibold uppercase tracking-[0.08em] ${emergencyLatched ? 'text-on-solid/90' : 'text-ink-muted'}`}>
               Current Mode
             </p>
             {!emergencyLatched && <SimBadge />}
           </div>
-          <p className="mt-1 text-3xl font-extrabold tracking-tight">
+          <p className="font-display mt-2 text-[40px] font-bold leading-none tracking-tight">
             {currentModeId ? formatModeName(currentModeId) : 'Unknown'}
             {sysMeta.stale && !emergencyLatched ? ' (Stale)' : ''}
           </p>
-          <p className="mt-1 text-sm opacity-90">
+          <p className="mt-2 text-[15px] opacity-90">
             {MODE_DEFS.find((m) => m.id === currentModeId)?.summary ||
-              'Waiting for rover telemetry.'}
+              'Waiting for rover status.'}
           </p>
         </div>
 
-        <div className="rounded-lg border border-border bg-surface p-5 space-y-3">
-          <div className="flex items-center gap-2 text-sm font-bold text-ink">
+        <div className="sx-card p-6 space-y-3">
+          <div className="flex items-center gap-2 text-[15px] font-semibold text-ink">
             {controlStatus.isOwner ? (
               <LockOpen className="h-4 w-4 text-accent" aria-hidden="true" />
             ) : (
@@ -280,9 +288,9 @@ export function OperatingModesPage({ page, headingRef, onNavigate }) {
             )}
             <span>Control Ownership</span>
           </div>
-          <p className="text-xs text-ink-muted">
+          <p className="text-[14px] text-ink-muted">
             Owner:{' '}
-            <strong className="font-mono text-ink">
+            <strong className="text-ink">
               {controlStatus.owner
                 ? `${controlStatus.owner.username} (${controlStatus.owner.role})`
                 : 'None'}
@@ -292,15 +300,15 @@ export function OperatingModesPage({ page, headingRef, onNavigate }) {
             <button
               type="button"
               onClick={handleTakeControl}
-              className="inline-flex min-h-9 items-center gap-1.5 rounded-md bg-accent px-3 py-1.5 text-xs font-semibold text-on-solid hover:bg-accent-hover cursor-pointer"
+              className="sx-btn-primary sx-btn-compact min-h-11 gap-2 px-5 text-[14px]"
             >
-              <UserCheck className="h-3.5 w-3.5" aria-hidden="true" />
+              <UserCheck className="h-4 w-4" aria-hidden="true" />
               Take Control
             </button>
           )}
           {!canRoleControl && (
-            <p className="text-xs font-medium text-ink-muted">
-              Role {user?.role} can view modes and trigger Emergency only.
+            <p className="text-[13px] text-ink-muted">
+              Role {user?.role} can view modes and press Emergency Stop only.
             </p>
           )}
         </div>
@@ -310,13 +318,13 @@ export function OperatingModesPage({ page, headingRef, onNavigate }) {
       {lastRejection && (
         <ErrorBox
           title={`Mode change to ${lastRejection.mode} rejected`}
-          description={`${lastRejection.errorCode}${lastRejection.source ? ` (${lastRejection.source})` : ''}: ${lastRejection.message}`}
+          description={`${lastRejection.message}${lastRejection.source ? ` (checked by ${lastRejection.source})` : ''}`}
         />
       )}
 
       {/* All 6 Mode Cards */}
       <section aria-labelledby="modes-grid-heading" className="space-y-3">
-        <h2 id="modes-grid-heading" className="text-lg font-semibold text-ink">
+        <h2 id="modes-grid-heading" className="sx-section-label">
           Operating Modes
         </h2>
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
@@ -339,38 +347,38 @@ export function OperatingModesPage({ page, headingRef, onNavigate }) {
             return (
               <div
                 key={mode.id}
-                className={`flex flex-col justify-between rounded-lg border-2 p-4 space-y-4 ${
+                className={`flex flex-col justify-between p-6 space-y-4 ${
                   isFuture
-                    ? 'border-dashed border-border-strong bg-canvas text-ink-muted'
+                    ? 'rounded-2xl border-2 border-dashed border-border-strong bg-unavailable-bg text-ink-muted'
                     : isActive
                       ? isEmergency
-                        ? 'border-danger-solid-active bg-danger-bg-soft text-ink'
-                        : 'border-accent bg-loading-bg text-ink'
-                      : 'border-border bg-surface text-ink'
+                        ? 'rounded-2xl border-2 border-danger-solid bg-danger-bg-soft text-ink shadow-[0_2px_10px_rgb(23_19_16_/_0.04)]'
+                        : 'sx-card-purple border-2 border-accent text-ink'
+                      : 'sx-card text-ink'
                 }`}
               >
                 <div className="space-y-2">
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <h3 className="flex items-center gap-2 text-base font-bold text-ink">
-                      <ModeIcon className="h-5 w-5 shrink-0" aria-hidden="true" />
+                    <h3 className="font-display flex items-center gap-2 text-[22px] font-bold text-ink">
+                      <ModeIcon className={`h-5 w-5 shrink-0 ${isEmergency ? 'text-danger-ink-strong' : 'text-accent'}`} aria-hidden="true" />
                       {mode.label}
                     </h3>
                     <div className="flex items-center gap-1.5">
                       {isFuture && (
-                        <span className="rounded border border-border-strong bg-surface px-1.5 py-0.5 text-[11px] font-bold uppercase text-ink-muted">
+                        <span className="sx-badge-offline px-2.5 py-0.5 text-[12px] font-semibold">
                           Future · Off
                         </span>
                       )}
                       {isActive && (
-                        <span className="rounded border border-accent bg-accent px-1.5 py-0.5 text-[11px] font-bold uppercase text-on-solid">
+                        <span className={`${isEmergency ? 'rounded-full bg-danger-solid text-on-solid' : 'sx-badge-live'} px-2.5 py-0.5 text-[12px] font-semibold`}>
                           Active
                         </span>
                       )}
                     </div>
                   </div>
-                  <p className="text-sm leading-relaxed text-ink-muted">{mode.summary}</p>
-                  <p className="text-xs font-semibold text-ink">
-                    Movement: <span className="font-mono">{mode.movement}</span>
+                  <p className="text-[14px] leading-relaxed text-ink-muted">{mode.summary}</p>
+                  <p className="text-[13px] font-semibold text-ink">
+                    Movement: <span className="font-normal text-ink-muted">{mode.movement}</span>
                   </p>
                 </div>
 
@@ -404,14 +412,14 @@ export function OperatingModesPage({ page, headingRef, onNavigate }) {
                     }
                     handleSelectMode(mode);
                   }}
-                  className={`inline-flex min-h-10 w-full items-center justify-center rounded-md px-3 py-2 text-sm font-bold cursor-pointer disabled:cursor-not-allowed disabled:opacity-55 ${
+                  className={`inline-flex min-h-11 w-full items-center justify-center rounded-full px-5 py-2.5 text-[15px] font-semibold cursor-pointer disabled:cursor-not-allowed disabled:opacity-55 ${
                     isEmergency
-                      ? 'touch-none border-2 border-danger-border-strong bg-danger-solid text-on-solid hover:bg-danger-solid-hover'
+                      ? 'touch-none bg-danger-solid text-on-solid hover:bg-danger-solid-hover'
                       : isFuture
                         ? 'border border-border-strong bg-surface text-ink-muted'
                         : isActive
-                          ? 'border border-accent bg-surface text-accent'
-                          : 'bg-accent text-on-solid hover:bg-accent-hover'
+                          ? 'bg-soft-purple text-accent'
+                          : 'sx-btn-primary'
                   }`}
                 >
                   {isFuture
@@ -436,7 +444,7 @@ export function OperatingModesPage({ page, headingRef, onNavigate }) {
       {(currentModeId === 'monitoring' || currentModeId === 'assisted') && (
         <section className="space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 className="text-lg font-semibold text-ink">
+            <h2 className="font-display text-[22px] font-bold text-ink">
               {currentModeId === 'monitoring'
                 ? 'Monitoring View — Camera & Sensors (No Movement)'
                 : 'Assisted View — Sensors & AI (Operator Still Drives)'}
@@ -445,9 +453,9 @@ export function OperatingModesPage({ page, headingRef, onNavigate }) {
               <button
                 type="button"
                 onClick={() => onNavigate('robot-control')}
-                className="inline-flex min-h-9 items-center gap-1.5 rounded-md bg-accent px-3 py-1.5 text-xs font-semibold text-on-solid hover:bg-accent-hover cursor-pointer"
+                className="sx-btn-primary sx-btn-compact min-h-11 gap-2 px-5 text-[14px]"
               >
-                <Gamepad2 className="h-3.5 w-3.5" aria-hidden="true" />
+                <Gamepad2 className="h-4 w-4" aria-hidden="true" />
                 Open Robot Control
               </button>
             )}
@@ -459,25 +467,25 @@ export function OperatingModesPage({ page, headingRef, onNavigate }) {
                 cameraMeta.stale ? (
                   <StaleBox
                     compact
-                    title="Camera Metadata (Simulated)"
-                    lastUpdated={formatTime(cameraMeta.entry.timestamp)}
+                    title="Camera Details (Simulated)"
+                    lastUpdated={formatLocalTime(cameraMeta.entry.timestamp)}
                   />
                 ) : (
-                  <div className="rounded-lg border border-border bg-surface p-4 space-y-2">
+                  <div className="sx-card p-5 space-y-2">
                     <div className="flex items-center justify-between">
-                      <h3 className="flex items-center gap-1.5 text-sm font-bold text-ink">
+                      <h3 className="flex items-center gap-2 text-[15px] font-semibold text-ink">
                         <Camera className="h-4 w-4 text-accent" aria-hidden="true" />
-                        Camera Metadata
+                        Camera Details
                       </h3>
                       <SimBadge />
                     </div>
-                    <p className="font-mono text-xs text-ink">
-                      {cameraMeta.entry.data.status} · {cameraMeta.entry.data.width_px}×{cameraMeta.entry.data.height_px} @ {cameraMeta.entry.data.fps} fps ({cameraMeta.entry.data.stream_protocol})
+                    <p className="text-[14px] text-ink tabular-nums">
+                      {cameraMeta.entry.data.status || 'Unknown'} · {cameraMeta.entry.data.width_px ?? 'Unavailable'}×{cameraMeta.entry.data.height_px ?? 'Unavailable'} @ {cameraMeta.entry.data.fps ?? 'Unavailable'} FPS
                     </p>
                   </div>
                 )
               ) : (
-                <UnavailableBox compact title="Camera Metadata" description="Unknown" />
+                <UnavailableBox compact title="Camera Details" description="Unknown" />
               )
             )}
 
@@ -486,25 +494,25 @@ export function OperatingModesPage({ page, headingRef, onNavigate }) {
                 <StaleBox
                   compact
                   title="Sensors (Simulated)"
-                  lastUpdated={formatTime(sensorMeta.entry.timestamp)}
+                  lastUpdated={formatLocalTime(sensorMeta.entry.timestamp)}
                 />
               ) : sensorMeta.entry.data.status === 'fault' ? (
                 <ErrorBox
                   compact
                   title="Sensors (Simulated)"
-                  description={`Sensor fault: ${sensorMeta.entry.data.error_code || 'SENSOR_FAULT'}`}
+                  description="Sensor fault reported by the rover."
                 />
               ) : (
-                <div className="rounded-lg border border-border bg-surface p-4 space-y-2">
+                <div className="sx-card p-5 space-y-2">
                   <div className="flex items-center justify-between">
-                    <h3 className="flex items-center gap-1.5 text-sm font-bold text-ink">
+                    <h3 className="flex items-center gap-2 text-[15px] font-semibold text-ink">
                       <Radar className="h-4 w-4 text-accent" aria-hidden="true" />
                       Sensors
                     </h3>
                     <SimBadge />
                   </div>
-                  <p className="font-mono text-xs text-ink">
-                    Status: {sensorMeta.entry.data.status} · Range:{' '}
+                  <p className="text-[14px] text-ink tabular-nums">
+                    Status: {sensorMeta.entry.data.status || 'Unknown'} · Range:{' '}
                     {sensorMeta.entry.data.range_sensors?.[0]?.distance_m != null
                       ? `${sensorMeta.entry.data.range_sensors[0].distance_m} m`
                       : 'Unknown'}{' '}
@@ -522,19 +530,19 @@ export function OperatingModesPage({ page, headingRef, onNavigate }) {
                   <StaleBox
                     compact
                     title="AI Information (Simulated)"
-                    lastUpdated={formatTime(aiMeta.entry.timestamp)}
+                    lastUpdated={formatLocalTime(aiMeta.entry.timestamp)}
                   />
                 ) : (
-                  <div className="rounded-lg border border-border bg-surface p-4 space-y-2">
+                  <div className="sx-card p-5 space-y-2">
                     <div className="flex items-center justify-between">
-                      <h3 className="flex items-center gap-1.5 text-sm font-bold text-ink">
+                      <h3 className="flex items-center gap-2 text-[15px] font-semibold text-ink">
                         <BrainCircuit className="h-4 w-4 text-accent" aria-hidden="true" />
                         AI Information
                       </h3>
                       <SimBadge />
                     </div>
-                    <p className="font-mono text-xs text-ink">
-                      {aiMeta.entry.data.model_name} · {aiMeta.entry.data.status} · Detections: {aiMeta.entry.data.detections_count} ({aiMeta.entry.data.detections?.[0]?.label ?? 'None'})
+                    <p className="text-[14px] text-ink">
+                      {aiMeta.entry.data.model_name || 'AI model'} · {aiMeta.entry.data.status || 'Unknown'} · Detections: {aiMeta.entry.data.detections_count ?? 'Unavailable'} ({aiMeta.entry.data.detections?.[0]?.label ?? 'None'})
                     </p>
                   </div>
                 )
@@ -547,17 +555,17 @@ export function OperatingModesPage({ page, headingRef, onNavigate }) {
       )}
 
       {/* Mode Change History */}
-      <section aria-labelledby="history-heading" className="rounded-lg border border-border bg-surface p-4 space-y-3">
+      <section aria-labelledby="history-heading" className="sx-card p-6 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 id="history-heading" className="text-lg font-semibold text-ink">
+          <h2 id="history-heading" className="font-display text-[22px] font-bold text-ink">
             Mode Change History
           </h2>
           <button
             type="button"
             onClick={fetchData}
-            className="inline-flex min-h-9 items-center gap-1.5 rounded-md border border-border-strong bg-surface px-3 py-1.5 text-xs font-semibold text-ink hover:bg-surface-subtle cursor-pointer"
+            className="sx-btn-secondary sx-btn-compact min-h-11 gap-2 px-4 text-[14px]"
           >
-            <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+            <RefreshCw className="h-4 w-4" aria-hidden="true" />
             Refresh
           </button>
         </div>
@@ -575,43 +583,41 @@ export function OperatingModesPage({ page, headingRef, onNavigate }) {
         )}
         {historyState === 'ready' && history.length > 0 && (
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[720px] border-collapse text-left text-xs">
+            <table className="w-full min-w-[700px] border-collapse text-left text-[13px]">
               <thead>
-                <tr className="border-b border-border text-ink-muted">
-                  <th className="py-2 pr-3 font-semibold">Timestamp</th>
-                  <th className="py-2 pr-3 font-semibold">User</th>
-                  <th className="py-2 pr-3 font-semibold">Transition</th>
-                  <th className="py-2 pr-3 font-semibold">Status</th>
-                  <th className="py-2 pr-3 font-semibold">Checked By</th>
-                  <th className="py-2 pr-3 font-semibold">Code</th>
-                  <th className="py-2 font-semibold">Reason / Why Rejected</th>
+                <tr className="border-b border-border text-[12px] uppercase tracking-[0.06em] text-ink-muted">
+                  <th className="py-2.5 pr-3 font-semibold">Time</th>
+                  <th className="py-2.5 pr-3 font-semibold">User</th>
+                  <th className="py-2.5 pr-3 font-semibold">Transition</th>
+                  <th className="py-2.5 pr-3 font-semibold">Status</th>
+                  <th className="py-2.5 pr-3 font-semibold">Checked By</th>
+                  <th className="py-2.5 font-semibold">Reason / Why Rejected</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-border font-mono">
+              <tbody className="divide-y divide-border">
                 {history.map((entry) => (
                   <tr key={entry.id}>
-                    <td className="py-2 pr-3 text-ink">{formatTime(entry.epochMs)}</td>
-                    <td className="py-2 pr-3 text-ink">
+                    <td className="py-2.5 pr-3 text-ink-muted tabular-nums whitespace-nowrap">{formatLocalTime(entry.epochMs)}</td>
+                    <td className="py-2.5 pr-3 text-ink">
                       {entry.username || '—'}
                       {entry.role ? ` (${entry.role})` : ''}
                     </td>
-                    <td className="py-2 pr-3 text-ink">
+                    <td className="py-2.5 pr-3 font-medium text-ink">
                       {formatModeName(entry.fromMode)} → {formatModeName(entry.toMode)}
                     </td>
-                    <td className="py-2 pr-3">
+                    <td className="py-2.5 pr-3">
                       <span
-                        className={`inline-flex rounded border px-1.5 py-0.5 font-bold uppercase ${
+                        className={`inline-flex rounded-full px-2.5 py-0.5 text-[12px] font-semibold ${
                           entry.status === 'accepted'
-                            ? 'border-accent bg-loading-bg text-loading-ink'
-                            : 'border-error-border bg-error-bg text-error-ink'
+                            ? 'sx-badge-live'
+                            : 'border border-danger-solid bg-error-bg text-danger-ink-strong'
                         }`}
                       >
-                        {entry.status}
+                        {entry.status === 'accepted' ? 'Accepted' : 'Rejected'}
                       </span>
                     </td>
-                    <td className="py-2 pr-3 text-ink-muted">{entry.source}</td>
-                    <td className="py-2 pr-3 text-ink-muted">{entry.errorCode ?? '—'}</td>
-                    <td className="py-2 font-sans text-ink">{entry.reason ?? '—'}</td>
+                    <td className="py-2.5 pr-3 text-ink-muted capitalize">{entry.source}</td>
+                    <td className="py-2.5 text-ink">{entry.reason ?? '—'}</td>
                   </tr>
                 ))}
               </tbody>

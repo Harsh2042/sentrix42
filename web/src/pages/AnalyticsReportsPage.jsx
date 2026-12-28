@@ -9,11 +9,24 @@ import {
   UnavailableBox,
 } from '../components/StateBox';
 
-function formatUtcRange(range) {
+function formatLocalDateTime(isoOrMs) {
+  if (!isoOrMs) return 'Unknown';
+  const d = new Date(isoOrMs);
+  if (Number.isNaN(d.getTime())) return 'Unknown';
+  return d.toLocaleString([], {
+    year: 'numeric',
+    month: 'short',
+    day: '2-digit',
+    hour12: false,
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+  });
+}
+
+function formatLocalRange(range) {
   if (!range?.fromUtc || !range?.toUtc) return 'No stored samples';
-  const a = range.fromUtc.replace('T', ' ').slice(0, 19);
-  const b = range.toUtc.replace('T', ' ').slice(0, 19);
-  return `${a} – ${b} UTC`;
+  return `${formatLocalDateTime(range.fromUtc)} – ${formatLocalDateTime(range.toUtc)}`;
 }
 
 function formatDuration(ms) {
@@ -99,21 +112,21 @@ function StoredSeriesChart({
   };
 
   return (
-    <section className="flex flex-col justify-between rounded-xl border border-border bg-surface p-4 space-y-2">
+    <section className="sx-card flex flex-col justify-between p-5 space-y-3">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div>
-          <h3 className="text-sm font-bold text-ink">
-            {title} <span className="font-mono text-xs font-normal text-ink-muted">({unit})</span>
+          <h3 className="font-display text-[18px] font-bold text-ink">
+            {title} <span className="font-sans text-[13px] font-normal text-ink-muted">({unit})</span>
           </h3>
-          <p className="text-[11px] text-ink-muted">
-            Source: <span className="font-medium text-ink">{sourceLabel}</span>
+          <p className="text-[12px] text-ink-muted">
+            Source: <span className="font-semibold text-ink">{sourceLabel}</span>
           </p>
         </div>
-        <div className="flex flex-wrap gap-2 text-[11px]">
+        <div className="flex flex-wrap gap-2 text-[12px]">
           {seriesConfigs.map((s) => (
-            <span key={s.key} className="inline-flex items-center gap-1 font-medium text-ink-muted">
+            <span key={s.key} className="inline-flex items-center gap-1.5 font-medium text-ink-muted">
               <span
-                className="inline-block h-2.5 w-2.5 rounded-sm"
+                className="inline-block h-2.5 w-2.5 rounded-full"
                 style={{ backgroundColor: s.color }}
                 aria-hidden="true"
               />
@@ -124,7 +137,7 @@ function StoredSeriesChart({
       </div>
 
       {!hasData ? (
-        <div className="flex h-36 items-center justify-center rounded-lg border border-dashed border-unavailable-border bg-unavailable-bg text-sm font-semibold text-unavailable-ink">
+        <div className="flex h-36 items-center justify-center rounded-xl border border-dashed border-border-strong bg-unavailable-bg text-[14px] font-medium text-ink-muted">
           Unavailable — no stored samples
         </div>
       ) : (
@@ -144,7 +157,7 @@ function StoredSeriesChart({
                   y1={y}
                   x2={W - PAD_R}
                   y2={y}
-                  stroke="var(--color-chart-grid)"
+                  stroke="var(--color-border)"
                   strokeDasharray="3 3"
                 />
                 <text
@@ -152,7 +165,6 @@ function StoredSeriesChart({
                   y={y + 3}
                   textAnchor="end"
                   fontSize="10"
-                  fontFamily="monospace"
                   fill="var(--color-ink-muted)"
                 >
                   {val.toFixed(1)}
@@ -170,7 +182,7 @@ function StoredSeriesChart({
                   d={pathD}
                   fill="none"
                   stroke={s.color}
-                  strokeWidth="2"
+                  strokeWidth="2.5"
                 />
                 {points.length <= 25 &&
                   points.map((pt, idx) => {
@@ -181,7 +193,7 @@ function StoredSeriesChart({
                         key={`${s.key}-${idx}`}
                         cx={xOf(idx)}
                         cy={yOf(v)}
-                        r="2.5"
+                        r="3"
                         fill={s.color}
                       />
                     );
@@ -193,8 +205,7 @@ function StoredSeriesChart({
           <text
             x={PAD_L}
             y={H - 6}
-            fontSize="9"
-            fontFamily="monospace"
+            fontSize="10"
             fill="var(--color-ink-muted)"
           >
             {points.length} stored point(s) · gaps = missing data
@@ -202,8 +213,8 @@ function StoredSeriesChart({
         </svg>
       )}
 
-      <p className="border-t border-border pt-1.5 font-mono text-[11px] text-ink-muted">
-        Time range: {formatUtcRange(timeRange)} · Units: {unit}
+      <p className="border-t border-border pt-2 text-[12px] text-ink-muted tabular-nums">
+        Time range: {formatLocalRange(timeRange)} · Units: {unit}
       </p>
     </section>
   );
@@ -294,25 +305,25 @@ export function AnalyticsReportsPage({ page, headingRef }) {
     return (
       <div className="mx-auto max-w-5xl space-y-6">
         <header className="flex items-start gap-3 border-b border-border pb-4">
-          <div className="mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-border bg-surface text-accent">
+          <div className="mt-0.5 flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-border bg-surface text-accent shadow-[0_2px_10px_rgb(23_19_16_/_0.04)]">
             <Icon className="h-5 w-5" aria-hidden="true" />
           </div>
           <div>
             <h1
               ref={headingRef}
               tabIndex={-1}
-              className="text-2xl font-bold tracking-tight text-ink focus:outline-none"
+              className="font-display text-[28px] font-bold leading-tight tracking-tight text-ink focus:outline-none"
             >
               {page.title}
             </h1>
-            <p className="mt-1 text-sm text-ink-muted">
+            <p className="mt-1 text-[15px] text-ink-muted">
               Historical charts, totals, mission reports, system health reports, CSV export, and printable PDF view.
             </p>
           </div>
         </header>
         <UnavailableBox
           title="Not available in demo"
-          description="Not available in demo. Analytics & Reports require stored SQLite server history."
+          description="Not available in demo. Analytics & Reports require stored local server history."
         />
       </div>
     );
@@ -321,17 +332,15 @@ export function AnalyticsReportsPage({ page, headingRef }) {
   const roverSeries = report?.series?.rover || [];
   const aiSeries = report?.series?.ai || [];
   const isSim = sourceMode === 'simulated';
-  const roverSourceLabel = report?.sourceLabel || (isSim ? 'pretend-rover (Simulated)' : 'Real rover hardware');
-  const aiSourceLabel = report?.aiSourceLabel || 'ai/detector.py (Real local detector)';
-  const lastUpdatedText = lastUpdatedAt
-    ? `${new Date(lastUpdatedAt).toISOString().replace('T', ' ').slice(0, 19)} UTC`
-    : 'Unknown';
+  const roverSourceLabel = report?.sourceLabel || (isSim ? 'Pretend rover (Simulated)' : 'Real rover hardware');
+  const aiSourceLabel = report?.aiSourceLabel || 'Local AI detector';
+  const lastUpdatedText = lastUpdatedAt ? formatLocalDateTime(lastUpdatedAt) : 'Unknown';
 
   return (
     <div className="mx-auto max-w-6xl space-y-6">
       <header className="flex flex-wrap items-start justify-between gap-4 border-b border-border pb-4">
         <div className="flex items-start gap-3">
-          <div className="mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-border bg-surface text-accent">
+          <div className="mt-0.5 flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-border bg-surface text-accent shadow-[0_2px_10px_rgb(23_19_16_/_0.04)]">
             <Icon className="h-5 w-5" aria-hidden="true" />
           </div>
           <div>
@@ -339,22 +348,22 @@ export function AnalyticsReportsPage({ page, headingRef }) {
               <h1
                 ref={headingRef}
                 tabIndex={-1}
-                className="text-2xl font-bold tracking-tight text-ink focus:outline-none"
+                className="font-display text-[28px] font-bold leading-tight tracking-tight text-ink focus:outline-none"
               >
                 {page.title}
               </h1>
               {isSim ? (
-                <span className="rounded border border-stale-border bg-stale-bg px-2 py-0.5 text-xs font-bold uppercase tracking-wide text-stale-ink">
+                <span className="sx-badge-lavender px-2.5 py-0.5 text-[12px] font-semibold">
                   Simulated Data Only
                 </span>
               ) : (
-                <span className="rounded border border-accent bg-surface px-2 py-0.5 text-xs font-bold uppercase tracking-wide text-accent">
+                <span className="sx-badge-live px-2.5 py-0.5 text-[12px] font-semibold">
                   Real Hardware Data Only
                 </span>
               )}
             </div>
-            <p className="mt-1 text-sm text-ink-muted">
-              Stored SQLite history only — never fake 0s. Simulated and real data are strictly separated. Last updated: {lastUpdatedText}
+            <p className="mt-1 text-[15px] text-ink-muted">
+              Stored history only — never fake 0s. Display shows local time; CSV exports keep UTC. Last updated: {lastUpdatedText}
             </p>
           </div>
         </div>
@@ -363,7 +372,7 @@ export function AnalyticsReportsPage({ page, headingRef }) {
           <button
             type="button"
             onClick={fetchReport}
-            className="inline-flex min-h-9 items-center gap-1.5 rounded-md border border-border-strong bg-surface px-3 py-1.5 text-sm font-semibold text-ink hover:bg-surface-subtle cursor-pointer"
+            className="sx-btn-secondary sx-btn-compact min-h-11 gap-2 px-5 text-[14px]"
           >
             <RefreshCw className="h-4 w-4" aria-hidden="true" />
             Refresh
@@ -371,7 +380,7 @@ export function AnalyticsReportsPage({ page, headingRef }) {
           <button
             type="button"
             onClick={() => window.print()}
-            className="inline-flex min-h-9 items-center gap-1.5 rounded-md border border-border-strong bg-surface px-3 py-1.5 text-sm font-semibold text-ink hover:bg-surface-subtle cursor-pointer"
+            className="sx-btn-secondary sx-btn-compact min-h-11 gap-2 px-5 text-[14px]"
           >
             <Printer className="h-4 w-4" aria-hidden="true" />
             Print / PDF
@@ -380,10 +389,10 @@ export function AnalyticsReportsPage({ page, headingRef }) {
             <button
               type="button"
               onClick={handleExportCsv}
-              className="inline-flex min-h-9 items-center gap-1.5 rounded-md bg-accent px-3 py-1.5 text-sm font-bold text-on-solid hover:bg-accent-hover cursor-pointer"
+              className="sx-btn-primary sx-btn-compact min-h-11 gap-2 px-5 text-[14px]"
             >
               <Download className="h-4 w-4" aria-hidden="true" />
-              Export CSV
+              Export CSV (UTC)
             </button>
           )}
         </div>
@@ -391,10 +400,10 @@ export function AnalyticsReportsPage({ page, headingRef }) {
 
       <section
         aria-label="Analytics filters"
-        className="no-print grid grid-cols-1 gap-3 rounded-xl border border-border bg-surface p-4 sm:grid-cols-2 lg:grid-cols-5"
+        className="no-print sx-card grid grid-cols-1 gap-3 p-5 sm:grid-cols-2 lg:grid-cols-5"
       >
         <div>
-          <label htmlFor="an-source" className="block text-xs font-semibold text-ink-muted">
+          <label htmlFor="an-source" className="sx-section-label block">
             Data Source (Separated)
           </label>
           <select
@@ -404,7 +413,7 @@ export function AnalyticsReportsPage({ page, headingRef }) {
               setSourceMode(e.target.value);
               setMissionId('');
             }}
-            className="mt-1 w-full rounded-md border border-border-strong bg-surface px-2 py-1.5 text-sm text-ink"
+            className="border border-border-strong bg-surface mt-1 w-full px-3 py-2 text-[14px] text-ink"
           >
             <option value="simulated">Simulated ({report?.dataAvailability?.simulatedRoverSamples ?? 0} samples)</option>
             <option value="real">Real hardware ({report?.dataAvailability?.realRoverSamples ?? 0} samples)</option>
@@ -412,14 +421,14 @@ export function AnalyticsReportsPage({ page, headingRef }) {
         </div>
 
         <div>
-          <label htmlFor="an-gran" className="block text-xs font-semibold text-ink-muted">
+          <label htmlFor="an-gran" className="sx-section-label block">
             View
           </label>
           <select
             id="an-gran"
             value={granularity}
             onChange={(e) => setGranularity(e.target.value)}
-            className="mt-1 w-full rounded-md border border-border-strong bg-surface px-2 py-1.5 text-sm text-ink"
+            className="border border-border-strong bg-surface mt-1 w-full px-3 py-2 text-[14px] text-ink"
           >
             <option value="daily">Daily</option>
             <option value="weekly">Weekly</option>
@@ -427,7 +436,7 @@ export function AnalyticsReportsPage({ page, headingRef }) {
         </div>
 
         <div>
-          <label htmlFor="an-from" className="block text-xs font-semibold text-ink-muted">
+          <label htmlFor="an-from" className="sx-section-label block">
             From Date (UTC)
           </label>
           <input
@@ -435,12 +444,12 @@ export function AnalyticsReportsPage({ page, headingRef }) {
             type="date"
             value={dateFrom}
             onChange={(e) => setDateFrom(e.target.value)}
-            className="mt-1 w-full rounded-md border border-border-strong bg-surface px-2 py-1.5 text-sm text-ink"
+            className="border border-border-strong bg-surface mt-1 w-full px-3 py-2 text-[14px] text-ink"
           />
         </div>
 
         <div>
-          <label htmlFor="an-to" className="block text-xs font-semibold text-ink-muted">
+          <label htmlFor="an-to" className="sx-section-label block">
             To Date (UTC)
           </label>
           <input
@@ -448,19 +457,19 @@ export function AnalyticsReportsPage({ page, headingRef }) {
             type="date"
             value={dateTo}
             onChange={(e) => setDateTo(e.target.value)}
-            className="mt-1 w-full rounded-md border border-border-strong bg-surface px-2 py-1.5 text-sm text-ink"
+            className="border border-border-strong bg-surface mt-1 w-full px-3 py-2 text-[14px] text-ink"
           />
         </div>
 
         <div>
-          <label htmlFor="an-mission" className="block text-xs font-semibold text-ink-muted">
+          <label htmlFor="an-mission" className="sx-section-label block">
             Mission Filter
           </label>
           <select
             id="an-mission"
             value={missionId}
             onChange={(e) => setMissionId(e.target.value)}
-            className="mt-1 w-full rounded-md border border-border-strong bg-surface px-2 py-1.5 text-sm text-ink"
+            className="border border-border-strong bg-surface mt-1 w-full px-3 py-2 text-[14px] text-ink"
           >
             <option value="">All missions</option>
             {(report?.availableMissions || []).map((m) => (
@@ -473,8 +482,8 @@ export function AnalyticsReportsPage({ page, headingRef }) {
       </section>
 
       {!canExport && (
-        <p className="no-print text-xs text-ink-muted">
-          Read-only view for role <strong>{user?.role || 'Unknown'}</strong>. CSV export is restricted to Operator and Admin.
+        <p className="no-print text-[13px] text-ink-muted">
+          Read-only view for role <strong className="text-ink">{user?.role || 'Unknown'}</strong>. CSV export is restricted to Operator and Admin.
         </p>
       )}
 
@@ -482,39 +491,39 @@ export function AnalyticsReportsPage({ page, headingRef }) {
       {exportError && <ErrorBox compact title="Export error" description={exportError} />}
 
       {loading && !report ? (
-        <LoadingBox title="Loading analytics" description="Querying stored SQLite samples, missions, logs, and alerts." />
+        <LoadingBox title="Loading analytics" description="Reading stored samples, missions, logs, and alerts." />
       ) : report ? (
         <>
           <section aria-label="Totals">
             <dl className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
-              <div className="rounded-lg border border-border bg-surface p-4">
-                <dt className="text-xs font-medium uppercase text-ink-muted">Mission Time</dt>
-                <dd className="mt-1 font-mono text-base font-bold text-ink">
+              <div className="sx-card p-5">
+                <dt className="sx-section-label">Mission Time</dt>
+                <dd className="font-display mt-1 text-[22px] font-bold text-ink tabular-nums">
                   {formatDuration(report.totals.missionTimeMs)}
                 </dd>
-                <p className="mt-1 text-[11px] text-ink-muted">{report.totals.missionCount} mission(s)</p>
+                <p className="mt-1 text-[12px] text-ink-muted">{report.totals.missionCount} mission(s)</p>
               </div>
-              <div className="rounded-lg border border-border bg-surface p-4">
-                <dt className="text-xs font-medium uppercase text-ink-muted">Peak Stored Uptime</dt>
-                <dd className="mt-1 font-mono text-base font-bold text-ink">
+              <div className="sx-card p-5">
+                <dt className="sx-section-label">Peak Stored Uptime</dt>
+                <dd className="font-display mt-1 text-[22px] font-bold text-ink tabular-nums">
                   {report.totals.uptimeS != null ? formatDuration(report.totals.uptimeS * 1000) : 'Unavailable'}
                 </dd>
-                <p className="mt-1 text-[11px] text-ink-muted">{roverSourceLabel}</p>
+                <p className="mt-1 text-[12px] text-ink-muted">{roverSourceLabel}</p>
               </div>
-              <div className="rounded-lg border border-border bg-surface p-4">
-                <dt className="text-xs font-medium uppercase text-ink-muted">Alerts (All Stored)</dt>
-                <dd className="mt-1 font-mono text-base font-bold text-ink">{report.totals.alertCount}</dd>
-                <p className="mt-1 text-[11px] text-ink-muted">{report.totals.criticalAlertCount} critical</p>
+              <div className="sx-card p-5">
+                <dt className="sx-section-label">Alerts (All Stored)</dt>
+                <dd className="font-display mt-1 text-[22px] font-bold text-ink tabular-nums">{report.totals.alertCount}</dd>
+                <p className="mt-1 text-[12px] text-ink-muted">{report.totals.criticalAlertCount} critical</p>
               </div>
-              <div className="rounded-lg border border-border bg-surface p-4">
-                <dt className="text-xs font-medium uppercase text-ink-muted">Disconnects</dt>
-                <dd className="mt-1 font-mono text-base font-bold text-ink">{report.totals.disconnectCount}</dd>
-                <p className="mt-1 text-[11px] text-ink-muted">From connection logs</p>
+              <div className="sx-card p-5">
+                <dt className="sx-section-label">Disconnects</dt>
+                <dd className="font-display mt-1 text-[22px] font-bold text-ink tabular-nums">{report.totals.disconnectCount}</dd>
+                <p className="mt-1 text-[12px] text-ink-muted">From connection logs</p>
               </div>
-              <div className="rounded-lg border border-border bg-surface p-4">
-                <dt className="text-xs font-medium uppercase text-ink-muted">Events</dt>
-                <dd className="mt-1 font-mono text-base font-bold text-ink">{report.totals.logEventCount}</dd>
-                <p className="mt-1 text-[11px] text-ink-muted">{report.totals.missionEventCount} mission event(s)</p>
+              <div className="sx-card p-5">
+                <dt className="sx-section-label">Events</dt>
+                <dd className="font-display mt-1 text-[22px] font-bold text-ink tabular-nums">{report.totals.logEventCount}</dd>
+                <p className="mt-1 text-[12px] text-ink-muted">{report.totals.missionEventCount} mission event(s)</p>
               </div>
             </dl>
           </section>
@@ -526,7 +535,7 @@ export function AnalyticsReportsPage({ page, headingRef }) {
               sourceLabel={roverSourceLabel}
               timeRange={report.timeRange}
               points={roverSeries}
-              seriesConfigs={[{ key: 'batteryVoltageV', label: 'Voltage', color: 'var(--color-chart-1)' }]}
+              seriesConfigs={[{ key: 'batteryVoltageV', label: 'Voltage', color: 'var(--color-accent)' }]}
             />
             <StoredSeriesChart
               title="Battery Current"
@@ -534,7 +543,7 @@ export function AnalyticsReportsPage({ page, headingRef }) {
               sourceLabel={roverSourceLabel}
               timeRange={report.timeRange}
               points={roverSeries}
-              seriesConfigs={[{ key: 'batteryCurrentA', label: 'Current', color: 'var(--color-chart-2)' }]}
+              seriesConfigs={[{ key: 'batteryCurrentA', label: 'Current', color: 'var(--color-accent)' }]}
             />
             <StoredSeriesChart
               title="Sensors (Ultrasonic & Temperature)"
@@ -543,7 +552,7 @@ export function AnalyticsReportsPage({ page, headingRef }) {
               timeRange={report.timeRange}
               points={roverSeries}
               seriesConfigs={[
-                { key: 'ultrasonicCm', label: 'Ultrasonic (cm)', color: 'var(--color-chart-3)' },
+                { key: 'ultrasonicCm', label: 'Ultrasonic (cm)', color: 'var(--color-accent)' },
                 { key: 'temperatureC', label: 'Temp (°C)', color: 'var(--color-chart-4)' },
               ]}
             />
@@ -554,8 +563,8 @@ export function AnalyticsReportsPage({ page, headingRef }) {
               timeRange={report.timeRange}
               points={roverSeries}
               seriesConfigs={[
-                { key: 'motorLeftDutyPct', label: 'Left %', color: 'var(--color-chart-1)' },
-                { key: 'motorRightDutyPct', label: 'Right %', color: 'var(--color-chart-5)' },
+                { key: 'motorLeftDutyPct', label: 'Left %', color: 'var(--color-accent)' },
+                { key: 'motorRightDutyPct', label: 'Right %', color: 'var(--color-ink)' },
               ]}
             />
             <StoredSeriesChart
@@ -564,7 +573,7 @@ export function AnalyticsReportsPage({ page, headingRef }) {
               sourceLabel={roverSourceLabel}
               timeRange={report.timeRange}
               points={roverSeries}
-              seriesConfigs={[{ key: 'rttMs', label: 'RTT (ms)', color: 'var(--color-chart-4)' }]}
+              seriesConfigs={[{ key: 'rttMs', label: 'RTT (ms)', color: 'var(--color-accent)' }]}
             />
             <StoredSeriesChart
               title="AI Processing Speed"
@@ -573,46 +582,46 @@ export function AnalyticsReportsPage({ page, headingRef }) {
               timeRange={report.aiTimeRange}
               points={aiSeries}
               seriesConfigs={[
-                { key: 'aiFps', label: 'FPS', color: 'var(--color-chart-2)' },
-                { key: 'aiLatencyMs', label: 'Latency (ms)', color: 'var(--color-chart-5)' },
+                { key: 'aiFps', label: 'FPS', color: 'var(--color-accent)' },
+                { key: 'aiLatencyMs', label: 'Latency (ms)', color: 'var(--color-ink)' },
               ]}
             />
           </section>
 
-          <section aria-label="Daily or weekly summary" className="space-y-3 rounded-xl border border-border bg-surface p-5">
-            <h2 className="text-base font-bold text-ink">
+          <section aria-label="Daily or weekly summary" className="sx-card space-y-4 p-6">
+            <h2 className="font-display text-[22px] font-bold text-ink">
               {granularity === 'weekly' ? 'Weekly' : 'Daily'} Summary Buckets ({report.buckets.length})
             </h2>
             {report.buckets.length === 0 ? (
               <EmptyBox compact title="No bucketed data" description="No stored samples or missions match the selected source and filters." />
             ) : (
-              <div className="overflow-x-auto rounded-lg border border-border">
-                <table className="w-full min-w-[780px] border-collapse text-left text-xs">
-                  <thead className="bg-surface-subtle font-semibold uppercase text-ink-muted">
+              <div className="overflow-x-auto rounded-xl border border-border">
+                <table className="w-full min-w-[780px] border-collapse text-left text-[13px]">
+                  <thead className="bg-surface-subtle text-[12px] font-semibold uppercase tracking-[0.06em] text-ink-muted">
                     <tr>
-                      <th className="border-b border-border px-2.5 py-2">{granularity === 'weekly' ? 'Week (UTC)' : 'Day (UTC)'}</th>
-                      <th className="border-b border-border px-2.5 py-2">Samples</th>
-                      <th className="border-b border-border px-2.5 py-2">Missions</th>
-                      <th className="border-b border-border px-2.5 py-2">Avg V</th>
-                      <th className="border-b border-border px-2.5 py-2">Avg A</th>
-                      <th className="border-b border-border px-2.5 py-2">Avg cm</th>
-                      <th className="border-b border-border px-2.5 py-2">Avg °C</th>
-                      <th className="border-b border-border px-2.5 py-2">Avg RTT ms</th>
-                      <th className="border-b border-border px-2.5 py-2">AI FPS / ms</th>
+                      <th className="border-b border-border px-3 py-2.5">{granularity === 'weekly' ? 'Week' : 'Day'}</th>
+                      <th className="border-b border-border px-3 py-2.5">Samples</th>
+                      <th className="border-b border-border px-3 py-2.5">Missions</th>
+                      <th className="border-b border-border px-3 py-2.5">Avg V</th>
+                      <th className="border-b border-border px-3 py-2.5">Avg A</th>
+                      <th className="border-b border-border px-3 py-2.5">Avg cm</th>
+                      <th className="border-b border-border px-3 py-2.5">Avg °C</th>
+                      <th className="border-b border-border px-3 py-2.5">Avg RTT ms</th>
+                      <th className="border-b border-border px-3 py-2.5">AI FPS / ms</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-border font-mono">
+                  <tbody className="divide-y divide-border tabular-nums">
                     {report.buckets.map((b) => (
                       <tr key={b.bucket}>
-                        <td className="whitespace-nowrap px-2.5 py-2 font-semibold text-ink">{b.bucket}</td>
-                        <td className="px-2.5 py-2 text-ink">{b.sampleCount}</td>
-                        <td className="px-2.5 py-2 text-ink">{b.missionCount}</td>
-                        <td className="px-2.5 py-2 text-ink">{formatVal(b.avgVoltageV, ' V')}</td>
-                        <td className="px-2.5 py-2 text-ink">{formatVal(b.avgCurrentA, ' A')}</td>
-                        <td className="px-2.5 py-2 text-ink">{formatVal(b.avgUltrasonicCm, ' cm')}</td>
-                        <td className="px-2.5 py-2 text-ink">{formatVal(b.avgTempC, ' °C')}</td>
-                        <td className="px-2.5 py-2 text-ink">{formatVal(b.avgRttMs, ' ms')}</td>
-                        <td className="px-2.5 py-2 text-ink">
+                        <td className="whitespace-nowrap px-3 py-2.5 font-semibold text-ink">{b.bucket}</td>
+                        <td className="px-3 py-2.5 text-ink">{b.sampleCount}</td>
+                        <td className="px-3 py-2.5 text-ink">{b.missionCount}</td>
+                        <td className="px-3 py-2.5 text-ink">{formatVal(b.avgVoltageV, ' V')}</td>
+                        <td className="px-3 py-2.5 text-ink">{formatVal(b.avgCurrentA, ' A')}</td>
+                        <td className="px-3 py-2.5 text-ink">{formatVal(b.avgUltrasonicCm, ' cm')}</td>
+                        <td className="px-3 py-2.5 text-ink">{formatVal(b.avgTempC, ' °C')}</td>
+                        <td className="px-3 py-2.5 text-ink">{formatVal(b.avgRttMs, ' ms')}</td>
+                        <td className="px-3 py-2.5 text-ink">
                           {formatVal(b.avgAiFps)} / {formatVal(b.avgAiLatencyMs)}
                         </td>
                       </tr>
@@ -624,30 +633,30 @@ export function AnalyticsReportsPage({ page, headingRef }) {
           </section>
 
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-            <section aria-label="Mission report" className="space-y-3 rounded-xl border border-border bg-surface p-5">
-              <h2 className="text-base font-bold text-ink">
+            <section aria-label="Mission report" className="sx-card space-y-4 p-6">
+              <h2 className="font-display text-[22px] font-bold text-ink">
                 Mission Report ({report.missionReport.length})
               </h2>
               {report.missionReport.length === 0 ? (
                 <EmptyBox compact title="No missions in range" description="No stored missions match the current source and filters." />
               ) : (
-                <div className="overflow-x-auto rounded-lg border border-border">
-                  <table className="w-full border-collapse text-left text-xs">
-                    <thead className="bg-surface-subtle font-semibold uppercase text-ink-muted">
+                <div className="overflow-x-auto rounded-xl border border-border">
+                  <table className="w-full border-collapse text-left text-[13px]">
+                    <thead className="bg-surface-subtle text-[12px] font-semibold uppercase tracking-[0.06em] text-ink-muted">
                       <tr>
-                        <th className="border-b border-border px-2.5 py-2">Title</th>
-                        <th className="border-b border-border px-2.5 py-2">Status</th>
-                        <th className="border-b border-border px-2.5 py-2">Operator</th>
-                        <th className="border-b border-border px-2.5 py-2">Duration</th>
+                        <th className="border-b border-border px-3 py-2.5">Title</th>
+                        <th className="border-b border-border px-3 py-2.5">Status</th>
+                        <th className="border-b border-border px-3 py-2.5">Operator</th>
+                        <th className="border-b border-border px-3 py-2.5">Duration</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-border">
                       {report.missionReport.map((m) => (
                         <tr key={m.missionId}>
-                          <td className="px-2.5 py-2 font-semibold text-ink">{m.title}</td>
-                          <td className="px-2.5 py-2 uppercase text-ink-muted">{m.status}</td>
-                          <td className="px-2.5 py-2 text-ink-muted">{m.operator}</td>
-                          <td className="px-2.5 py-2 font-mono text-ink">{formatDuration(m.durationMs)}</td>
+                          <td className="px-3 py-2.5 font-semibold text-ink">{m.title}</td>
+                          <td className="px-3 py-2.5 capitalize text-ink-muted">{m.status}</td>
+                          <td className="px-3 py-2.5 text-ink-muted">{m.operator}</td>
+                          <td className="px-3 py-2.5 text-ink tabular-nums">{formatDuration(m.durationMs)}</td>
                         </tr>
                       ))}
                     </tbody>
@@ -656,11 +665,11 @@ export function AnalyticsReportsPage({ page, headingRef }) {
               )}
             </section>
 
-            <section aria-label="System health report" className="space-y-3 rounded-xl border border-border bg-surface p-5">
-              <h2 className="text-base font-bold text-ink">
+            <section aria-label="System health report" className="sx-card space-y-4 p-6">
+              <h2 className="font-display text-[22px] font-bold text-ink">
                 System Health Report
               </h2>
-              <dl className="grid grid-cols-1 gap-2 text-xs sm:grid-cols-2">
+              <dl className="grid grid-cols-1 gap-3 text-[13px] sm:grid-cols-2">
                 {[
                   ['Battery Voltage Min / Max', `${formatVal(report.systemHealthReport.batteryVoltageMinV, ' V')} / ${formatVal(report.systemHealthReport.batteryVoltageMaxV, ' V')}`],
                   ['Avg Battery Current', formatVal(report.systemHealthReport.batteryCurrentAvgA, ' A')],
@@ -671,13 +680,13 @@ export function AnalyticsReportsPage({ page, headingRef }) {
                   ['Disconnects', String(report.systemHealthReport.disconnectCount)],
                   ['Stored Rover / AI Samples', `${report.systemHealthReport.roverSampleCount} / ${report.systemHealthReport.aiSampleCount}`],
                 ].map(([label, value]) => (
-                  <div key={label} className="rounded-lg border border-border bg-surface-subtle p-2.5">
-                    <dt className="font-medium uppercase text-ink-muted">{label}</dt>
-                    <dd className="mt-0.5 font-mono text-sm font-bold text-ink">{value}</dd>
+                  <div key={label} className="rounded-xl border border-border bg-surface-subtle p-3">
+                    <dt className="sx-section-label">{label}</dt>
+                    <dd className="font-display mt-1 text-[16px] font-bold text-ink tabular-nums">{value}</dd>
                   </div>
                 ))}
               </dl>
-              <p className="font-mono text-[11px] text-ink-muted">
+              <p className="text-[12px] text-ink-muted tabular-nums">
                 Source: {roverSourceLabel} · AI accuracy: Not measured · Last updated: {lastUpdatedText}
               </p>
             </section>

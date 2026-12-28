@@ -25,10 +25,25 @@ const SIMULATED_PARTS = new Set([
   'network',
 ]);
 
+function formatLocalDateTime(iso) {
+  if (!iso) return 'Unknown';
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return 'Unknown';
+  return d.toLocaleString([], {
+    year: 'numeric',
+    month: 'short',
+    day: '2-digit',
+    hour12: false,
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+  });
+}
+
 function SimBadge() {
   if (!IS_SIMULATED) return null;
   return (
-    <span className="inline-flex items-center rounded border border-stale-border bg-stale-bg px-1.5 py-0.5 text-[11px] font-bold uppercase tracking-wide text-stale-ink">
+    <span className="sx-badge-lavender inline-flex items-center px-2.5 py-0.5 text-[12px] font-semibold">
       Simulated
     </span>
   );
@@ -69,10 +84,10 @@ const PARTS = [
 const LEVELS = ['info', 'warning', 'error', 'critical'];
 
 const LEVEL_BADGE = {
-  critical: 'border-danger-border-strong bg-danger-solid-hover text-on-solid',
-  error: 'border-error-border bg-error-bg text-error-ink',
-  warning: 'border-stale-border bg-stale-bg text-stale-ink',
-  info: 'border-border-strong bg-canvas text-ink',
+  critical: 'bg-danger-solid text-on-solid',
+  error: 'border border-danger-solid bg-error-bg text-danger-ink-strong',
+  warning: 'sx-badge-stale',
+  info: 'sx-badge-lavender',
 };
 
 export function LogsHistoryPage({ page, headingRef }) {
@@ -217,10 +232,10 @@ export function LogsHistoryPage({ page, headingRef }) {
   return (
     <div className="mx-auto max-w-7xl space-y-6">
       {/* Header */}
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-4">
+      <div className="flex flex-wrap items-center justify-between gap-4 border-b border-border pb-4">
         <div className="flex items-center gap-3">
           <div
-            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-border bg-surface text-accent"
+            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-border bg-surface text-accent shadow-[0_2px_10px_rgb(23_19_16_/_0.04)]"
             aria-hidden="true"
           >
             <Icon className="h-5 w-5" />
@@ -230,14 +245,14 @@ export function LogsHistoryPage({ page, headingRef }) {
               <h1
                 ref={headingRef}
                 tabIndex={-1}
-                className="text-2xl font-bold tracking-tight text-ink focus:outline-none"
+                className="font-display text-[28px] font-bold leading-tight tracking-tight text-ink focus:outline-none"
               >
                 {page.title}
               </h1>
               <SimBadge />
             </div>
-            <p className="text-sm text-ink-muted">
-              SQLite server log · Single time format: <strong>ISO-8601 UTC</strong> · No passwords or unneeded personal data.
+            <p className="text-[15px] text-ink-muted">
+              Display shows local time; CSV export keeps UTC. No passwords or unneeded personal data.
             </p>
           </div>
         </div>
@@ -247,15 +262,15 @@ export function LogsHistoryPage({ page, headingRef }) {
             <button
               type="button"
               onClick={handleExportCsv}
-              className="inline-flex min-h-9 items-center gap-1.5 rounded-md bg-accent px-3 py-1.5 text-sm font-semibold text-on-solid hover:bg-accent-hover cursor-pointer"
+              className="sx-btn-primary sx-btn-compact min-h-11 gap-2 px-5 text-[14px]"
             >
               <Download className="h-4 w-4" aria-hidden="true" />
-              Export CSV
+              Export CSV (UTC)
             </button>
             <button
               type="button"
               onClick={fetchLogs}
-              className="inline-flex min-h-9 items-center gap-1.5 rounded-md border border-border-strong bg-surface px-3 py-1.5 text-sm font-semibold text-ink hover:bg-surface-subtle cursor-pointer"
+              className="sx-btn-secondary sx-btn-compact min-h-11 gap-2 px-5 text-[14px]"
             >
               <RefreshCw className="h-4 w-4" aria-hidden="true" />
               Refresh
@@ -272,9 +287,9 @@ export function LogsHistoryPage({ page, headingRef }) {
       ) : (
         <>
           {/* Filters & Search */}
-          <section aria-label="Log filters" className="grid grid-cols-1 gap-3 rounded-lg border border-border bg-surface p-4 sm:grid-cols-2 lg:grid-cols-6">
+          <section aria-label="Log filters" className="sx-card grid grid-cols-1 gap-3 p-5 sm:grid-cols-2 lg:grid-cols-6">
             <div className="space-y-1">
-              <label htmlFor="lg-from" className="block text-xs font-semibold text-ink">
+              <label htmlFor="lg-from" className="sx-section-label block">
                 Date From (UTC)
               </label>
               <input
@@ -282,12 +297,12 @@ export function LogsHistoryPage({ page, headingRef }) {
                 type="date"
                 value={dateFrom}
                 onChange={(e) => setDateFrom(e.target.value)}
-                className="w-full rounded-md border border-border-strong bg-surface px-2 py-1.5 text-sm text-ink"
+                className="border border-border-strong bg-surface w-full px-3 py-2 text-[14px] text-ink"
               />
             </div>
 
             <div className="space-y-1">
-              <label htmlFor="lg-to" className="block text-xs font-semibold text-ink">
+              <label htmlFor="lg-to" className="sx-section-label block">
                 Date To (UTC)
               </label>
               <input
@@ -295,19 +310,19 @@ export function LogsHistoryPage({ page, headingRef }) {
                 type="date"
                 value={dateTo}
                 onChange={(e) => setDateTo(e.target.value)}
-                className="w-full rounded-md border border-border-strong bg-surface px-2 py-1.5 text-sm text-ink"
+                className="border border-border-strong bg-surface w-full px-3 py-2 text-[14px] text-ink"
               />
             </div>
 
             <div className="space-y-1">
-              <label htmlFor="lg-cat" className="block text-xs font-semibold text-ink">
+              <label htmlFor="lg-cat" className="sx-section-label block">
                 Type / Category
               </label>
               <select
                 id="lg-cat"
                 value={category}
                 onChange={(e) => setCategory(e.target.value)}
-                className="w-full rounded-md border border-border-strong bg-surface px-2 py-1.5 text-sm text-ink"
+                className="border border-border-strong bg-surface w-full px-3 py-2 text-[14px] text-ink"
               >
                 <option value="">All types</option>
                 {CATEGORIES.map((c) => (
@@ -317,14 +332,14 @@ export function LogsHistoryPage({ page, headingRef }) {
             </div>
 
             <div className="space-y-1">
-              <label htmlFor="lg-part" className="block text-xs font-semibold text-ink">
+              <label htmlFor="lg-part" className="sx-section-label block">
                 Part
               </label>
               <select
                 id="lg-part"
                 value={part}
                 onChange={(e) => setPart(e.target.value)}
-                className="w-full rounded-md border border-border-strong bg-surface px-2 py-1.5 text-sm text-ink"
+                className="border border-border-strong bg-surface w-full px-3 py-2 text-[14px] text-ink"
               >
                 <option value="">All parts</option>
                 {PARTS.map((p) => (
@@ -334,14 +349,14 @@ export function LogsHistoryPage({ page, headingRef }) {
             </div>
 
             <div className="space-y-1">
-              <label htmlFor="lg-lvl" className="block text-xs font-semibold text-ink">
+              <label htmlFor="lg-lvl" className="sx-section-label block">
                 Level
               </label>
               <select
                 id="lg-lvl"
                 value={level}
                 onChange={(e) => setLevel(e.target.value)}
-                className="w-full rounded-md border border-border-strong bg-surface px-2 py-1.5 text-sm text-ink"
+                className="border border-border-strong bg-surface w-full px-3 py-2 text-[14px] text-ink"
               >
                 <option value="">All levels</option>
                 {LEVELS.map((l) => (
@@ -351,35 +366,35 @@ export function LogsHistoryPage({ page, headingRef }) {
             </div>
 
             <div className="space-y-1">
-              <label htmlFor="lg-q" className="block text-xs font-semibold text-ink">
+              <label htmlFor="lg-q" className="sx-section-label block">
                 Search
               </label>
               <div className="relative">
-                <Search className="pointer-events-none absolute left-2 top-2.5 h-3.5 w-3.5 text-ink-muted" aria-hidden="true" />
+                <Search className="pointer-events-none absolute left-3 top-3 h-4 w-4 text-ink-muted" aria-hidden="true" />
                 <input
                   id="lg-q"
                   type="search"
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
                   placeholder="Search text..."
-                  className="w-full rounded-md border border-border-strong bg-surface pl-7 pr-2 py-1.5 text-sm text-ink"
+                  className="border border-border-strong bg-surface w-full pl-9 pr-3 py-2 text-[14px] text-ink"
                 />
               </div>
             </div>
           </section>
 
           {/* Log Table */}
-          <section className="rounded-lg border border-border bg-surface p-4 space-y-3">
+          <section className="sx-card p-6 space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 className="text-base font-bold text-ink">
-                Entries ({entries.length} shown of {total} matching · UTC)
+              <h2 className="font-display text-[22px] font-bold text-ink">
+                Entries ({entries.length} shown of {total} matching)
               </h2>
-              <span className="font-mono text-xs text-ink-muted">
-                Retention: {retentionDays} days
+              <span className="sx-badge-lavender px-3 py-1 text-[12px] font-semibold">
+                Kept for {retentionDays} days
               </span>
             </div>
 
-            {loadState === 'loading' && <LoadingBox compact title="Loading SQLite logs" />}
+            {loadState === 'loading' && <LoadingBox compact title="Loading logs" />}
             {loadState === 'error' && (
               <ErrorBox compact title="Could not load logs" description={loadErr || 'Unknown error'} />
             )}
@@ -388,41 +403,41 @@ export function LogsHistoryPage({ page, headingRef }) {
             )}
             {loadState === 'ready' && entries.length > 0 && (
               <div className="overflow-x-auto">
-                <table className="w-full min-w-[780px] border-collapse text-left text-xs">
+                <table className="w-full min-w-[780px] border-collapse text-left text-[13px]">
                   <thead>
-                    <tr className="border-b border-border text-ink-muted">
-                      <th className="py-2 pr-3 font-semibold">Time (UTC ISO-8601)</th>
-                      <th className="py-2 pr-3 font-semibold">Level</th>
-                      <th className="py-2 pr-3 font-semibold">Category</th>
-                      <th className="py-2 pr-3 font-semibold">Part</th>
-                      <th className="py-2 pr-3 font-semibold">Source</th>
-                      <th className="py-2 pr-3 font-semibold">Session</th>
-                      <th className="py-2 font-semibold">Description</th>
+                    <tr className="border-b border-border text-[12px] uppercase tracking-[0.06em] text-ink-muted">
+                      <th className="py-2.5 pr-3 font-semibold">Time</th>
+                      <th className="py-2.5 pr-3 font-semibold">Level</th>
+                      <th className="py-2.5 pr-3 font-semibold">Category</th>
+                      <th className="py-2.5 pr-3 font-semibold">Part</th>
+                      <th className="py-2.5 pr-3 font-semibold">Source</th>
+                      <th className="py-2.5 pr-3 font-semibold">Session</th>
+                      <th className="py-2.5 font-semibold">Description</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-border font-mono">
+                  <tbody className="divide-y divide-border">
                     {entries.map((row) => (
                       <tr key={row.id}>
-                        <td className="py-2 pr-3 whitespace-nowrap text-ink">{row.timestampUtc}</td>
-                        <td className="py-2 pr-3">
+                        <td className="py-2.5 pr-3 whitespace-nowrap text-ink-muted tabular-nums">{formatLocalDateTime(row.timestampUtc)}</td>
+                        <td className="py-2.5 pr-3">
                           <span
-                            className={`inline-flex rounded border px-1.5 py-0.5 font-bold uppercase ${
+                            className={`inline-flex rounded-full px-2.5 py-0.5 text-[12px] font-semibold capitalize ${
                               LEVEL_BADGE[row.level] || LEVEL_BADGE.info
                             }`}
                           >
                             {row.level}
                           </span>
                         </td>
-                        <td className="py-2 pr-3 text-ink">{row.category}</td>
-                        <td className="py-2 pr-3 text-ink">{row.part}</td>
-                        <td className="py-2 pr-3 text-ink-muted">
+                        <td className="py-2.5 pr-3 text-ink capitalize">{row.category}</td>
+                        <td className="py-2.5 pr-3 text-ink">{row.part}</td>
+                        <td className="py-2.5 pr-3 text-ink-muted">
                           <span className="inline-flex flex-wrap items-center gap-1.5">
                             <span>{row.source}</span>
                             {isSimulatedRow(row) && <SimBadge />}
                           </span>
                         </td>
-                        <td className="py-2 pr-3 text-ink-muted">{row.sessionId || '—'}</td>
-                        <td className="py-2 font-sans text-ink">{row.description}</td>
+                        <td className="py-2.5 pr-3 text-ink-muted">{row.sessionId || '—'}</td>
+                        <td className="py-2.5 text-ink">{row.description}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -432,21 +447,21 @@ export function LogsHistoryPage({ page, headingRef }) {
           </section>
 
           {/* Retention Setting (Admin only) */}
-          <section className="rounded-lg border border-border bg-surface p-5 space-y-3">
-            <h2 className="flex items-center gap-2 text-base font-bold text-ink">
-              <Settings className="h-4.5 w-4.5 text-accent" aria-hidden="true" />
+          <section className="sx-card p-6 space-y-3">
+            <h2 className="font-display flex items-center gap-2 text-[22px] font-bold text-ink">
+              <Settings className="h-5 w-5 text-accent" aria-hidden="true" />
               Log Retention Setting (Admin Only)
             </h2>
             {retentionErr && <ErrorBox compact title="Update failed" description={retentionErr} />}
             {retentionMsg && (
-              <div role="status" className="rounded border border-accent bg-loading-bg p-2.5 text-xs font-medium text-loading-ink">
+              <div role="status" className="rounded-xl border border-accent bg-soft-purple p-3 text-[14px] font-medium text-ink">
                 {retentionMsg}
               </div>
             )}
             {isAdmin ? (
               <form onSubmit={handleSaveRetention} className="flex flex-wrap items-end gap-3">
                 <div className="space-y-1">
-                  <label htmlFor="log-retention-days" className="block text-xs font-semibold text-ink">
+                  <label htmlFor="log-retention-days" className="sx-section-label block">
                     Keep logs for (days, 1–365)
                   </label>
                   <input
@@ -457,19 +472,19 @@ export function LogsHistoryPage({ page, headingRef }) {
                     step={1}
                     value={retentionInput}
                     onChange={(e) => setRetentionInput(e.target.value)}
-                    className="w-32 rounded-md border border-border-strong bg-surface px-2.5 py-1.5 font-mono text-sm text-ink"
+                    className="border border-border-strong bg-surface w-32 px-3 py-2 text-[14px] text-ink tabular-nums"
                   />
                 </div>
                 <button
                   type="submit"
-                  className="inline-flex min-h-9 items-center rounded-md bg-accent px-4 py-1.5 text-sm font-semibold text-on-solid hover:bg-accent-hover cursor-pointer"
+                  className="sx-btn-primary sx-btn-compact min-h-11 px-5 text-[14px]"
                 >
                   Save Retention
                 </button>
               </form>
             ) : (
-              <p className="text-xs text-ink-muted">
-                Logs are currently kept for <strong>{retentionDays} days</strong>. Only Admin can change retention.
+              <p className="text-[14px] text-ink-muted">
+                Logs are currently kept for <strong className="text-ink">{retentionDays} days</strong>. Only Admin can change retention.
               </p>
             )}
           </section>
