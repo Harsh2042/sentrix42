@@ -236,6 +236,9 @@
 
 /* Pill buttons (fully round, 12px 24px, 15px semibold) */
 .sx-btn-primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   background-color: var(--color-accent);
   color: var(--color-on-solid);
   border: 1px solid transparent;
@@ -244,6 +247,7 @@
   font-size: 15px;
   font-weight: 600;
   line-height: 1.2;
+  white-space: nowrap;
   transition: background-color 150ms ease, transform 80ms ease;
 }
 
@@ -262,6 +266,9 @@
 }
 
 .sx-btn-secondary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   background-color: var(--color-secondary-bg);
   color: var(--color-ink);
   border: 1px solid transparent;
@@ -270,6 +277,7 @@
   font-size: 15px;
   font-weight: 600;
   line-height: 1.2;
+  white-space: nowrap;
   transition: background-color 150ms ease, transform 80ms ease;
 }
 
@@ -288,6 +296,9 @@
 }
 
 .sx-btn-strong {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   background-color: var(--color-ink);
   color: var(--color-on-solid);
   border: 1px solid transparent;
@@ -296,6 +307,7 @@
   font-size: 15px;
   font-weight: 600;
   line-height: 1.2;
+  white-space: nowrap;
   transition: background-color 150ms ease;
 }
 

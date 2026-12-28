@@ -414,21 +414,33 @@ export function SensorMonitoringPage({ page, headingRef }) {
             <button
               type="button"
               onClick={() => toggleSimFault('brokenSensor')}
-              className="sx-btn-secondary sx-btn-compact min-h-11 px-4 text-[13px]"
+              className={`min-h-11 rounded-full border px-4 py-2 text-[13px] font-semibold cursor-pointer ${
+                simStatus.faults?.brokenSensor
+                  ? 'border-danger-solid bg-danger-solid text-on-solid'
+                  : 'border-soft-pink-border bg-surface text-ink hover:bg-soft-purple/40'
+              }`}
             >
               Ultrasonic Fault: {simStatus.faults?.brokenSensor ? 'ON' : 'OFF'}
             </button>
             <button
               type="button"
               onClick={() => toggleSimFault('irTriggered')}
-              className="sx-btn-secondary sx-btn-compact min-h-11 px-4 text-[13px]"
+              className={`min-h-11 rounded-full border px-4 py-2 text-[13px] font-semibold cursor-pointer ${
+                simStatus.faults?.irTriggered
+                  ? 'border-stale-border bg-stale-bg text-stale-ink'
+                  : 'border-soft-pink-border bg-surface text-ink hover:bg-soft-purple/40'
+              }`}
             >
               IR Trigger: {simStatus.faults?.irTriggered ? 'ON' : 'OFF'}
             </button>
             <button
               type="button"
               onClick={() => toggleSimFault('lowBattery')}
-              className="sx-btn-secondary sx-btn-compact min-h-11 px-4 text-[13px]"
+              className={`min-h-11 rounded-full border px-4 py-2 text-[13px] font-semibold cursor-pointer ${
+                simStatus.faults?.lowBattery
+                  ? 'border-stale-border bg-stale-bg text-stale-ink'
+                  : 'border-soft-pink-border bg-surface text-ink hover:bg-soft-purple/40'
+              }`}
             >
               Low Battery: {simStatus.faults?.lowBattery ? 'ON' : 'OFF'}
             </button>
