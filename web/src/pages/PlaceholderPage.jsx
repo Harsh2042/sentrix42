@@ -23,7 +23,7 @@ export function PlaceholderPage({ page, headingRef }) {
     <div className="mx-auto max-w-6xl space-y-6">
       <div className="flex flex-wrap items-center gap-3 border-b border-border pb-4">
         <div
-          className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-border bg-surface text-accent"
+          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-border bg-surface text-accent shadow-[0_2px_10px_rgb(23_19_16_/_0.04)]"
           aria-hidden="true"
         >
           <Icon className="h-5 w-5" />
@@ -32,12 +32,12 @@ export function PlaceholderPage({ page, headingRef }) {
           <h1
             ref={headingRef}
             tabIndex={-1}
-            className="text-2xl font-bold tracking-tight text-ink focus:outline-none"
+            className="font-display text-[28px] font-bold leading-tight tracking-tight text-ink focus:outline-none"
           >
             {page.title}
           </h1>
-          <p className="text-sm text-ink-muted">
-            Phase 3 layout placeholder — live functionality not connected.
+          <p className="text-[15px] text-ink-muted">
+            This page is planned and not connected yet.
           </p>
         </div>
       </div>

@@ -6,6 +6,29 @@ import { EmptyBox, ErrorBox, LoadingBox, UnavailableBox } from '../components/St
 
 const ROLES = ['Viewer', 'Operator', 'Admin'];
 
+function formatLocalTime(epochMs) {
+  if (epochMs == null) return 'Unknown';
+  return new Date(epochMs).toLocaleTimeString([], {
+    hour12: false,
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+  });
+}
+
+function formatLocalDateTime(epochMs) {
+  if (epochMs == null) return 'Unknown';
+  return new Date(epochMs).toLocaleString([], {
+    year: 'numeric',
+    month: 'short',
+    day: '2-digit',
+    hour12: false,
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+  });
+}
+
 export function SecurityPage({ page, headingRef, onOpenChangePassword }) {
   const Icon = page.icon;
   const { user, logout, refreshSession } = useAuth();
@@ -137,7 +160,7 @@ export function SecurityPage({ page, headingRef, onOpenChangePassword }) {
     <div className="mx-auto max-w-6xl space-y-6">
       <div className="flex flex-wrap items-center gap-3 border-b border-border pb-4">
         <div
-          className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-border bg-surface text-accent"
+          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-border bg-surface text-accent shadow-[0_2px_10px_rgb(23_19_16_/_0.04)]"
           aria-hidden="true"
         >
           <Icon className="h-5 w-5" />
@@ -146,40 +169,40 @@ export function SecurityPage({ page, headingRef, onOpenChangePassword }) {
           <h1
             ref={headingRef}
             tabIndex={-1}
-            className="text-2xl font-bold tracking-tight text-ink focus:outline-none"
+            className="font-display text-[28px] font-bold leading-tight tracking-tight text-ink focus:outline-none"
           >
             {page.title}
           </h1>
-          <p className="text-sm text-ink-muted">
-            Session timeout, password management, role enforcement (Admin, Operator, Viewer), and security audit log.
+          <p className="text-[15px] text-ink-muted">
+            Session timeout, password management, role access (Admin, Operator, Viewer), and security log.
           </p>
         </div>
       </div>
 
       {/* Active Session Card */}
-      <section aria-labelledby="session-heading" className="rounded-lg border border-border bg-surface p-5 space-y-4">
-        <h2 id="session-heading" className="text-lg font-semibold text-ink">
+      <section aria-labelledby="session-heading" className="sx-card-purple p-6 space-y-4">
+        <h2 id="session-heading" className="font-display text-[22px] font-bold text-ink">
           Your Active Session
         </h2>
-        <dl className="grid grid-cols-1 gap-3 text-sm sm:grid-cols-2 lg:grid-cols-4">
-          <div>
-            <dt className="text-xs font-semibold uppercase tracking-wide text-ink-muted">Username</dt>
-            <dd className="mt-0.5 font-mono font-bold text-ink">{user?.username || 'Unknown'}</dd>
+        <dl className="grid grid-cols-1 gap-3 text-[14px] sm:grid-cols-2 lg:grid-cols-4">
+          <div className="rounded-xl border border-border bg-surface p-3.5">
+            <dt className="sx-section-label">Username</dt>
+            <dd className="mt-1 font-semibold text-ink">{user?.username || 'Unknown'}</dd>
           </div>
-          <div>
-            <dt className="text-xs font-semibold uppercase tracking-wide text-ink-muted">Role</dt>
-            <dd className="mt-0.5 font-mono font-bold text-ink">{user?.role || 'Unknown'}</dd>
+          <div className="rounded-xl border border-border bg-surface p-3.5">
+            <dt className="sx-section-label">Role</dt>
+            <dd className="mt-1 font-semibold text-ink">{user?.role || 'Unknown'}</dd>
           </div>
-          <div>
-            <dt className="text-xs font-semibold uppercase tracking-wide text-ink-muted">Idle Timeout</dt>
-            <dd className="mt-0.5 font-mono font-semibold text-ink">
+          <div className="rounded-xl border border-border bg-surface p-3.5">
+            <dt className="sx-section-label">Idle Timeout</dt>
+            <dd className="mt-1 font-semibold text-ink tabular-nums">
               {user?.idleTimeoutMs ? `${Math.round(user.idleTimeoutMs / 60000)} min` : 'Unknown'}
             </dd>
           </div>
-          <div>
-            <dt className="text-xs font-semibold uppercase tracking-wide text-ink-muted">Session Expires</dt>
-            <dd className="mt-0.5 font-mono font-semibold text-ink">
-              {user?.expiresAt ? new Date(user.expiresAt).toLocaleTimeString() : 'Unknown'}
+          <div className="rounded-xl border border-border bg-surface p-3.5">
+            <dt className="sx-section-label">Session Expires</dt>
+            <dd className="mt-1 font-semibold text-ink tabular-nums">
+              {user?.expiresAt ? formatLocalTime(user.expiresAt) : 'Unknown'}
             </dd>
           </div>
         </dl>
@@ -190,7 +213,7 @@ export function SecurityPage({ page, headingRef, onOpenChangePassword }) {
             onClick={onOpenChangePassword}
             disabled={IS_DEMO_MODE}
             title={IS_DEMO_MODE ? 'Password changes are disabled in Demo Mode' : undefined}
-            className="inline-flex min-h-10 items-center gap-2 rounded-md border border-accent bg-surface px-3 py-2 text-sm font-semibold text-accent hover:bg-loading-bg cursor-pointer disabled:cursor-not-allowed disabled:opacity-50"
+            className="sx-btn-primary sx-btn-compact min-h-11 gap-2 px-5 text-[14px]"
           >
             <KeyRound className="h-4 w-4" aria-hidden="true" />
             {IS_DEMO_MODE ? 'Change Password (Disabled in Demo)' : 'Change Password'}
@@ -198,7 +221,7 @@ export function SecurityPage({ page, headingRef, onOpenChangePassword }) {
           <button
             type="button"
             onClick={logout}
-            className="inline-flex min-h-10 items-center gap-2 rounded-md border border-border-strong bg-surface px-3 py-2 text-sm font-semibold text-ink hover:bg-surface-subtle cursor-pointer"
+            className="sx-btn-secondary sx-btn-compact min-h-11 gap-2 px-5 text-[14px]"
           >
             <LogOut className="h-4 w-4" aria-hidden="true" />
             Log Out
@@ -207,10 +230,10 @@ export function SecurityPage({ page, headingRef, onOpenChangePassword }) {
             <button
               type="button"
               onClick={testAdminEndpoint}
-              className="inline-flex min-h-10 items-center gap-2 rounded-md border border-border-strong bg-surface px-3 py-2 text-sm font-semibold text-ink hover:bg-surface-subtle cursor-pointer"
+              className="sx-btn-secondary sx-btn-compact min-h-11 gap-2 px-5 text-[14px]"
             >
               <ShieldAlert className="h-4 w-4" aria-hidden="true" />
-              Test Admin-Only API (Expect 403)
+              Test Admin Access
             </button>
           )}
         </div>
@@ -218,9 +241,9 @@ export function SecurityPage({ page, headingRef, onOpenChangePassword }) {
         {roleTestResult && (
           <div
             role="status"
-            className="rounded-md border border-border-strong bg-surface-subtle p-3 text-sm font-mono text-ink"
+            className="rounded-xl border border-border bg-surface p-3 text-[14px] text-ink"
           >
-            GET /api/audit → HTTP {roleTestResult.status}: {roleTestResult.message}
+            Admin check result (status {roleTestResult.status}): {roleTestResult.message}
           </div>
         )}
       </section>
@@ -228,14 +251,14 @@ export function SecurityPage({ page, headingRef, onOpenChangePassword }) {
       {/* Admin: Users & Create User */}
       <section aria-labelledby="users-heading" className="space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 id="users-heading" className="text-lg font-semibold text-ink">
+          <h2 id="users-heading" className="font-display text-[22px] font-bold text-ink">
             Users (Admin only)
           </h2>
           {isAdmin && (
             <button
               type="button"
               onClick={loadAdminData}
-              className="inline-flex min-h-9 items-center gap-1.5 rounded-md border border-border-strong bg-surface px-3 py-1.5 text-sm font-semibold text-ink hover:bg-surface-subtle cursor-pointer"
+              className="sx-btn-secondary sx-btn-compact min-h-11 gap-2 px-5 text-[14px]"
             >
               <RefreshCw className="h-4 w-4" aria-hidden="true" />
               Refresh
@@ -247,7 +270,7 @@ export function SecurityPage({ page, headingRef, onOpenChangePassword }) {
           <UnavailableBox
             compact
             title="Admin role required"
-            description="Only Admin accounts can view or create users. The server enforces this on /api/users."
+            description="Only Admin accounts can view or create users. The server enforces this."
           />
         )}
         {usersState === 'loading' && <LoadingBox compact title="Loading users" />}
@@ -256,22 +279,26 @@ export function SecurityPage({ page, headingRef, onOpenChangePassword }) {
         )}
         {usersState === 'ready' && (
           <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-            <div className="rounded-lg border border-border bg-surface p-4 overflow-x-auto">
-              <table className="w-full border-collapse text-left text-xs">
+            <div className="sx-card p-5 overflow-x-auto">
+              <table className="w-full border-collapse text-left text-[13px]">
                 <thead>
-                  <tr className="border-b border-border text-ink-muted">
-                    <th className="py-2 pr-3 font-semibold">Username</th>
-                    <th className="py-2 pr-3 font-semibold">Role</th>
-                    <th className="py-2 font-semibold">Password Changed</th>
+                  <tr className="border-b border-border text-[12px] uppercase tracking-[0.06em] text-ink-muted">
+                    <th className="py-2.5 pr-3 font-semibold">Username</th>
+                    <th className="py-2.5 pr-3 font-semibold">Role</th>
+                    <th className="py-2.5 font-semibold">Password Changed</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-border font-mono">
+                <tbody className="divide-y divide-border">
                   {users.map((u) => (
                     <tr key={u.id}>
-                      <td className="py-2 pr-3 font-semibold text-ink">{u.username}</td>
-                      <td className="py-2 pr-3 text-ink">{u.role}</td>
-                      <td className="py-2 text-ink-muted">
-                        {u.passwordChangedAt ? new Date(u.passwordChangedAt).toLocaleString() : 'Unknown'}
+                      <td className="py-2.5 pr-3 font-semibold text-ink">{u.username}</td>
+                      <td className="py-2.5 pr-3">
+                        <span className="sx-badge-lavender px-2.5 py-0.5 text-[12px] font-semibold">
+                          {u.role}
+                        </span>
+                      </td>
+                      <td className="py-2.5 text-ink-muted tabular-nums">
+                        {u.passwordChangedAt ? formatLocalDateTime(u.passwordChangedAt) : 'Unknown'}
                       </td>
                     </tr>
                   ))}
@@ -281,23 +308,23 @@ export function SecurityPage({ page, headingRef, onOpenChangePassword }) {
 
             <form
               onSubmit={handleCreateUser}
-              className="rounded-lg border border-border bg-surface p-4 space-y-3"
+              className="sx-card-pink p-5 space-y-3"
             >
-              <h3 className="flex items-center gap-2 text-sm font-bold text-ink">
-                <UserPlus className="h-4 w-4 text-accent" aria-hidden="true" />
+              <h3 className="font-display flex items-center gap-2 text-[18px] font-bold text-ink">
+                <UserPlus className="h-4.5 w-4.5 text-accent" aria-hidden="true" />
                 Create User
               </h3>
 
               {createErr && <ErrorBox compact title="Create failed" description={createErr} />}
               {createMsg && (
-                <div role="status" className="rounded border border-accent bg-loading-bg p-2.5 text-xs font-medium text-loading-ink">
+                <div role="status" className="rounded-xl border border-accent bg-surface p-3 text-[13px] font-medium text-ink">
                   {createMsg}
                 </div>
               )}
 
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div className="space-y-1">
-                  <label htmlFor="new-user-name" className="block text-xs font-semibold text-ink">
+                  <label htmlFor="new-user-name" className="sx-section-label block">
                     Username
                   </label>
                   <input
@@ -306,18 +333,18 @@ export function SecurityPage({ page, headingRef, onOpenChangePassword }) {
                     required
                     value={newUsername}
                     onChange={(e) => setNewUsername(e.target.value)}
-                    className="w-full rounded-md border border-border-strong bg-surface px-2.5 py-1.5 text-sm text-ink"
+                    className="border border-border-strong bg-surface w-full px-3 py-2 text-[14px] text-ink"
                   />
                 </div>
                 <div className="space-y-1">
-                  <label htmlFor="new-user-role" className="block text-xs font-semibold text-ink">
+                  <label htmlFor="new-user-role" className="sx-section-label block">
                     Role
                   </label>
                   <select
                     id="new-user-role"
                     value={newRole}
                     onChange={(e) => setNewRole(e.target.value)}
-                    className="w-full rounded-md border border-border-strong bg-surface px-2.5 py-1.5 text-sm text-ink"
+                    className="border border-border-strong bg-surface w-full px-3 py-2 text-[14px] text-ink"
                   >
                     {ROLES.map((r) => (
                       <option key={r} value={r}>
@@ -329,7 +356,7 @@ export function SecurityPage({ page, headingRef, onOpenChangePassword }) {
               </div>
 
               <div className="space-y-1">
-                <label htmlFor="new-user-pw" className="block text-xs font-semibold text-ink">
+                <label htmlFor="new-user-pw" className="sx-section-label block">
                   Password (min 8 chars, stored hashed)
                 </label>
                 <input
@@ -340,14 +367,14 @@ export function SecurityPage({ page, headingRef, onOpenChangePassword }) {
                   minLength={8}
                   value={newPassword}
                   onChange={(e) => setNewPassword(e.target.value)}
-                  className="w-full rounded-md border border-border-strong bg-surface px-2.5 py-1.5 text-sm text-ink"
+                  className="border border-border-strong bg-surface w-full px-3 py-2 text-[14px] text-ink"
                 />
               </div>
 
               <button
                 type="submit"
                 disabled={creating}
-                className="inline-flex min-h-9 items-center gap-2 rounded-md bg-accent px-3 py-1.5 text-sm font-semibold text-on-solid hover:bg-accent-hover cursor-pointer disabled:opacity-60"
+                className="sx-btn-primary sx-btn-compact min-h-11 gap-2 px-5 text-[14px]"
               >
                 <UserPlus className="h-4 w-4" aria-hidden="true" />
                 {creating ? 'Creating...' : 'Create User'}
@@ -359,7 +386,7 @@ export function SecurityPage({ page, headingRef, onOpenChangePassword }) {
 
       {/* Admin: Audit Log */}
       <section aria-labelledby="audit-heading" className="space-y-3">
-        <h2 id="audit-heading" className="text-lg font-semibold text-ink">
+        <h2 id="audit-heading" className="font-display text-[22px] font-bold text-ink">
           Security Audit Log (Failed Logins & Rejected Actions)
         </h2>
 
@@ -367,7 +394,7 @@ export function SecurityPage({ page, headingRef, onOpenChangePassword }) {
           <UnavailableBox
             compact
             title="Admin role required"
-            description="Only Admin accounts can read the security audit log (/api/audit)."
+            description="Only Admin accounts can read the security audit log."
           />
         )}
         {auditState === 'loading' && <LoadingBox compact title="Loading audit log" />}
@@ -378,41 +405,41 @@ export function SecurityPage({ page, headingRef, onOpenChangePassword }) {
           <EmptyBox compact title="No audit events yet" description="Events will appear here as logins and requests occur." />
         )}
         {auditState === 'ready' && auditEntries.length > 0 && (
-          <div className="rounded-lg border border-border bg-surface p-4 overflow-x-auto">
-            <table className="w-full min-w-[680px] border-collapse text-left text-xs">
+          <div className="sx-card p-5 overflow-x-auto">
+            <table className="w-full min-w-[680px] border-collapse text-left text-[13px]">
               <thead>
-                <tr className="border-b border-border text-ink-muted">
-                  <th className="py-2 pr-3 font-semibold">Timestamp</th>
-                  <th className="py-2 pr-3 font-semibold">Event</th>
-                  <th className="py-2 pr-3 font-semibold">User</th>
-                  <th className="py-2 pr-3 font-semibold">Role</th>
-                  <th className="py-2 pr-3 font-semibold">Channel</th>
-                  <th className="py-2 pr-3 font-semibold">Action</th>
-                  <th className="py-2 font-semibold">Reason</th>
+                <tr className="border-b border-border text-[12px] uppercase tracking-[0.06em] text-ink-muted">
+                  <th className="py-2.5 pr-3 font-semibold">Time</th>
+                  <th className="py-2.5 pr-3 font-semibold">Event</th>
+                  <th className="py-2.5 pr-3 font-semibold">User</th>
+                  <th className="py-2.5 pr-3 font-semibold">Role</th>
+                  <th className="py-2.5 pr-3 font-semibold">Channel</th>
+                  <th className="py-2.5 pr-3 font-semibold">Action</th>
+                  <th className="py-2.5 font-semibold">Reason</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-border font-mono">
+              <tbody className="divide-y divide-border">
                 {auditEntries.map((entry, idx) => (
                   <tr key={`${entry.epochMs}-${idx}`}>
-                    <td className="py-2 pr-3 text-ink">{new Date(entry.epochMs).toLocaleString()}</td>
-                    <td className="py-2 pr-3">
+                    <td className="py-2.5 pr-3 text-ink-muted tabular-nums whitespace-nowrap">{formatLocalDateTime(entry.epochMs)}</td>
+                    <td className="py-2.5 pr-3">
                       <span
-                        className={`inline-flex rounded border px-1.5 py-0.5 font-bold ${
+                        className={`inline-flex rounded-full px-2.5 py-0.5 text-[12px] font-semibold ${
                           entry.event === 'login_failed' || entry.event === 'rejected_action' || entry.event === 'password_change_failed'
-                            ? 'border-error-border bg-error-bg text-error-ink'
+                            ? 'border border-danger-solid bg-error-bg text-danger-ink-strong'
                             : entry.event === 'session_expired'
-                              ? 'border-stale-border bg-stale-bg text-stale-ink'
-                              : 'border-border bg-surface-subtle text-ink'
+                              ? 'sx-badge-stale'
+                              : 'sx-badge-lavender'
                         }`}
                       >
                         {entry.event}
                       </span>
                     </td>
-                    <td className="py-2 pr-3 text-ink">{entry.username ?? '—'}</td>
-                    <td className="py-2 pr-3 text-ink">{entry.role ?? '—'}</td>
-                    <td className="py-2 pr-3 text-ink-muted">{entry.channel}</td>
-                    <td className="py-2 pr-3 text-ink">{entry.action ?? '—'}</td>
-                    <td className="py-2 text-ink-muted">{entry.reason ?? '—'}</td>
+                    <td className="py-2.5 pr-3 text-ink">{entry.username ?? '—'}</td>
+                    <td className="py-2.5 pr-3 text-ink">{entry.role ?? '—'}</td>
+                    <td className="py-2.5 pr-3 text-ink-muted">{entry.channel}</td>
+                    <td className="py-2.5 pr-3 text-ink">{entry.action ?? '—'}</td>
+                    <td className="py-2.5 text-ink-muted">{entry.reason ?? '—'}</td>
                   </tr>
                 ))}
               </tbody>

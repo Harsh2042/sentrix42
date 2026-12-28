@@ -85,9 +85,9 @@ export function ChangePasswordModal({ open, onClose }) {
       aria-modal="true"
       aria-labelledby="change-password-title"
     >
-      <div className="w-full max-w-md rounded-xl border border-border bg-surface p-6 shadow-lg space-y-4">
+      <div className="sx-card w-full max-w-md p-6 shadow-lg space-y-4">
         <div className="flex items-center justify-between gap-2">
-          <h2 id="change-password-title" className="flex items-center gap-2 text-lg font-bold text-ink">
+          <h2 id="change-password-title" className="font-display flex items-center gap-2 text-[22px] font-bold text-ink">
             <KeyRound className="h-5 w-5 text-accent" aria-hidden="true" />
             Change Password
           </h2>
@@ -95,7 +95,7 @@ export function ChangePasswordModal({ open, onClose }) {
             type="button"
             onClick={onClose}
             aria-label="Close change password dialog"
-            className="inline-flex h-9 w-9 items-center justify-center rounded-md border border-border-strong text-ink hover:bg-surface-subtle cursor-pointer"
+            className="inline-flex h-11 w-11 items-center justify-center rounded-full border border-border bg-surface text-ink hover:bg-surface-subtle cursor-pointer"
           >
             <X className="h-4.5 w-4.5" aria-hidden="true" />
           </button>
@@ -106,7 +106,7 @@ export function ChangePasswordModal({ open, onClose }) {
         {success && (
           <div
             role="status"
-            className="rounded-lg border-2 border-accent bg-loading-bg p-3 text-sm font-medium text-loading-ink"
+            className="rounded-2xl border border-accent bg-soft-purple p-3.5 text-[14px] font-medium text-ink"
           >
             Password changed successfully. Your other active sessions have been signed out.
           </div>
@@ -114,7 +114,7 @@ export function ChangePasswordModal({ open, onClose }) {
 
         <form onSubmit={handleSubmit} className="space-y-3">
           <div className="space-y-1">
-            <label htmlFor="cp-current" className="block text-sm font-semibold text-ink">
+            <label htmlFor="cp-current" className="sx-section-label block">
               Current password
             </label>
             <input
@@ -125,12 +125,12 @@ export function ChangePasswordModal({ open, onClose }) {
               required
               value={currentPassword}
               onChange={(e) => setCurrentPassword(e.target.value)}
-              className="w-full rounded-md border border-border-strong bg-surface px-3 py-2 text-sm text-ink"
+              className="border border-border-strong bg-surface w-full px-4 py-2.5 text-[15px] text-ink"
             />
           </div>
 
           <div className="space-y-1">
-            <label htmlFor="cp-new" className="block text-sm font-semibold text-ink">
+            <label htmlFor="cp-new" className="sx-section-label block">
               New password (min 8 chars)
             </label>
             <input
@@ -141,12 +141,12 @@ export function ChangePasswordModal({ open, onClose }) {
               minLength={8}
               value={newPassword}
               onChange={(e) => setNewPassword(e.target.value)}
-              className="w-full rounded-md border border-border-strong bg-surface px-3 py-2 text-sm text-ink"
+              className="border border-border-strong bg-surface w-full px-4 py-2.5 text-[15px] text-ink"
             />
           </div>
 
           <div className="space-y-1">
-            <label htmlFor="cp-confirm" className="block text-sm font-semibold text-ink">
+            <label htmlFor="cp-confirm" className="sx-section-label block">
               Confirm new password
             </label>
             <input
@@ -157,22 +157,22 @@ export function ChangePasswordModal({ open, onClose }) {
               minLength={8}
               value={confirmPassword}
               onChange={(e) => setConfirmPassword(e.target.value)}
-              className="w-full rounded-md border border-border-strong bg-surface px-3 py-2 text-sm text-ink"
+              className="border border-border-strong bg-surface w-full px-4 py-2.5 text-[15px] text-ink"
             />
           </div>
 
-          <div className="flex justify-end gap-2 pt-2">
+          <div className="flex flex-wrap justify-end gap-2 pt-2">
             <button
               type="button"
               onClick={onClose}
-              className="inline-flex min-h-10 items-center rounded-md border border-border-strong bg-surface px-4 py-2 text-sm font-semibold text-ink hover:bg-surface-subtle cursor-pointer"
+              className="sx-btn-secondary sx-btn-compact min-h-11 px-5 text-[14px]"
             >
               Close
             </button>
             <button
               type="submit"
               disabled={submitting}
-              className="inline-flex min-h-10 items-center rounded-md bg-accent px-4 py-2 text-sm font-semibold text-on-solid hover:bg-accent-hover cursor-pointer disabled:cursor-not-allowed disabled:opacity-60"
+              className="sx-btn-primary sx-btn-compact min-h-11 px-5 text-[14px]"
             >
               {submitting ? 'Saving...' : 'Update password'}
             </button>

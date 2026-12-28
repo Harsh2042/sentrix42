@@ -30,31 +30,33 @@ export function LoginView() {
 
   return (
     <div className="flex min-h-screen items-center justify-center bg-canvas px-4 py-10 text-ink">
-      <main className="w-full max-w-md space-y-5 rounded-xl border border-border bg-surface p-6 shadow-sm sm:p-8">
+      <main className="sx-card w-full max-w-md space-y-5 p-6 sm:p-8">
         <div className="flex items-center gap-3">
           <div
-            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-accent text-on-solid"
+            className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-accent text-on-solid"
             aria-hidden="true"
           >
             <Bot className="h-6 w-6" />
           </div>
           <div>
-            <h1 className="text-xl font-bold leading-tight text-ink">
-              Sentrix 2 — Sign In
+            <h1 className="font-display text-[28px] font-bold leading-tight text-ink">
+              Sentrix 2
             </h1>
-            <p className="text-sm text-ink-muted">
-              Authentication required for control and telemetry.
+            <p className="text-[14px] text-ink-muted">
+              Sign in for rover control and live readings.
             </p>
           </div>
         </div>
 
         {IS_DEMO_MODE && (
-          <div className="space-y-3 rounded-lg border-2 border-stale-border bg-stale-bg p-4 text-stale-ink">
-            <p className="text-xs font-extrabold uppercase tracking-wide">
-              Demo Mode · Simulated (No Backend Server)
-            </p>
-            <p className="text-xs">
-              This online preview runs entirely in your browser with simulated rover and camera data. Choose a role to explore:
+          <div className="sx-card-purple space-y-3 p-4 text-ink">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="sx-badge-lavender px-2.5 py-0.5 text-[12px] font-semibold">
+                Demo Mode · Simulated
+              </span>
+            </div>
+            <p className="text-[14px] text-ink-muted">
+              This online preview runs in your browser with simulated rover and camera data (no server connected). Choose a role to explore:
             </p>
             <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
               {['Admin', 'Operator', 'Viewer'].map((role) => (
@@ -72,9 +74,9 @@ export function LoginView() {
                       setSubmitting(false);
                     }
                   }}
-                  className="min-h-10 rounded-md bg-accent px-3 py-2 text-xs font-bold text-on-solid hover:bg-accent-hover cursor-pointer disabled:opacity-60"
+                  className="sx-btn-primary sx-btn-compact min-h-11 px-3 text-[13px]"
                 >
-                  Enter as {role}
+                  {role}
                 </button>
               ))}
             </div>
@@ -84,14 +86,14 @@ export function LoginView() {
         {!IS_DEMO_MODE && !initialized && (
           <div
             role="note"
-            className="flex items-start gap-2.5 rounded-lg border-2 border-stale-border bg-stale-bg p-3 text-sm text-stale-ink"
+            className="flex items-start gap-2.5 rounded-2xl border border-stale-border bg-stale-bg p-4 text-[14px] text-stale-ink"
           >
             <ShieldAlert className="mt-0.5 h-5 w-5 shrink-0" aria-hidden="true" />
             <div>
               <p className="font-semibold">No Admin account exists yet.</p>
               <p className="mt-1">
                 Create the first Admin using the setup command (no default password):{' '}
-                <code className="rounded bg-surface px-1 py-0.5 font-mono text-xs font-semibold text-ink">
+                <code className="rounded bg-surface px-1.5 py-0.5 text-[12px] font-semibold text-ink">
                   cd server &amp;&amp; npm run setup-admin
                 </code>
               </p>
@@ -102,7 +104,7 @@ export function LoginView() {
         {authNotice && !error && (
           <div
             role="status"
-            className="rounded-lg border border-border-strong bg-surface-subtle p-3 text-sm font-medium text-ink"
+            className="rounded-2xl border border-border bg-surface-subtle p-3.5 text-[14px] font-medium text-ink"
           >
             {authNotice}
           </div>
@@ -116,7 +118,7 @@ export function LoginView() {
           <>
             <form onSubmit={handleSubmit} className="space-y-4">
               <div className="space-y-1.5">
-                <label htmlFor="login-username" className="block text-sm font-semibold text-ink">
+                <label htmlFor="login-username" className="sx-section-label block">
                   Username
                 </label>
                 <input
@@ -127,13 +129,13 @@ export function LoginView() {
                   required
                   value={username}
                   onChange={(e) => setUsername(e.target.value)}
-                  className="w-full rounded-md border border-border-strong bg-surface px-3 py-2 text-sm text-ink placeholder:text-ink-muted"
+                  className="border border-border-strong bg-surface w-full px-4 py-2.5 text-[15px] text-ink placeholder:text-ink-muted"
                   placeholder="Enter username"
                 />
               </div>
 
               <div className="space-y-1.5">
-                <label htmlFor="login-password" className="block text-sm font-semibold text-ink">
+                <label htmlFor="login-password" className="sx-section-label block">
                   Password
                 </label>
                 <input
@@ -144,7 +146,7 @@ export function LoginView() {
                   required
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  className="w-full rounded-md border border-border-strong bg-surface px-3 py-2 text-sm text-ink placeholder:text-ink-muted"
+                  className="border border-border-strong bg-surface w-full px-4 py-2.5 text-[15px] text-ink placeholder:text-ink-muted"
                   placeholder="Enter password"
                 />
               </div>
@@ -152,15 +154,15 @@ export function LoginView() {
               <button
                 type="submit"
                 disabled={submitting}
-                className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-md bg-accent px-4 py-2 text-sm font-semibold text-on-solid hover:bg-accent-hover cursor-pointer disabled:cursor-not-allowed disabled:opacity-60"
+                className="sx-btn-primary min-h-11 w-full gap-2"
               >
                 <LogIn className="h-4 w-4" aria-hidden="true" />
                 {submitting ? 'Signing in...' : 'Sign in'}
               </button>
             </form>
 
-            <p className="text-xs text-ink-muted">
-              Sessions use an <span className="font-mono">HttpOnly</span> cookie and expire automatically after inactivity. Roles (Admin, Operator, Viewer) are enforced on the server for every request and message.
+            <p className="text-[12px] text-ink-muted">
+              Sessions expire automatically when idle. Roles (Admin, Operator, Viewer) are checked by the server for every request and message.
             </p>
           </>
         )}

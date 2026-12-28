@@ -72,34 +72,34 @@ export function ResetEmergencyModal({ open, onClose, onConfirmReset }) {
       aria-modal="true"
       aria-labelledby="reset-estop-title"
     >
-      <div className="w-full max-w-md space-y-4 rounded-xl border-2 border-danger-solid-hover bg-surface p-6 shadow-lg">
+      <div className="w-full max-w-md space-y-4 rounded-2xl border-2 border-danger-solid bg-surface p-6 shadow-lg">
         <div className="flex items-center justify-between gap-2">
           <h2
             id="reset-estop-title"
-            className="flex items-center gap-2 text-lg font-bold text-ink"
+            className="font-display flex items-center gap-2 text-[22px] font-bold text-ink"
           >
-            <ShieldAlert className="h-5 w-5 text-danger-solid" aria-hidden="true" />
+            <ShieldAlert className="h-5 w-5 text-danger-ink-strong" aria-hidden="true" />
             Reset Emergency Stop
           </h2>
           <button
             type="button"
             onClick={onClose}
             aria-label="Close reset emergency dialog"
-            className="inline-flex h-9 w-9 items-center justify-center rounded-md border border-border-strong text-ink hover:bg-surface-subtle cursor-pointer"
+            className="inline-flex h-11 w-11 items-center justify-center rounded-full border border-border bg-surface text-ink hover:bg-surface-subtle cursor-pointer"
           >
             <X className="h-4.5 w-4.5" aria-hidden="true" />
           </button>
         </div>
 
-        <p className="text-sm text-ink-muted">
-          Resetting clears the software Emergency lock only if the physical E-stop is released and the rover confirms. Afterward, the mode will be <strong>Standby</strong> and nothing will move.
+        <p className="text-[14px] text-ink-muted">
+          Resetting clears the software Emergency lock only if the physical stop is released and the rover confirms. Afterward, the mode will be <strong className="text-ink">Standby</strong> and nothing will move.
         </p>
 
         {error && <ErrorBox compact title="Reset rejected" description={error} />}
 
         <form onSubmit={handleSubmit} className="space-y-4">
           <div className="space-y-1.5">
-            <label htmlFor="reset-reason" className="block text-sm font-semibold text-ink">
+            <label htmlFor="reset-reason" className="sx-section-label block">
               Reason / Note (optional)
             </label>
             <input
@@ -109,35 +109,35 @@ export function ResetEmergencyModal({ open, onClose, onConfirmReset }) {
               value={reason}
               onChange={(e) => setReason(e.target.value)}
               placeholder="e.g., Area cleared and rover inspected"
-              className="w-full rounded-md border border-border-strong bg-surface px-3 py-2 text-sm text-ink"
+              className="border border-border-strong bg-surface w-full px-4 py-2.5 text-[15px] text-ink"
             />
           </div>
 
-          <label className="flex items-start gap-2.5 rounded-lg border border-border-strong bg-surface-subtle p-3 text-sm font-medium text-ink cursor-pointer">
+          <label className="sx-card-pink flex items-start gap-3 p-3.5 text-[14px] font-medium text-ink cursor-pointer">
             <input
               ref={checkboxRef}
               type="checkbox"
               checked={confirmed}
               onChange={(e) => setConfirmed(e.target.checked)}
-              className="mt-0.5 h-4 w-4 accent-red-700"
+              className="mt-1 h-4 w-4 accent-red-700"
             />
             <span>
               I confirm the area is clear, the physical stop is released, and the rover should reset to <strong>Standby</strong>.
             </span>
           </label>
 
-          <div className="flex justify-end gap-2">
+          <div className="flex flex-wrap justify-end gap-2">
             <button
               type="button"
               onClick={onClose}
-              className="inline-flex min-h-10 items-center rounded-md border border-border-strong bg-surface px-4 py-2 text-sm font-semibold text-ink hover:bg-surface-subtle cursor-pointer"
+              className="sx-btn-secondary sx-btn-compact min-h-11 px-5 text-[14px]"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={!confirmed || submitting}
-              className="inline-flex min-h-10 items-center gap-2 rounded-md bg-danger-solid px-4 py-2 text-sm font-bold text-on-solid hover:bg-danger-solid-hover cursor-pointer disabled:cursor-not-allowed disabled:opacity-50"
+              className="inline-flex min-h-11 items-center gap-2 rounded-full bg-danger-solid px-5 py-2 text-[14px] font-semibold text-on-solid hover:bg-danger-solid-hover cursor-pointer disabled:cursor-not-allowed disabled:opacity-50"
             >
               <RotateCcw className="h-4 w-4" aria-hidden="true" />
               {submitting ? 'Resetting...' : 'Confirm Reset to Standby'}

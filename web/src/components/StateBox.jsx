@@ -16,8 +16,8 @@ const STATE_CONFIG = {
     role: 'status',
     ariaBusy: true,
     containerClass:
-      'bg-loading-bg border-loading-border border-solid text-loading-ink',
-    badgeClass: 'bg-surface border-loading-border text-loading-ink',
+      'bg-soft-purple border-accent/35 border-solid text-ink',
+    badgeClass: 'sx-badge-lavender',
   },
   empty: {
     label: 'Empty',
@@ -28,20 +28,20 @@ const STATE_CONFIG = {
     role: 'status',
     ariaBusy: false,
     containerClass:
-      'bg-empty-bg border-empty-border border-solid text-empty-ink',
-    badgeClass: 'bg-surface border-empty-border text-empty-ink',
+      'bg-surface border-border border-solid text-ink',
+    badgeClass: 'bg-surface-subtle border border-border text-ink-muted',
   },
   unavailable: {
     label: 'Unavailable',
     defaultTitle: 'Unavailable',
-    defaultDescription: 'This reading or subsystem is currently unavailable.',
+    defaultDescription: 'This reading or part is currently unavailable.',
     icon: CloudOff,
     spin: false,
     role: 'status',
     ariaBusy: false,
     containerClass:
-      'bg-unavailable-bg border-unavailable-border border-dashed text-unavailable-ink',
-    badgeClass: 'bg-surface border-unavailable-border text-unavailable-ink',
+      'bg-unavailable-bg border-border-strong border-dashed text-ink-muted',
+    badgeClass: 'bg-surface border border-border-strong text-ink-muted',
   },
   stale: {
     label: 'Stale',
@@ -53,7 +53,7 @@ const STATE_CONFIG = {
     ariaBusy: false,
     containerClass:
       'bg-stale-bg border-stale-border border-solid text-stale-ink',
-    badgeClass: 'bg-surface border-stale-border text-stale-ink',
+    badgeClass: 'sx-badge-stale',
   },
   error: {
     label: 'Error',
@@ -64,8 +64,8 @@ const STATE_CONFIG = {
     role: 'alert',
     ariaBusy: false,
     containerClass:
-      'bg-error-bg border-error-border border-solid text-error-ink',
-    badgeClass: 'bg-surface border-error-border text-error-ink',
+      'bg-error-bg border-danger-solid border-solid text-error-ink',
+    badgeClass: 'border border-danger-solid bg-surface text-danger-ink-strong',
   },
 };
 
@@ -96,11 +96,11 @@ export function StateBox({
       aria-live={config.role === 'alert' ? 'assertive' : 'polite'}
       aria-busy={config.ariaBusy || undefined}
       aria-label={`${config.label}: ${resolvedTitle}`}
-      className={`rounded-xl border ${compact ? 'p-4' : 'p-6'} ${config.containerClass} ${className}`}
+      className={`rounded-2xl border shadow-[0_2px_10px_rgb(23_19_16_/_0.04)] ${compact ? 'p-4' : 'p-6'} ${config.containerClass} ${className}`}
     >
       <div className="flex items-start gap-3">
         <div
-          className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-current/25 bg-surface"
+          className="mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-border bg-surface text-current"
           aria-hidden="true"
         >
           <Icon
@@ -111,22 +111,22 @@ export function StateBox({
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
             <span
-              className={`inline-flex items-center rounded-md border px-2 py-0.5 text-xs font-semibold uppercase tracking-wide ${config.badgeClass}`}
+              className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-[12px] font-semibold ${config.badgeClass}`}
             >
               {config.label}
             </span>
-            <h3 className="text-base font-semibold leading-snug text-ink">
+            <h3 className="font-display text-[18px] font-bold leading-snug text-ink">
               {resolvedTitle}
             </h3>
           </div>
 
-          <p className="mt-1.5 text-sm leading-relaxed text-current">
+          <p className="mt-1.5 text-[14px] leading-relaxed text-current">
             {resolvedDescription}
           </p>
 
           {(state === 'stale' || lastUpdated !== undefined) && (
-            <p className="mt-2 text-xs font-medium text-current">
-              Last updated: <span className="font-mono">{lastUpdated ?? 'Unknown'}</span>
+            <p className="mt-2 text-[12px] font-medium text-current tabular-nums">
+              Last updated: <span>{lastUpdated ?? 'Unknown'}</span>
             </p>
           )}
 
@@ -137,7 +137,7 @@ export function StateBox({
               <button
                 type="button"
                 onClick={onAction}
-                className="inline-flex min-h-11 items-center rounded-lg border border-current bg-surface px-4 py-2 text-sm font-semibold text-current transition-colors hover:bg-surface-subtle cursor-pointer"
+                className="sx-btn-secondary sx-btn-compact min-h-11 px-5 text-[14px]"
               >
                 {actionLabel}
               </button>
