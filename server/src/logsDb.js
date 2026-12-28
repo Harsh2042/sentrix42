@@ -166,6 +166,30 @@ export function initLogsDb() {
     CREATE INDEX IF NOT EXISTS idx_analytics_epoch ON analytics_samples(epoch_ms ASC, id ASC);
     CREATE INDEX IF NOT EXISTS idx_analytics_sim ON analytics_samples(is_simulated, stream_kind, epoch_ms ASC);
     CREATE INDEX IF NOT EXISTS idx_analytics_mid ON analytics_samples(mission_id);
+    CREATE TABLE IF NOT EXISTS devices (
+      device_id TEXT PRIMARY KEY,
+      name TEXT NOT NULL,
+      type TEXT NOT NULL,
+      model TEXT,
+      version TEXT,
+      notes TEXT,
+      is_default INTEGER NOT NULL DEFAULT 0,
+      created_at_ms INTEGER NOT NULL,
+      updated_at_ms INTEGER NOT NULL,
+      updated_by TEXT
+    );
+    CREATE TABLE IF NOT EXISTS firmware_history (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      entry_id TEXT UNIQUE NOT NULL,
+      device_id TEXT NOT NULL,
+      device_name TEXT NOT NULL,
+      version TEXT NOT NULL,
+      updated_date_utc TEXT NOT NULL,
+      notes TEXT,
+      recorded_by TEXT NOT NULL,
+      created_at_ms INTEGER NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS idx_fw_hist_created ON firmware_history(created_at_ms DESC, id DESC);
   `);
   // Safe migrations for existing sentrix-logs.sqlite files from Phase 19.
   for (const colSql of [

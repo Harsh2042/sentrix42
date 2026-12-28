@@ -372,3 +372,19 @@ test('AnalyticsReportsPage is wired in App.jsx, separates simulated/real, restri
   assert.match(ap, /Time range:/);
   assert.match(ap, /Source:/);
 });
+
+test('DeviceManagementPage is wired in App.jsx, shows Not confirmed, has no firmware upload, and blocks Demo', () => {
+  const app = fs.readFileSync(new URL('../src/App.jsx', import.meta.url), 'utf8');
+  const dp = fs.readFileSync(new URL('../src/pages/DeviceManagementPage.jsx', import.meta.url), 'utf8');
+  const demo = fs.readFileSync(new URL('../src/lib/demoRuntime.js', import.meta.url), 'utf8');
+
+  assert.match(app, /DeviceManagementPage/);
+  assert.match(app, /activePage\.id === 'device-management'/);
+  assert.match(dp, /Not available in demo/);
+  assert.match(demo, /\/api\/devices/);
+  assert.match(dp, /Not confirmed/);
+  assert.match(dp, /Simulated/);
+  assert.doesNotMatch(dp, /type="file"/i);
+  assert.doesNotMatch(dp, /\}, \[device, onClose\]\);/);
+  assert.doesNotMatch(dp, /\}, \[target, onCancel\]\);/);
+});

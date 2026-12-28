@@ -306,14 +306,28 @@
 
 ---
 
+## Schema Contract Audit & Phase 21 — Device Management
+
+| Check | Result | Proof |
+| --- | --- | --- |
+| Every canonical `docs/messages.md` field sent by `pretend-rover` and `AI` is saved (never `"Unavailable"`/`null`); non-canonical aliases removed | PASS | Commit `ee89c93`; `server/test/schema-contract.test.js` (`12/12` server tests pass: verified all 17 `mission_readings` fields, all 8 `analytics_samples` rover fields, AI FPS/latency, and `totals.uptimeS > 0`). |
+| Default 6 parts listed (`ESP32`, `Motor Driver`, `Drive Motors`, `Sensors Suite`, `Camera`, `AI Computer`) with name, type, ID, version, state, last contact; unknown details show `"Not confirmed"` | PASS | `server/test/devices.test.js` and Edge `verify-devices.mjs` (`DEV-DEFAULTS`: `rows=6`, `hasNotConfirmed=true`, `hasSim=true`, `hasLiveFw=true`, `devices-1280.png`). |
+| Connected parts auto-update live state and mark pretend parts `"Simulated"` | PASS | `server/test/devices.test.js` (`esp.version='0.1.0-sim'`, `simulated=true`, `lastContactAt` updated) and Edge `DEV-DEFAULTS`. |
+| `Admin` can add, edit, and remove records (with confirmation modal); `Operator` and `Viewer` are read-only (`403`) | PASS | `server/test/devices.test.js` (`403` for `Operator`/`Viewer` on POST/PUT/DELETE) and Edge `verify-devices.mjs` (`DEV-ADMIN-ADD`: `kept='Rear Sensor Bench'`, `rows=7`; `DEV-EDIT-DEL`: `edited=true`, `confirmOpen=true`, `rowsAfterDel=6`; `DEV-OP-READONLY`: `403`). |
+| Manual firmware update history only; no firmware upload (`input[type="file"]` absent; upload keys/multipart rejected `400`) | PASS | `server/test/devices.test.js` (`400` on `firmware_file` & `multipart/form-data`), `web/test/smoke.test.js` (`18/18`), and Edge `verify-devices.mjs` (`hasFileInput=false`, `DEV-FW-HISTORY`). |
+| Demo Mode displays `"Not available in demo"` (`501`) and `360 px` mobile layout fits cleanly | PASS | `web/test/smoke.test.js`, `DeviceManagementPage.jsx`, `demoRuntime.js`, and Edge `DEV-MOBILE-360` (`overflowPx=0`, `devices-mobile-360.png`). |
+| Real hardware device models, board serial IDs, and real ESP32 firmware versions | NOT TESTED | No physical ESP32/driver/sensor hardware connected. |
+
+---
+
 ## Summary Totals
 
-Totals are counted strictly from every table row in **First Check**, **Phases 1–20**, and **Telemetry Cadence** (verified programmatically via regex; excludes *Required Documents*):
+Totals are counted strictly from every table row in **First Check**, **Phases 1–21**, and **Telemetry Cadence** (verified programmatically via regex; excludes *Required Documents*):
 
-- **PASS:** 71
+- **PASS:** 77
 - **FAIL:** 3 *(0 safety/code bugs: historical pre-Git history + superseded `PROTOCOL.md`/`PARTS.md` names)*
-- **NOT TESTED:** 58 *(13 real-hardware checks + 45 UI sub-items/earlier checks not re-run)*
-- **Total checks:** 132
+- **NOT TESTED:** 59 *(14 real-hardware checks + 45 UI sub-items/earlier checks not re-run)*
+- **Total checks:** 139
 
 ### Remaining 3 FAIL Rows
 

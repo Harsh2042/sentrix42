@@ -57,6 +57,12 @@ Session cookie: `sentrix_session` (`HttpOnly; SameSite=Strict`). Unauthenticated
 | `POST` | `/api/missions/:id/end` | `Admin`, `Operator` | Ends mission, stops rover, sets `standby`, and finalizes duration/stop status |
 | `GET` | `/api/analytics` | Any session | Stored-data analytics (`sourceMode=simulated\|real`, `granularity=daily\|weekly`, `dateFrom`, `dateTo`, `missionId`), totals, series, buckets, mission & health reports |
 | `GET` | `/api/analytics/export.csv` | `Admin`, `Operator` | Downloads formula-safe UTC CSV (`403` for `Viewer`) |
+| `GET` | `/api/devices` | Any session | Lists device inventory with live status overlays (`Simulated` / `Not confirmed`) and manual firmware update history |
+| `POST` | `/api/devices` | `Admin` | Adds a device record (`403` for `Operator` / `Viewer`) |
+| `PUT` / `PATCH` | `/api/devices/:id` | `Admin` | Edits a device record (`403` for `Operator` / `Viewer`) |
+| `DELETE` | `/api/devices/:id` | `Admin` | Removes a device record (`403` for `Operator` / `Viewer`) |
+| `POST` | `/api/devices/firmware-history` | `Admin` | Adds a manual firmware history text entry (`400` on multipart/file upload keys; no firmware upload) |
+| `DELETE` | `/api/devices/firmware-history/:entryId` | `Admin` | Removes a manual firmware history entry |
 | `POST` | `/api/system/restart` | `Admin`, `Operator` | Safe restart only when rover online and fresh telemetry confirms stopped (`409` otherwise) |
 
 ## WebSocket Endpoint

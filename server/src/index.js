@@ -36,6 +36,7 @@ import { createCameraProxy, resolveCameraConfig } from './cameraProxy.js';
 import { createAiService, verifyAiIngestToken } from './aiService.js';
 import { createMissionService } from './missions.js';
 import { createAnalyticsService } from './analytics.js';
+import { createDeviceService } from './devices.js';
 import { acknowledgeAlert, listAlerts, recordIncomingAlert, resolveAlert } from './alerts.js';
 import { addLog, closeLogsDb, exportLogsCsv, initLogsDb, pruneOldLogs, queryLogs } from './logsDb.js';
 
@@ -164,6 +165,20 @@ const aiService = createAiService({
   onBroadcastAlert: (payload) => broadcastTelemetry('telemetry.alerts', payload, 'ai'),
   onDetectionEvent: (ev) => missionService.recordDetection(ev),
   onPerformanceSample: (sample) => analyticsService.recordAiPerformanceSample(sample),
+});
+
+let lastCameraStatusSnapshot = null;
+const deviceService = createDeviceService({
+  getLatestTelemetry: (streamKey) => {
+    if (!latestTelemetry.has(streamKey)) return null;
+    return {
+      payload: latestTelemetry.get(streamKey),
+      receivedAt: latestTelemetryAt.get(streamKey) ?? null,
+    };
+  },
+  getRoverLinkState: () => roverLinkState,
+  getAiStatus: () => aiService.getStatus(),
+  getCameraStatusSnapshot: () => lastCameraStatusSnapshot,
 });
 
 function buildEmergencyAlertPayload(em, event = 'raised') {
@@ -1866,6 +1881,7 @@ const httpServer = http.createServer(async (req, res) => {
       return;
     }
     const status = await cameraProxy.getStatus();
+    lastCameraStatusSnapshot = status;
     sendJson(res, 200, status);
     return;
   }
@@ -2143,6 +2159,102 @@ const httpServer = http.createServer(async (req, res) => {
       'Cache-Control': 'no-store',
     });
     res.end(csv);
+    return;
+  }
+
+  // Phase 21 Device Management (all roles may read; Admin-only add/edit/remove & manual firmware history; NO firmware upload).
+  if (req.method === 'GET' && url.pathname === '/api/devices') {
+    const auth = requireHttpSession(req, res, action, null, { touch: false });
+    if (!auth) return;
+    sendJson(res, 200, deviceService.listDevices());
+    return;
+  }
+
+  if (req.method === 'POST' && url.pathname === '/api/devices') {
+    const auth = requireHttpSession(req, res, action, ['Admin']);
+    if (!auth) return;
+    let body;
+    try {
+      body = await readJsonBody(req);
+    } catch (err) {
+      sendJson(res, 400, { error: err.message });
+      return;
+    }
+    const result = deviceService.addDevice({ ...body, actor: auth.session.username });
+    if (!result.ok) {
+      sendJson(res, result.status, { error: result.error });
+      return;
+    }
+    sendJson(res, 201, { ok: true, deviceId: result.deviceId, ...deviceService.listDevices() });
+    return;
+  }
+
+  if (req.method === 'POST' && url.pathname === '/api/devices/firmware-history') {
+    const auth = requireHttpSession(req, res, action, ['Admin']);
+    if (!auth) return;
+    const ct = String(req.headers['content-type'] || '').toLowerCase();
+    if (ct.includes('multipart/form-data') || ct.includes('octet-stream')) {
+      sendJson(res, 400, { error: 'Firmware upload is not supported. Enter manual history text only.' });
+      return;
+    }
+    let body;
+    try {
+      body = await readJsonBody(req);
+    } catch (err) {
+      sendJson(res, 400, { error: err.message });
+      return;
+    }
+    const result = deviceService.addFirmwareHistory(body, auth.session.username);
+    if (!result.ok) {
+      sendJson(res, result.status, { error: result.error });
+      return;
+    }
+    sendJson(res, 201, { ok: true, entryId: result.entryId, ...deviceService.listDevices() });
+    return;
+  }
+
+  const fwDelMatch = url.pathname.match(/^\/api\/devices\/firmware-history\/(fw-[a-zA-Z0-9-]+)$/);
+  if (req.method === 'DELETE' && fwDelMatch) {
+    const auth = requireHttpSession(req, res, action, ['Admin']);
+    if (!auth) return;
+    const result = deviceService.removeFirmwareHistory(fwDelMatch[1], auth.session.username);
+    if (!result.ok) {
+      sendJson(res, result.status, { error: result.error });
+      return;
+    }
+    sendJson(res, 200, { ok: true, ...deviceService.listDevices() });
+    return;
+  }
+
+  const devItemMatch = url.pathname.match(/^\/api\/devices\/([a-zA-Z0-9_-]{3,48})$/);
+  if (devItemMatch && (req.method === 'PUT' || req.method === 'PATCH')) {
+    const auth = requireHttpSession(req, res, action, ['Admin']);
+    if (!auth) return;
+    let body;
+    try {
+      body = await readJsonBody(req);
+    } catch (err) {
+      sendJson(res, 400, { error: err.message });
+      return;
+    }
+    const result = deviceService.updateDevice({ deviceId: devItemMatch[1], ...body, actor: auth.session.username });
+    if (!result.ok) {
+      sendJson(res, result.status, { error: result.error });
+      return;
+    }
+    sendJson(res, 200, { ok: true, deviceId: result.deviceId, ...deviceService.listDevices() });
+    return;
+  }
+
+  if (devItemMatch && req.method === 'DELETE') {
+    const auth = requireHttpSession(req, res, action, ['Admin']);
+    if (!auth) return;
+    const result = deviceService.removeDevice({ deviceId: devItemMatch[1], actor: auth.session.username });
+    if (!result.ok) {
+      sendJson(res, result.status, { error: result.error });
+      return;
+    }
+    sendJson(res, 200, { ok: true, ...deviceService.listDevices() });
     return;
   }
 
@@ -2740,6 +2852,7 @@ setAuditMirror((entry) => {
 httpServer.listen(config.port, config.host, () => {
   initLogsDb();
   const interrupted = missionService.init();
+  deviceService.init();
   analyticsService.startSampler();
   if (interrupted > 0) {
     console.warn(`[server] Marked ${interrupted} open mission(s) as interrupted after server restart.`);

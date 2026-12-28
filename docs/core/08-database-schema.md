@@ -52,6 +52,14 @@ Managed by [server/src/analytics.js](../../server/src/analytics.js) inside `sent
 - Columns: `id`, `epoch_ms`, `timestamp_utc`, `stream_kind` (`'rover' | 'ai'`), `mission_id` (nullable), `is_simulated` (`0` real vs `1` simulated — kept strictly separate), `battery_voltage_v`, `battery_current_a`, `ultrasonic_cm`, `temperature_c`, `motor_left_duty_pct`, `motor_right_duty_pct`, `rtt_ms`, `uptime_s`, `ai_fps`, `ai_latency_ms`, `link_state`.
 - Indexes: `idx_analytics_epoch`, `idx_analytics_sim`, `idx_analytics_mid`.
 
+### Tables: `devices` and `firmware_history` (Phase 21)
+
+Managed by [server/src/devices.js](../../server/src/devices.js) inside `sentrix-logs.sqlite`.
+
+- **`devices`:** `device_id` (PK), `name`, `type` (`esp32`, `motor_driver`, `motor`, `sensor`, `camera`, `ai_computer`, `other`), `model` (`NULL` renders `Not confirmed`), `version` (`NULL` falls back to live version or `Not confirmed`), `notes`, `is_default`, `created_at_ms`, `updated_at_ms`, `updated_by`. Default 6 subsystem rows are seeded only when empty.
+- **`firmware_history`:** Manual text entries only (`id`, `entry_id`, `device_id`, `device_name`, `version`, `updated_date_utc`, `notes`, `recorded_by`, `created_at_ms`). No firmware files are uploaded or stored.
+- Index: `idx_fw_hist_created`.
+
 ### Retention & Pruning
 
 - `pruneOldLogs()` deletes rows where `epoch_ms < now - retentionDays * 86400000`.

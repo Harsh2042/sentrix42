@@ -1125,6 +1125,9 @@ export function installDemoRuntime() {
     if (p === '/api/analytics' || p.startsWith('/api/analytics/')) {
       return jsonRes({ error: 'Not available in demo' }, 501);
     }
+    if (p === '/api/devices' || p.startsWith('/api/devices/')) {
+      return jsonRes({ error: 'Not available in demo' }, 501);
+    }
 
     if (p === '/api/logs') {
       if (!isAuth) return jsonRes({ error: 'Admin or Operator only.' }, 403);

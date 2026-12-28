@@ -18,6 +18,7 @@ import { NetworkPage } from './pages/NetworkPage';
 import { SecurityPage } from './pages/SecurityPage';
 import { MissionSessionsPage } from './pages/MissionSessionsPage';
 import { AnalyticsReportsPage } from './pages/AnalyticsReportsPage';
+import { DeviceManagementPage } from './pages/DeviceManagementPage';
 import { LoginView } from './components/LoginView';
 import { ChangePasswordModal } from './components/ChangePasswordModal';
 import { EmergencyBanner } from './components/EmergencyBanner';
@@ -227,6 +228,8 @@ function AuthenticatedShell() {
             <MissionSessionsPage page={activePage} headingRef={headingRef} />
           ) : activePage.id === 'analytics-reports' ? (
             <AnalyticsReportsPage page={activePage} headingRef={headingRef} />
+          ) : activePage.id === 'device-management' ? (
+            <DeviceManagementPage page={activePage} headingRef={headingRef} />
           ) : (
             <PlaceholderPage page={activePage} headingRef={headingRef} />
           )}
