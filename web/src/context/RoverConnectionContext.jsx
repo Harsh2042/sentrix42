@@ -171,7 +171,7 @@ export function RoverConnectionProvider({ children }) {
       clearResetNotice: () => wsManager.clearResetNotice(),
       resetBatterySession: () => wsManager.resetBatterySession(),
     };
-  }, [snapshot, nowMs]);
+  }, [snapshot, nowMs, unreadAlertCount, refreshUnreadAlerts]);
 
   return (
     <RoverConnectionContext.Provider value={value}>

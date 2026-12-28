@@ -188,6 +188,33 @@ export function OperatingModesPage({ page, headingRef, onNavigate }) {
     }
   }
 
+  async function handleReleaseControl() {
+    setLastRejection(null);
+    try {
+      const res = await fetch('/api/control/release', {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { 'X-Sentrix-Tab-Id': TAB_ID },
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setLastRejection({
+          mode: 'control',
+          errorCode: `HTTP_${res.status}`,
+          message: data.error || 'Could not release control.',
+        });
+      } else {
+        setControlStatus(data);
+      }
+    } catch {
+      setLastRejection({
+        mode: 'control',
+        errorCode: 'NETWORK',
+        message: 'Server unreachable.',
+      });
+    }
+  }
+
   async function handleSelectMode(modeDef) {
     setLastRejection(null);
     if (modeDef.isFuture) return;
@@ -296,6 +323,16 @@ export function OperatingModesPage({ page, headingRef, onNavigate }) {
                 : 'None'}
             </strong>
           </p>
+          {canRoleControl && controlStatus.isOwner && (
+            <button
+              type="button"
+              onClick={handleReleaseControl}
+              className="sx-btn-secondary sx-btn-compact min-h-11 gap-2 px-5 text-[14px]"
+            >
+              <LockOpen className="h-4 w-4" aria-hidden="true" />
+              Release Control
+            </button>
+          )}
           {canRoleControl && !controlStatus.isOwner && !controlStatus.movementLocked && (
             <button
               type="button"
@@ -482,6 +519,9 @@ export function OperatingModesPage({ page, headingRef, onNavigate }) {
                     <p className="text-[14px] text-ink tabular-nums">
                       {cameraMeta.entry.data.status || 'Unknown'} · {cameraMeta.entry.data.width_px ?? 'Unavailable'}×{cameraMeta.entry.data.height_px ?? 'Unavailable'} @ {cameraMeta.entry.data.fps ?? 'Unavailable'} FPS
                     </p>
+                    <p className="text-[12px] text-ink-muted tabular-nums">
+                      Last updated: {formatLocalTime(cameraMeta.entry.timestamp)}
+                    </p>
                   </div>
                 )
               ) : (
@@ -518,6 +558,9 @@ export function OperatingModesPage({ page, headingRef, onNavigate }) {
                       : 'Unknown'}{' '}
                     · GPS: {sensorMeta.entry.data.gps?.fix_type ?? 'Unknown'}
                   </p>
+                  <p className="text-[12px] text-ink-muted tabular-nums">
+                    Last updated: {formatLocalTime(sensorMeta.entry.timestamp)}
+                  </p>
                 </div>
               )
             ) : (
@@ -533,18 +576,30 @@ export function OperatingModesPage({ page, headingRef, onNavigate }) {
                     lastUpdated={formatLocalTime(aiMeta.entry.timestamp)}
                   />
                 ) : (
-                  <div className="sx-card p-5 space-y-2">
-                    <div className="flex items-center justify-between">
-                      <h3 className="flex items-center gap-2 text-[15px] font-semibold text-ink">
-                        <BrainCircuit className="h-4 w-4 text-accent" aria-hidden="true" />
-                        AI Information
-                      </h3>
-                      <SimBadge />
+                  aiMeta.entry.data.status === 'unavailable' || !aiMeta.entry.data.model_name ? (
+                    <UnavailableBox
+                      compact
+                      title="AI Not Installed"
+                      description="AI detection hardware or model is not installed or unavailable."
+                      lastUpdated={formatLocalTime(aiMeta.entry.timestamp)}
+                    />
+                  ) : (
+                    <div className="sx-card p-5 space-y-2">
+                      <div className="flex items-center justify-between">
+                        <h3 className="flex items-center gap-2 text-[15px] font-semibold text-ink">
+                          <BrainCircuit className="h-4 w-4 text-accent" aria-hidden="true" />
+                          AI Information
+                        </h3>
+                        <SimBadge />
+                      </div>
+                      <p className="text-[14px] text-ink">
+                        {aiMeta.entry.data.model_name} · {aiMeta.entry.data.status || 'Unknown'} · Detections: {aiMeta.entry.data.detections_count ?? 'Unavailable'} ({aiMeta.entry.data.detections?.[0]?.label ?? 'None'})
+                      </p>
+                      <p className="text-[12px] text-ink-muted tabular-nums">
+                        Last updated: {formatLocalTime(aiMeta.entry.timestamp)}
+                      </p>
                     </div>
-                    <p className="text-[14px] text-ink">
-                      {aiMeta.entry.data.model_name || 'AI model'} · {aiMeta.entry.data.status || 'Unknown'} · Detections: {aiMeta.entry.data.detections_count ?? 'Unavailable'} ({aiMeta.entry.data.detections?.[0]?.label ?? 'None'})
-                    </p>
-                  </div>
+                  )
                 )
               ) : (
                 <UnavailableBox compact title="AI Information" description="Unknown" />

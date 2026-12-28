@@ -987,6 +987,10 @@ export function installDemoRuntime() {
       if (method === 'POST') {
         if (!isAdmin) return jsonRes({ error: 'Admin only.' }, 403);
         const b = readBody();
+        const reqUrl = typeof b.cameraUrl === 'string' ? b.cameraUrl.trim() : '';
+        if (reqUrl && reqUrl !== 'demo://browser-canvas') {
+          return jsonRes({ error: 'Camera address cannot be changed in Demo Mode. Viewer access toggle still works.' }, 400);
+        }
         if (typeof b.viewerAllowed === 'boolean') state.settings.camera.viewerAllowed = b.viewerAllowed;
         state.settings.camera.updatedAt = new Date().toISOString();
         state.settings.camera.updatedBy = currentUser.username;

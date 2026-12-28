@@ -331,10 +331,15 @@ export function SecurityPage({ page, headingRef, onOpenChangePassword }) {
                     id="new-user-name"
                     type="text"
                     required
+                    aria-describedby="new-user-name-hint"
+                    placeholder="e.g., operator.01"
                     value={newUsername}
                     onChange={(e) => setNewUsername(e.target.value)}
                     className="border border-border-strong bg-surface w-full px-3 py-2 text-[14px] text-ink"
                   />
+                  <p id="new-user-name-hint" className="text-[12px] text-ink-muted">
+                    3–32 characters: letters, numbers, ., _, -
+                  </p>
                 </div>
                 <div className="space-y-1">
                   <label htmlFor="new-user-role" className="sx-section-label block">

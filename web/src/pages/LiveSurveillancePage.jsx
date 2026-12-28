@@ -319,7 +319,7 @@ export function LiveSurveillancePage({ page, headingRef }) {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          cameraUrl: draftUrl.trim(),
+          ...(IS_DEMO_MODE ? {} : { cameraUrl: draftUrl.trim() }),
           viewerAllowed: draftViewerAllowed,
         }),
       });
@@ -786,13 +786,16 @@ export function LiveSurveillancePage({ page, headingRef }) {
               <input
                 id="camera-url-input"
                 type="url"
+                disabled={IS_DEMO_MODE}
                 value={draftUrl}
                 onChange={(e) => setDraftUrl(e.target.value)}
                 placeholder="http://host:port"
-                className="mt-1 min-h-11 w-full max-w-lg rounded-[12px] border border-border-strong bg-surface px-4 py-2 text-[15px] text-ink"
+                className="mt-1 min-h-11 w-full max-w-lg rounded-[12px] border border-border-strong bg-surface px-4 py-2 text-[15px] text-ink disabled:cursor-not-allowed disabled:bg-accent-disabled-bg disabled:text-ink-muted"
               />
               <p className="mt-1 text-[12px] text-ink-muted">
-                Leave blank to use the server camera address. Never put passwords in the address.
+                {IS_DEMO_MODE
+                  ? 'Camera address cannot be changed in Demo Mode. You can still turn Viewer access on or off above.'
+                  : 'Leave blank to use the server camera address. Never put passwords in the address.'}
               </p>
             </div>
 

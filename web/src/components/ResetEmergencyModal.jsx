@@ -8,6 +8,7 @@ export function ResetEmergencyModal({ open, onClose, onConfirmReset }) {
   const [error, setError] = useState(null);
   const [submitting, setSubmitting] = useState(false);
   const checkboxRef = useRef(null);
+  const dialogRef = useRef(null);
   const onCloseRef = useRef(onClose);
   const wasOpenRef = useRef(false);
 
@@ -33,6 +34,27 @@ export function ResetEmergencyModal({ open, onClose, onConfirmReset }) {
       if (event.key === 'Escape') {
         event.preventDefault();
         onCloseRef.current?.();
+        return;
+      }
+      if (event.key === 'Tab' && dialogRef.current) {
+        const items = Array.from(
+          dialogRef.current.querySelectorAll(
+            'button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+          )
+        );
+        if (items.length === 0) return;
+        const first = items[0];
+        const last = items[items.length - 1];
+        if (event.shiftKey && document.activeElement === first) {
+          event.preventDefault();
+          last.focus();
+        } else if (!event.shiftKey && document.activeElement === last) {
+          event.preventDefault();
+          first.focus();
+        } else if (!dialogRef.current.contains(document.activeElement)) {
+          event.preventDefault();
+          first.focus();
+        }
       }
     }
     window.addEventListener('keydown', handleKeyDown);
@@ -72,7 +94,7 @@ export function ResetEmergencyModal({ open, onClose, onConfirmReset }) {
       aria-modal="true"
       aria-labelledby="reset-estop-title"
     >
-      <div className="w-full max-w-md space-y-4 rounded-2xl border-2 border-danger-solid bg-surface p-6 shadow-lg">
+      <div ref={dialogRef} className="w-full max-w-md space-y-4 rounded-2xl border-2 border-danger-solid bg-surface p-6 shadow-lg">
         <div className="flex items-center justify-between gap-2">
           <h2
             id="reset-estop-title"
@@ -119,7 +141,7 @@ export function ResetEmergencyModal({ open, onClose, onConfirmReset }) {
               type="checkbox"
               checked={confirmed}
               onChange={(e) => setConfirmed(e.target.checked)}
-              className="mt-1 h-4 w-4 accent-red-700"
+              className="mt-1 h-4 w-4"
             />
             <span>
               I confirm the area is clear, the physical stop is released, and the rover should reset to <strong>Standby</strong>.

@@ -221,6 +221,23 @@ export function SensorMonitoringPage({ page, headingRef }) {
   const isAdmin = user?.role === 'Admin';
   const conn = useRoverConnection();
   const [simStatus, setSimStatus] = useState(null);
+  const [batteryLimits, setBatteryLimits] = useState({ lowVoltageV: 11.1, criticalVoltageV: 10.5 });
+
+  useEffect(() => {
+    let active = true;
+    fetch('/api/settings/battery', { credentials: 'same-origin' })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (!active || !d) return;
+        if (typeof d.lowVoltageV === 'number' && typeof d.criticalVoltageV === 'number') {
+          setBatteryLimits({ lowVoltageV: d.lowVoltageV, criticalVoltageV: d.criticalVoltageV });
+        }
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const sensorMeta = conn.getStreamMeta('sensors');
   const ultraMeta = conn.getSensorMeta('ultrasonic');
@@ -315,7 +332,9 @@ export function SensorMonitoringPage({ page, headingRef }) {
     present: voltageV !== null,
     valid: typeof voltageV === 'number' && Number.isFinite(voltageV),
     isFault: typeof voltageV === 'number' && (voltageV <= 0 || voltageV > 100),
-    isWarning: Boolean(bData?.low_voltage_warning) || (typeof voltageV === 'number' && voltageV < 11.1),
+    isWarning:
+      Boolean(bData?.low_voltage_warning) ||
+      (typeof voltageV === 'number' && voltageV < batteryLimits.lowVoltageV),
     meta: batMeta,
   });
 
@@ -348,7 +367,14 @@ export function SensorMonitoringPage({ page, headingRef }) {
   if (tempStatus === 'invalid') sensorAlerts.push({ sensor: 'Temperature Sensor', level: 'error', msg: 'Temperature reading out of valid bounds.' });
   if (tempStatus === 'warning') sensorAlerts.push({ sensor: 'Temperature Sensor', level: 'warning', msg: `Temperature ${tempC} °C exceeds 45 °C warning limit.` });
   if (voltStatus === 'invalid') sensorAlerts.push({ sensor: 'Battery Voltage', level: 'error', msg: 'Invalid battery voltage reading.' });
-  if (voltStatus === 'warning') sensorAlerts.push({ sensor: 'Battery Voltage', level: 'warning', msg: `Low battery voltage: ${voltageV} V (below safe limit).` });
+  if (voltStatus === 'warning') {
+    const isCritical = typeof voltageV === 'number' && voltageV < batteryLimits.criticalVoltageV;
+    sensorAlerts.push({
+      sensor: 'Battery Voltage',
+      level: isCritical ? 'error' : 'warning',
+      msg: `${isCritical ? 'Critical' : 'Low'} battery voltage: ${voltageV} V (below saved ${isCritical ? `${batteryLimits.criticalVoltageV} V critical` : `${batteryLimits.lowVoltageV} V low`} limit).`,
+    });
+  }
 
   return (
     <div className="mx-auto max-w-7xl space-y-6">
@@ -616,8 +642,8 @@ export function SensorMonitoringPage({ page, headingRef }) {
           statusNote={voltStatus === 'stale' ? `No fresh update received within ${(batMeta.staleAfterMs ?? 3000) / 1000} seconds.` : null}
           lastUpdateMs={batMeta.entry?.timestamp}
           ageMs={batMeta.ageMs}
-          warningLimit="< 11.1 V (illustrative)"
-          warningExplanation="Low pack voltage risks brownouts or cell damage. Exact cutoff will be set after the battery model is confirmed."
+          warningLimit={`< ${batteryLimits.lowVoltageV} V (critical < ${batteryLimits.criticalVoltageV} V)`}
+          warningExplanation="Using saved battery warning limits from Battery & Power settings."
         >
           <MiniChart
             title="Battery Voltage"
@@ -665,7 +691,7 @@ export function SensorMonitoringPage({ page, headingRef }) {
             name="Onboard IMU"
             typeLabel="IMU (Orientation)"
             icon={Compass}
-            valueText={`R ${imu.roll_deg ?? '?'}° / P ${imu.pitch_deg ?? '?'}° / Y ${imu.yaw_deg ?? '?'}°`}
+            valueText={`R ${imu.roll_deg != null ? `${imu.roll_deg}°` : 'Unknown'} / P ${imu.pitch_deg != null ? `${imu.pitch_deg}°` : 'Unknown'} / Y ${imu.yaw_deg != null ? `${imu.yaw_deg}°` : 'Unknown'}`}
             unit=""
             status={imuStatus}
             lastUpdateMs={sensorMeta.entry?.timestamp}

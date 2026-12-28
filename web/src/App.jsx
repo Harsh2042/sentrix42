@@ -13,6 +13,7 @@ import {
 } from './context/RoverConnectionContext';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { IS_DEMO_MODE } from './lib/demoFlag';
+import { formatModeName } from './lib/modeLabel';
 
 const PlaceholderPage = lazy(() => import('./pages/PlaceholderPage').then((m) => ({ default: m.PlaceholderPage })));
 const OverviewPage = lazy(() => import('./pages/OverviewPage').then((m) => ({ default: m.OverviewPage })));
@@ -44,6 +45,7 @@ function AuthenticatedShell() {
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [changePasswordOpen, setChangePasswordOpen] = useState(false);
   const [resetModalOpen, setResetModalOpen] = useState(false);
+  const [batteryLimits, setBatteryLimits] = useState({ lowVoltageV: 11.1, criticalVoltageV: 10.5 });
   const headingRef = useRef(null);
   const mobileTriggerRef = useRef(null);
   const hasMountedRef = useRef(false);
@@ -91,23 +93,28 @@ function AuthenticatedShell() {
   const handleEmergencyStop = useCallback(() => conn.triggerEstop('operator_estop'), [conn.triggerEstop]);
   const handleConfirmReset = useCallback((confirm, reason) => conn.resetEstop(confirm, reason), [conn.resetEstop]);
 
+  useEffect(() => {
+    let active = true;
+    fetch('/api/settings/battery', { credentials: 'same-origin' })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (!active || !d) return;
+        if (typeof d.lowVoltageV === 'number' && typeof d.criticalVoltageV === 'number') {
+          setBatteryLimits({ lowVoltageV: d.lowVoltageV, criticalVoltageV: d.criticalVoltageV });
+        }
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
+
   const sysMeta = conn.getStreamMeta('system');
   const batMeta = conn.getStreamMeta('battery');
   const emergencyLatched = Boolean(conn.emergency?.latched || sysMeta.entry?.data?.estop_latched);
 
   const rawMode = sysMeta.entry?.data?.mode;
-  const displayMode =
-    rawMode === 'standby'
-      ? 'Standby'
-      : rawMode === 'manual'
-        ? 'Manual'
-        : rawMode === 'monitoring'
-          ? 'Monitoring'
-          : rawMode === 'assisted'
-            ? 'Assisted'
-            : rawMode === 'autonomous'
-              ? 'Autonomous'
-              : rawMode;
+  const displayMode = rawMode ? formatModeName(rawMode) : 'Unknown';
   const modeLabel = emergencyLatched
     ? 'Emergency'
     : !sysMeta.entry
@@ -117,11 +124,15 @@ function AuthenticatedShell() {
         : displayMode;
 
   const batData = batMeta.entry?.data;
+  const isBatteryLow = Boolean(
+    batData?.low_voltage_warning ||
+      (typeof batData?.voltage_v === 'number' && batData.voltage_v < batteryLimits.lowVoltageV)
+  );
   const batteryLabel = !batMeta.entry
     ? 'Unknown'
     : batMeta.stale
       ? `${batData.soc_pct != null ? `${batData.soc_pct}%` : 'Unknown'} (Stale)`
-      : `${batData.soc_pct != null ? `${batData.soc_pct}%` : 'Unknown'} · ${batData.voltage_v != null ? `${batData.voltage_v}V` : 'Unknown'}${batData.low_voltage_warning ? ' Low' : ''}`;
+      : `${batData.soc_pct != null ? `${batData.soc_pct}%` : 'Unknown'} · ${batData.voltage_v != null ? `${batData.voltage_v}V` : 'Unknown'}${isBatteryLow ? ' Low' : ''}`;
 
   const unreadAlertsLabel =
     conn.unreadAlertCount !== null ? String(conn.unreadAlertCount) : 'Unknown';
@@ -152,7 +163,7 @@ function AuthenticatedShell() {
           connectionState={conn.connectionState}
           mode={modeLabel}
           battery={batteryLabel}
-          batteryWarning={Boolean(batMeta.entry?.data?.low_voltage_warning)}
+          batteryWarning={isBatteryLow}
           operator={operatorLabel}
           unreadAlerts={unreadAlertsLabel}
           mobileMenuOpen={mobileMenuOpen}
@@ -233,7 +244,11 @@ function AuthenticatedShell() {
           ) : activePage.id === 'device-management' ? (
             <DeviceManagementPage page={activePage} headingRef={headingRef} />
           ) : (
-            <PlaceholderPage page={activePage} headingRef={headingRef} />
+            <PlaceholderPage
+              page={activePage}
+              headingRef={headingRef}
+              onNavigate={handleSelectPage}
+            />
           )}
           </Suspense>
         </main>

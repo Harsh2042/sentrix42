@@ -12,6 +12,7 @@ export function ChangePasswordModal({ open, onClose }) {
   const [success, setSuccess] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const firstInputRef = useRef(null);
+  const dialogRef = useRef(null);
   const onCloseRef = useRef(onClose);
   const wasOpenRef = useRef(false);
 
@@ -38,6 +39,27 @@ export function ChangePasswordModal({ open, onClose }) {
       if (event.key === 'Escape') {
         event.preventDefault();
         onCloseRef.current?.();
+        return;
+      }
+      if (event.key === 'Tab' && dialogRef.current) {
+        const items = Array.from(
+          dialogRef.current.querySelectorAll(
+            'button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+          )
+        );
+        if (items.length === 0) return;
+        const first = items[0];
+        const last = items[items.length - 1];
+        if (event.shiftKey && document.activeElement === first) {
+          event.preventDefault();
+          last.focus();
+        } else if (!event.shiftKey && document.activeElement === last) {
+          event.preventDefault();
+          first.focus();
+        } else if (!dialogRef.current.contains(document.activeElement)) {
+          event.preventDefault();
+          first.focus();
+        }
       }
     }
     window.addEventListener('keydown', handleKeyDown);
@@ -85,7 +107,7 @@ export function ChangePasswordModal({ open, onClose }) {
       aria-modal="true"
       aria-labelledby="change-password-title"
     >
-      <div className="sx-card w-full max-w-md p-6 shadow-lg space-y-4">
+      <div ref={dialogRef} className="sx-card w-full max-w-md p-6 shadow-lg space-y-4">
         <div className="flex items-center justify-between gap-2">
           <h2 id="change-password-title" className="font-display flex items-center gap-2 text-[22px] font-bold text-ink">
             <KeyRound className="h-5 w-5 text-accent" aria-hidden="true" />

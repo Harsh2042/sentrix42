@@ -1,3 +1,4 @@
+import { ArrowRight } from 'lucide-react';
 import {
   EmptyBox,
   LoadingBox,
@@ -5,6 +6,15 @@ import {
   StaleBox,
   ErrorBox,
 } from '../components/StateBox';
+
+const SETTINGS_LINKS = [
+  { id: 'battery-power', title: 'Battery Limits', desc: 'Set low and critical voltage warnings.' },
+  { id: 'motor-management', title: 'Motor Limits', desc: 'Set maximum speed limit and calibration.' },
+  { id: 'live-surveillance', title: 'Camera Settings', desc: 'Camera address and Viewer access toggle.' },
+  { id: 'ai-intelligence', title: 'AI Settings', desc: 'Detection confidence and alert toggle.' },
+  { id: 'logs-history', title: 'Log Retention', desc: 'Choose how many days to keep logs.' },
+  { id: 'security-users', title: 'Users & Passwords', desc: 'Manage accounts, roles, and password changes.' },
+];
 
 const SUMMARY_FIELDS = [
   { label: 'Robot ID', value: 'Unknown' },
@@ -15,9 +25,10 @@ const SUMMARY_FIELDS = [
   { label: 'Unread Alerts', value: 'Unknown' },
 ];
 
-export function PlaceholderPage({ page, headingRef }) {
+export function PlaceholderPage({ page, headingRef, onNavigate }) {
   const Icon = page.icon;
   const isOverview = page.id === 'overview';
+  const isSettings = page.id === 'settings';
 
   return (
     <div className="mx-auto max-w-6xl space-y-6">
@@ -37,15 +48,42 @@ export function PlaceholderPage({ page, headingRef }) {
             {page.title}
           </h1>
           <p className="text-[15px] text-ink-muted">
-            This page is planned and not connected yet.
+            {isSettings
+              ? 'Jump directly to each setting area. Global preferences are not built yet.'
+              : 'This page is planned and not connected yet.'}
           </p>
         </div>
       </div>
 
+      {isSettings && (
+        <section aria-label="Settings directory" className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {SETTINGS_LINKS.map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              onClick={() => onNavigate?.(item.id)}
+              className="sx-card flex min-h-11 flex-col items-start justify-between gap-3 p-5 text-left transition-colors hover:bg-soft-purple/40 cursor-pointer"
+            >
+              <div>
+                <h2 className="font-display text-[18px] font-bold text-ink">{item.title}</h2>
+                <p className="mt-1 text-[14px] text-ink-muted">{item.desc}</p>
+              </div>
+              <span className="sx-link">
+                Open <ArrowRight className="h-4 w-4" aria-hidden="true" />
+              </span>
+            </button>
+          ))}
+        </section>
+      )}
+
       {/* Every empty page explicitly states "Not built yet" */}
       <EmptyBox
         title="Not built yet"
-        description={`The ${page.title} page layout is ready, but its features are not built yet.`}
+        description={
+          isSettings
+            ? 'Global app preferences are not built yet. Use the shortcuts above to adjust current settings.'
+            : `The ${page.title} page layout is ready, but its features are not built yet.`
+        }
       />
 
       {isOverview && (

@@ -23,6 +23,7 @@ import {
 import { IS_DEMO_MODE } from '../lib/demoFlag';
 import { TAB_ID, wsManager } from '../lib/wsManager';
 import { ErrorBox } from '../components/StateBox';
+import { formatModeName } from '../lib/modeLabel';
 import { formatStaleLabel } from '../lib/telemetryRates';
 
 const MOVE_RENEW_INTERVAL_MS = 100;
@@ -453,14 +454,25 @@ export function RobotControlPage({ page, headingRef }) {
   const stopPointerRef = useRef(false);
 
   const maxSpeedPct = controlStatus.maxSpeedPct || 80;
-  const presets = useMemo(
-    () => [
-      { label: 'Slow', value: Math.max(10, Math.round((maxSpeedPct * 0.3125) / 5) * 5) },
-      { label: 'Normal', value: Math.max(10, Math.round((maxSpeedPct * 0.625) / 5) * 5) },
-      { label: 'Fast', value: Math.max(10, Math.round((maxSpeedPct * 0.9375) / 5) * 5) },
-    ],
-    [maxSpeedPct]
-  );
+  const presets = useMemo(() => {
+    const round5 = (n) => Math.max(10, Math.min(maxSpeedPct, Math.round(n / 5) * 5));
+    const candidates = [
+      { label: 'Slow', value: round5(maxSpeedPct * 0.3125) },
+      { label: 'Normal', value: round5(maxSpeedPct * 0.625) },
+      { label: 'Fast', value: round5(maxSpeedPct * 0.9375) },
+    ];
+    if (maxSpeedPct <= 10) return [{ label: 'Limit', value: 10 }];
+    const deduped = [];
+    for (const c of candidates) {
+      const existing = deduped.find((d) => d.value === c.value);
+      if (existing) {
+        if (c.label === 'Fast') existing.label = 'Fast';
+      } else {
+        deduped.push(c);
+      }
+    }
+    return deduped;
+  }, [maxSpeedPct]);
 
   useEffect(() => {
     if (speedPct > maxSpeedPct) setSpeedPct(maxSpeedPct);
@@ -542,7 +554,7 @@ export function RobotControlPage({ page, headingRef }) {
         : rawMode === 'monitoring'
           ? 'Monitoring mode (no driving)'
           : rawMode
-            ? `Current mode (${rawMode}) cannot drive`
+            ? `Current mode (${formatModeName(rawMode)}) cannot drive`
             : 'Mode unknown'
     );
   }
@@ -1088,7 +1100,7 @@ export function RobotControlPage({ page, headingRef }) {
               value={speedPct}
               disabled={driveDisabled}
               onChange={(e) => setSpeedPct(Number(e.target.value))}
-              className="w-full min-h-8 accent-[#5e4fa3] disabled:cursor-not-allowed disabled:opacity-50"
+              className="w-full min-h-8 disabled:cursor-not-allowed disabled:opacity-50"
             />
 
             <div className="flex items-center justify-between text-[12px] text-ink-muted">
@@ -1096,7 +1108,17 @@ export function RobotControlPage({ page, headingRef }) {
               <span>Limit: {maxSpeedPct}%</span>
             </div>
 
-            <div role="group" aria-label="Speed presets" className="grid grid-cols-3 gap-2 pt-1">
+            <div
+              role="group"
+              aria-label="Speed presets"
+              className={`grid gap-2 pt-1 ${
+                presets.length === 1
+                  ? 'grid-cols-1'
+                  : presets.length === 2
+                    ? 'grid-cols-2'
+                    : 'grid-cols-3'
+              }`}
+            >
               {presets.map((preset) => (
                 <button
                   key={preset.label}

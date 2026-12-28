@@ -552,7 +552,7 @@ export function OverviewPage({ page, headingRef, onNavigate }) {
             connectionState={conn.connectionState}
             hasError={(d) =>
               d.low_voltage_warning || d.error_code
-                ? `Low battery warning (${d.voltage_v} V, ${d.soc_pct}%)`
+                ? `Low battery warning (${d.voltage_v != null ? `${d.voltage_v} V` : 'Unknown'}, ${d.soc_pct != null ? `${d.soc_pct}%` : 'Unknown'})`
                 : null
             }
             renderBody={(d) => (

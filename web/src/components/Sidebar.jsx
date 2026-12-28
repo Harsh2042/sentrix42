@@ -70,21 +70,21 @@ export const Sidebar = memo(function Sidebar({
         ].join(' ')}
       >
         {/* Brand header & mobile close */}
-        <div className="flex h-16 shrink-0 items-center justify-between gap-2 border-b border-sidebar-border px-4">
+        <div className="flex h-16 shrink-0 items-center justify-between gap-2 border-b border-sidebar-border px-4 lg:h-12 lg:px-3">
           <div
             className={`flex min-w-0 items-center gap-2.5 ${collapsed ? 'lg:justify-center lg:w-full' : ''}`}
           >
             <div
-              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-accent text-on-solid"
+              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-accent text-on-solid lg:h-7 lg:w-7"
               aria-hidden="true"
             >
-              <Bot className="h-5 w-5" />
+              <Bot className="h-5 w-5 lg:h-4 lg:w-4" />
             </div>
             <div className={`min-w-0 ${collapsed ? 'lg:hidden' : ''}`}>
-              <p className="truncate font-display text-base font-bold leading-tight tracking-tight text-ink">
+              <p className="truncate font-display text-base font-bold leading-tight tracking-tight text-ink lg:text-sm">
                 Sentrix 2
               </p>
-              <p className="truncate text-[12px] font-medium text-ink-muted">
+              <p className="truncate text-[12px] font-medium text-ink-muted lg:text-[11px] lg:leading-tight">
                 Rover Console
               </p>
             </div>
@@ -104,19 +104,19 @@ export const Sidebar = memo(function Sidebar({
         {/* Cream menu with #E5E0F7 active pill and purple #5E4FA3 text */}
         <nav
           aria-label="Main navigation"
-          className="flex-1 overflow-y-auto px-3 py-4 space-y-4"
+          className="flex-1 overflow-y-auto px-3 py-4 space-y-4 lg:px-2 lg:py-1.5 lg:space-y-1.5"
         >
           {NAV_GROUPS.map((group) => (
             <div key={group.id} role="group" aria-labelledby={`nav-group-${group.id}`}>
               <p
                 id={`nav-group-${group.id}`}
-                className={`sx-section-label mb-1 px-3 ${
+                className={`sx-section-label mb-1 px-3 lg:mb-0.5 lg:px-2.5 lg:text-[10px] lg:leading-tight ${
                   collapsed ? 'lg:sr-only' : ''
                 }`}
               >
                 {group.label}
               </p>
-              <ul className="space-y-1" role="list">
+              <ul className="space-y-1 lg:space-y-0" role="list">
                 {group.pages.map((page) => {
                   const Icon = page.icon;
                   const isActive = page.id === activePageId;
@@ -129,7 +129,7 @@ export const Sidebar = memo(function Sidebar({
                         title={collapsed ? page.title : undefined}
                         aria-label={page.title}
                         className={[
-                          'group flex min-h-11 items-center gap-2.5 rounded-full px-3 py-2 text-[15px] transition-colors lg:min-h-9 lg:py-1.5 lg:text-sm',
+                          'group flex min-h-11 items-center gap-2.5 rounded-full px-3 py-2 text-[15px] transition-colors lg:min-h-[25px] lg:gap-2 lg:px-2.5 lg:py-0.5 lg:text-[12.5px] lg:leading-tight',
                           collapsed ? 'lg:justify-center lg:px-2' : '',
                           isActive
                             ? 'bg-sidebar-active font-semibold text-sidebar-active-ink'
@@ -137,7 +137,7 @@ export const Sidebar = memo(function Sidebar({
                         ].join(' ')}
                       >
                         <Icon
-                          className={`h-4 w-4 shrink-0 ${
+                          className={`h-4 w-4 shrink-0 lg:h-3.5 lg:w-3.5 ${
                             isActive ? 'text-sidebar-active-ink' : 'text-sidebar-muted group-hover:text-ink'
                           }`}
                           aria-hidden="true"
@@ -157,7 +157,7 @@ export const Sidebar = memo(function Sidebar({
         </nav>
 
         {/* Desktop fold/unfold control */}
-        <div className="hidden shrink-0 border-t border-sidebar-border p-3 lg:block">
+        <div className="hidden shrink-0 border-t border-sidebar-border p-3 lg:block lg:p-2">
           <button
             type="button"
             onClick={onToggleCollapse}
@@ -165,7 +165,7 @@ export const Sidebar = memo(function Sidebar({
             aria-controls="sidebar-nav"
             aria-label={collapsed ? 'Expand side menu' : 'Collapse side menu'}
             className={[
-              'flex min-h-10 w-full items-center gap-2 rounded-full border border-border bg-surface px-4 py-2 text-sm font-semibold text-ink hover:bg-secondary-bg cursor-pointer',
+              'flex min-h-10 w-full items-center gap-2 rounded-full border border-border bg-surface px-4 py-2 text-sm font-semibold text-ink hover:bg-secondary-bg lg:min-h-8 lg:px-3 lg:py-1 lg:text-[12.5px] cursor-pointer',
               collapsed ? 'justify-center px-2' : '',
             ].join(' ')}
           >
