@@ -388,3 +388,21 @@ test('DeviceManagementPage is wired in App.jsx, shows Not confirmed, has no firm
   assert.doesNotMatch(dp, /\}, \[device, onClose\]\);/);
   assert.doesNotMatch(dp, /\}, \[target, onCancel\]\);/);
 });
+
+test('Emergency Stop and Stop buttons act immediately on pointerdown while Reset requires deliberate submit', () => {
+  const topBar = fs.readFileSync(new URL('../src/components/TopBar.jsx', import.meta.url), 'utf8');
+  const rc = fs.readFileSync(new URL('../src/pages/RobotControlPage.jsx', import.meta.url), 'utf8');
+  const mm = fs.readFileSync(new URL('../src/pages/MotorManagementPage.jsx', import.meta.url), 'utf8');
+  const om = fs.readFileSync(new URL('../src/pages/OperatingModesPage.jsx', import.meta.url), 'utf8');
+  const rst = fs.readFileSync(new URL('../src/components/ResetEmergencyModal.jsx', import.meta.url), 'utf8');
+
+  assert.match(topBar, /onPointerDown=\{handleEstopPointerDown\}/);
+  assert.match(topBar, /onClick=\{handleEstopClick\}/);
+  assert.match(rc, /onPointerDown=\{handleStopPointerDown\}/);
+  assert.match(rc, /onClick=\{handleStopClick\}/);
+  assert.match(mm, /onPointerDown=\{\(event\)/);
+  assert.match(mm, /onClick=\{\(event\)/);
+  assert.match(om, /onPointerDown=\{\s*isEmergency/);
+  assert.doesNotMatch(rst, /onPointerDown/);
+  assert.match(rst, /disabled=\{!confirmed \|\| submitting\}/);
+});

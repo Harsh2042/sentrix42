@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   AlertOctagon,
   Cog,
@@ -181,6 +181,7 @@ export function MotorManagementPage({ page, headingRef }) {
   const [testResult, setTestResult] = useState(null);
   const [testing, setTesting] = useState(false);
   const [simStatus, setSimStatus] = useState(null);
+  const stopPointerRef = useRef(false);
 
   const loadSettings = useCallback(async () => {
     try {
@@ -583,8 +584,25 @@ export function MotorManagementPage({ page, headingRef }) {
           <button
             type="button"
             disabled={!isAuthorized || !controlStatus.isOwner}
-            onClick={() => conn.sendStop('operator_button')}
-            className="inline-flex min-h-10 items-center gap-1.5 rounded-md border border-warning-border-strong bg-warning-bg-soft px-3 py-2 text-sm font-bold text-warning-ink-strong hover:bg-warning-bg-hover cursor-pointer disabled:cursor-not-allowed disabled:opacity-50"
+            onPointerDown={(event) => {
+              if (!isAuthorized || !controlStatus.isOwner) return;
+              if (event.pointerType === 'mouse' && event.button !== 0) return;
+              stopPointerRef.current = true;
+              conn.sendStop('operator_button');
+            }}
+            onPointerCancel={() => {
+              stopPointerRef.current = false;
+            }}
+            onClick={(event) => {
+              if (!isAuthorized || !controlStatus.isOwner) return;
+              if (event.detail > 0 && stopPointerRef.current) {
+                stopPointerRef.current = false;
+                return;
+              }
+              stopPointerRef.current = false;
+              conn.sendStop('operator_button');
+            }}
+            className="inline-flex min-h-10 touch-none items-center gap-1.5 rounded-md border border-warning-border-strong bg-warning-bg-soft px-3 py-2 text-sm font-bold text-warning-ink-strong hover:bg-warning-bg-hover cursor-pointer disabled:cursor-not-allowed disabled:opacity-50"
           >
             <Square className="h-4 w-4" aria-hidden="true" />
             Stop

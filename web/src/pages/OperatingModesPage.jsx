@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   AlertOctagon,
   BrainCircuit,
@@ -102,6 +102,7 @@ export function OperatingModesPage({ page, headingRef, onNavigate }) {
     movementLocked: false,
   });
   const [lastRejection, setLastRejection] = useState(null);
+  const emergencyPointerRef = useRef(false);
   const [busyMode, setBusyMode] = useState(null);
 
   const sysMeta = conn.getStreamMeta('system');
@@ -376,10 +377,36 @@ export function OperatingModesPage({ page, headingRef, onNavigate }) {
                 <button
                   type="button"
                   disabled={disabled}
-                  onClick={() => handleSelectMode(mode)}
+                  onPointerDown={
+                    isEmergency
+                      ? (event) => {
+                          if (disabled) return;
+                          if (event.pointerType === 'mouse' && event.button !== 0) return;
+                          emergencyPointerRef.current = true;
+                          handleSelectMode(mode);
+                        }
+                      : undefined
+                  }
+                  onPointerCancel={
+                    isEmergency
+                      ? () => {
+                          emergencyPointerRef.current = false;
+                        }
+                      : undefined
+                  }
+                  onClick={(event) => {
+                    if (isEmergency) {
+                      if (event.detail > 0 && emergencyPointerRef.current) {
+                        emergencyPointerRef.current = false;
+                        return;
+                      }
+                      emergencyPointerRef.current = false;
+                    }
+                    handleSelectMode(mode);
+                  }}
                   className={`inline-flex min-h-10 w-full items-center justify-center rounded-md px-3 py-2 text-sm font-bold cursor-pointer disabled:cursor-not-allowed disabled:opacity-55 ${
                     isEmergency
-                      ? 'border-2 border-danger-border-strong bg-danger-solid text-on-solid hover:bg-danger-solid-hover'
+                      ? 'touch-none border-2 border-danger-border-strong bg-danger-solid text-on-solid hover:bg-danger-solid-hover'
                       : isFuture
                         ? 'border border-border-strong bg-surface text-ink-muted'
                         : isActive

@@ -1,4 +1,4 @@
-import { memo } from 'react';
+import { memo, useRef } from 'react';
 import {
   Menu,
   Wifi,
@@ -88,6 +88,26 @@ export const TopBar = memo(function TopBar({
   mobileTriggerRef,
 }) {
   const conn = CONNECTION_LABELS[connectionState] || CONNECTION_LABELS.disconnected;
+  const estopPointerRef = useRef(false);
+
+  function handleEstopPointerDown(event) {
+    if (event.pointerType === 'mouse' && event.button !== 0) return;
+    estopPointerRef.current = true;
+    onEmergencyStop();
+  }
+
+  function handleEstopPointerCancel() {
+    estopPointerRef.current = false;
+  }
+
+  function handleEstopClick(event) {
+    if (event.detail > 0 && estopPointerRef.current) {
+      estopPointerRef.current = false;
+      return;
+    }
+    estopPointerRef.current = false;
+    onEmergencyStop();
+  }
 
   return (
     <header
@@ -212,9 +232,11 @@ export const TopBar = memo(function TopBar({
 
           <button
             type="button"
-            onClick={onEmergencyStop}
+            onPointerDown={handleEstopPointerDown}
+            onPointerCancel={handleEstopPointerCancel}
+            onClick={handleEstopClick}
             aria-label="Emergency Stop"
-            className="inline-flex min-h-11 min-w-0 flex-1 shrink-0 items-center justify-center gap-1.5 rounded-lg border-2 border-danger-border-strong bg-danger-solid px-3 py-2 text-xs font-extrabold uppercase tracking-wide text-on-solid shadow-xs transition-colors hover:bg-danger-solid-hover active:bg-danger-solid-active cursor-pointer sm:flex-none"
+            className="inline-flex min-h-11 min-w-0 flex-1 shrink-0 touch-none items-center justify-center gap-1.5 rounded-lg border-2 border-danger-border-strong bg-danger-solid px-3 py-2 text-xs font-extrabold uppercase tracking-wide text-on-solid shadow-xs transition-colors hover:bg-danger-solid-hover active:bg-danger-solid-active cursor-pointer sm:flex-none"
           >
             <OctagonX className="h-4 w-4 shrink-0" aria-hidden="true" />
             <span className="whitespace-nowrap">Emergency Stop</span>

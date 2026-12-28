@@ -450,6 +450,7 @@ export function RobotControlPage({ page, headingRef }) {
   const holdTimerRef = useRef(null);
   const activeHoldRef = useRef(null);
   const activeKeyRef = useRef(null);
+  const stopPointerRef = useRef(false);
 
   const maxSpeedPct = controlStatus.maxSpeedPct || 80;
   const presets = useMemo(
@@ -740,6 +741,27 @@ export function RobotControlPage({ page, headingRef }) {
     setLastMoveInfo(reply);
   }
 
+  function handleStopPointerDown(event) {
+    if (stopDisabled) return;
+    if (event.pointerType === 'mouse' && event.button !== 0) return;
+    stopPointerRef.current = true;
+    handleManualStop();
+  }
+
+  function handleStopPointerCancel() {
+    stopPointerRef.current = false;
+  }
+
+  function handleStopClick(event) {
+    if (stopDisabled) return;
+    if (event.detail > 0 && stopPointerRef.current) {
+      stopPointerRef.current = false;
+      return;
+    }
+    stopPointerRef.current = false;
+    handleManualStop();
+  }
+
   async function toggleSimEncoders() {
     if (!isAdmin) return;
     const next = !(simEncoders ?? true);
@@ -1025,9 +1047,11 @@ export function RobotControlPage({ page, headingRef }) {
               <button
                 type="button"
                 disabled={stopDisabled}
-                onClick={handleManualStop}
+                onPointerDown={handleStopPointerDown}
+                onPointerCancel={handleStopPointerCancel}
+                onClick={handleStopClick}
                 aria-label="Stop robot immediately"
-                className={`flex min-h-14 flex-col items-center justify-center gap-0.5 rounded-xl border-2 px-2 py-2 text-xs font-extrabold uppercase tracking-wide ${
+                className={`flex min-h-14 touch-none flex-col items-center justify-center gap-0.5 rounded-xl border-2 px-2 py-2 text-xs font-extrabold uppercase tracking-wide ${
                   stopDisabled
                     ? 'cursor-not-allowed border-border bg-surface-subtle text-ink-muted opacity-60'
                     : 'cursor-pointer border-warning-border-strong bg-warning-bg-soft text-warning-ink-strong hover:bg-warning-bg-hover'
