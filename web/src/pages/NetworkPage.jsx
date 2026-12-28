@@ -32,23 +32,20 @@ const WS_STATE_LABEL = {
   unknown: 'Unknown',
 };
 
-function formatTime(epochMs) {
+function formatLocalTime(epochMs) {
   if (epochMs == null) return 'Unknown';
-  const d = new Date(epochMs);
-  return (
-    d.toLocaleTimeString([], {
-      hour12: false,
-      hour: '2-digit',
-      minute: '2-digit',
-      second: '2-digit',
-    }) + `.${String(d.getMilliseconds()).padStart(3, '0')}`
-  );
+  return new Date(epochMs).toLocaleTimeString([], {
+    hour12: false,
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+  });
 }
 
 function formatAge(ageMs) {
   if (ageMs == null) return 'Unknown';
-  if (ageMs < 1000) return `${ageMs} ms ago`;
-  return `${(ageMs / 1000).toFixed(1)} s ago`;
+  if (ageMs < 1500) return 'Just now';
+  return `${Math.round(ageMs / 1000)} s ago`;
 }
 
 function formatWifiMode(wifiMode) {
@@ -80,7 +77,7 @@ function sanitizeDisplayUrl(rawUrl) {
 function SimBadge() {
   if (!IS_SIMULATED) return null;
   return (
-    <span className="inline-flex items-center rounded border border-stale-border bg-stale-bg px-1.5 py-0.5 text-[11px] font-bold uppercase tracking-wide text-stale-ink">
+    <span className="sx-badge-lavender inline-flex items-center px-2.5 py-0.5 text-[12px] font-semibold">
       Simulated
     </span>
   );
@@ -89,9 +86,9 @@ function SimBadge() {
 function Field({ label, value, muted = false }) {
   return (
     <div className="min-w-0">
-      <dt className="text-xs text-ink-muted">{label}</dt>
+      <dt className="text-[12px] text-ink-muted">{label}</dt>
       <dd
-        className={`mt-0.5 truncate font-mono text-sm font-bold ${
+        className={`mt-0.5 truncate text-[15px] font-semibold ${
           muted || value === 'Unavailable' ? 'text-ink-muted' : 'text-ink'
         }`}
       >
@@ -252,57 +249,56 @@ export function NetworkPage({ page, headingRef }) {
 
   return (
     <div className="mx-auto max-w-7xl space-y-6">
-      {/* Header */}
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-4">
-        <div className="flex items-center gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <div className="flex items-center gap-4">
           <div
-            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-border bg-surface text-accent"
+            className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-soft-purple text-accent"
             aria-hidden="true"
           >
-            <Icon className="h-5 w-5" />
+            <Icon className="h-6 w-6" />
           </div>
           <div>
+            <p className="sx-section-label">Monitor</p>
             <div className="flex flex-wrap items-center gap-2">
               <h1
                 ref={headingRef}
                 tabIndex={-1}
-                className="text-2xl font-bold tracking-tight text-ink focus:outline-none"
+                className="text-[28px] font-bold leading-tight tracking-tight text-ink focus:outline-none"
               >
                 {page.title}
               </h1>
               <SimBadge />
             </div>
-            <p className="text-sm text-ink-muted">
-              Wi-Fi link details, WebSocket health, connection tests, warnings, and error history. Wi-Fi passwords and tokens are never shown.
+            <p className="text-[15px] text-ink-muted">
+              Wi-Fi link details, connection tests, and error history. Passwords and tokens are never shown.
             </p>
           </div>
         </div>
       </div>
 
-      {/* Warnings (Weak signal, Disconnect, Timeout, Service unavailable) */}
       {(isWeakSignal || isDisconnected || hasTimeout || isServiceUnavailable) && (
-        <section aria-label="Network warnings" className="space-y-3">
+        <section aria-label="Network warnings" className="space-y-4">
           {isWeakSignal && (
             <StaleBox
               compact
               title="Weak Wi-Fi Signal"
-              description={`Signal strength is ${rssiDbm} dBm (below ${WEAK_SIGNAL_DBM} dBm threshold). Expect higher delay or packet loss.`}
-              lastUpdated={formatTime(netMeta.entry?.timestamp)}
+              description={`Signal strength is ${rssiDbm} dBm. Expect slower replies or dropped messages.`}
+              lastUpdated={formatLocalTime(netMeta.entry?.timestamp)}
             />
           )}
           {isDisconnected && (
             <ErrorBox
               compact
-              title="Disconnected"
-              description={`Web App → Server: ${WS_STATE_LABEL[conn.connectionState]} · Server → Rover: ${WS_STATE_LABEL[conn.roverLinkState]}.`}
+              title="Offline"
+              description={`Browser to server: ${WS_STATE_LABEL[conn.connectionState]} · Server to rover: ${WS_STATE_LABEL[conn.roverLinkState]}.`}
             />
           )}
           {hasTimeout && (
             <StaleBox
               compact
-              title="Command Timeout Detected"
-              description={`${conn.timeoutCount} timeout event(s) recorded in this session. Check latency and link stability.`}
-              lastUpdated={conn.lastPing ? formatTime(conn.lastPing.receivedAt) : 'Unknown'}
+              title="Slow or Timed-Out Reply"
+              description={`${conn.timeoutCount} timeout(s) seen in this session.`}
+              lastUpdated={conn.lastPing ? formatLocalTime(conn.lastPing.receivedAt) : 'Unknown'}
             />
           )}
           {isServiceUnavailable && (
@@ -311,21 +307,23 @@ export function NetworkPage({ page, headingRef }) {
               title="Service Unavailable"
               description={
                 serverHealthError ||
-                'The rover service is unreachable from the server (ROVER_OFFLINE).'
+                'The rover cannot be reached right now.'
               }
             />
           )}
         </section>
       )}
 
-      {/* Wi-Fi Details + WebSocket Health */}
       <section className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-        <div className="rounded-lg border border-border bg-surface p-5 space-y-4">
+        <div className="sx-card p-6 space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 className="flex items-center gap-2 text-base font-bold text-ink">
-              <Router className="h-4.5 w-4.5 text-accent" aria-hidden="true" />
-              Wi-Fi Link (No Passwords Shown)
-            </h2>
+            <div>
+              <p className="sx-section-label">Wireless</p>
+              <h2 className="flex items-center gap-2 text-[22px] font-bold text-ink">
+                <Router className="h-5 w-5 text-accent" aria-hidden="true" />
+                Wi-Fi Link
+              </h2>
+            </div>
             <SimBadge />
           </div>
 
@@ -334,63 +332,65 @@ export function NetworkPage({ page, headingRef }) {
             <Field label="Network Name" value={networkName} />
             <Field label="IP Address" value={ipAddress} />
             <Field label="Signal Strength" value={signalText} />
-            <Field label="Transport" value={net?.transport || 'Unavailable'} />
+            <Field label="Link Type" value={net?.transport || 'Unavailable'} />
             <Field
-              label="Packet Loss"
+              label="Dropped Messages"
               value={net?.packet_loss_pct != null ? `${net.packet_loss_pct}%` : 'Unavailable'}
             />
           </dl>
 
-          <p className="border-t border-border pt-2 font-mono text-[11px] text-ink-muted">
+          <p className="border-t border-border pt-2 text-[12px] text-ink-muted">
             {netMeta.entry
-              ? `${netMeta.stale ? formatStaleLabel(netMeta.staleAfterMs) : 'Fresh'} · Last updated: ${formatTime(netMeta.entry.timestamp)} (${formatAge(netMeta.ageMs)}) · Unmeasured fields display Unavailable.`
-              : 'Last updated: Unknown · No Wi-Fi telemetry received yet.'}
+              ? `${netMeta.stale ? formatStaleLabel(netMeta.staleAfterMs) : 'Live'} · Last updated: ${formatLocalTime(netMeta.entry.timestamp)} (${formatAge(netMeta.ageMs)})`
+              : 'Last updated: Unknown · No Wi-Fi reading yet.'}
           </p>
         </div>
 
-        <div className="rounded-lg border border-border bg-surface p-5 space-y-4">
+        <div className="sx-card p-6 space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 className="flex items-center gap-2 text-base font-bold text-ink">
-              {conn.connectionState === 'connected' ? (
-                <Wifi className="h-4.5 w-4.5 text-accent" aria-hidden="true" />
-              ) : (
-                <WifiOff className="h-4.5 w-4.5 text-error-ink" aria-hidden="true" />
-              )}
-              WebSocket Connection
-            </h2>
-            <span className="font-mono text-xs font-semibold text-ink-muted">
+            <div>
+              <p className="sx-section-label">Connection</p>
+              <h2 className="flex items-center gap-2 text-[22px] font-bold text-ink">
+                {conn.connectionState === 'connected' ? (
+                  <Wifi className="h-5 w-5 text-accent" aria-hidden="true" />
+                ) : (
+                  <WifiOff className="h-5 w-5 text-error-ink" aria-hidden="true" />
+                )}
+                Live Connection
+              </h2>
+            </div>
+            <span className="text-[12px] text-ink-muted">
               {sanitizeDisplayUrl(conn.wsUrl)}
             </span>
           </div>
 
           <dl className="grid grid-cols-2 gap-x-4 gap-y-3 sm:grid-cols-3">
-            <Field label="WebSocket State" value={WS_STATE_LABEL[conn.connectionState]} />
-            <Field label="Server → Rover" value={WS_STATE_LABEL[conn.roverLinkState]} />
+            <Field label="Browser Link" value={WS_STATE_LABEL[conn.connectionState]} />
+            <Field label="Rover Link" value={WS_STATE_LABEL[conn.roverLinkState]} />
             <Field
-              label="Reconnect Count"
+              label="Reconnects"
               value={`${conn.reconnectAttempt} (rover: ${net?.reconnect_count ?? 'Unavailable'})`}
             />
             <Field
-              label="Last Message Time"
-              value={conn.lastMessageAt ? formatTime(conn.lastMessageAt) : 'Unavailable'}
+              label="Last Message"
+              value={conn.lastMessageAt ? formatLocalTime(conn.lastMessageAt) : 'Unavailable'}
             />
             <Field label="Message Age" value={formatAge(lastMsgAge)} />
-            <Field label="Delay (RTT)" value={delayMs} />
-            <Field label="Error Count" value={String(conn.errorCount)} />
-            <Field label="Timeout Count" value={String(conn.timeoutCount)} />
-            <Field label="Seq (Out / In)" value={`${conn.outSeq} / ${conn.inSeq}`} />
+            <Field label="Delay" value={delayMs} />
+            <Field label="Errors" value={String(conn.errorCount)} />
+            <Field label="Timeouts" value={String(conn.timeoutCount)} />
           </dl>
 
-          <p className="border-t border-border pt-2 font-mono text-[11px] text-ink-muted">
-            Last updated: {conn.lastMessageAt ? `${formatTime(conn.lastMessageAt)} (${formatAge(lastMsgAge)})` : 'Unknown'}
+          <p className="border-t border-border pt-2 text-[12px] text-ink-muted">
+            Last updated: {conn.lastMessageAt ? `${formatLocalTime(conn.lastMessageAt)} (${formatAge(lastMsgAge)})` : 'Unknown'}
           </p>
 
-          <div className="flex flex-wrap gap-2 border-t border-border pt-3">
+          <div className="flex flex-wrap gap-2 border-t border-border pt-4">
             <button
               type="button"
               onClick={runConnectionTest}
               disabled={testing}
-              className="inline-flex min-h-10 items-center gap-2 rounded-md bg-accent px-4 py-2 text-sm font-semibold text-on-solid hover:bg-accent-hover cursor-pointer disabled:opacity-60"
+              className="sx-btn-primary inline-flex min-h-11 items-center gap-2 cursor-pointer"
             >
               <Activity className="h-4 w-4" aria-hidden="true" />
               {testing ? 'Testing...' : 'Test Connection'}
@@ -400,7 +400,7 @@ export function NetworkPage({ page, headingRef }) {
               <button
                 type="button"
                 onClick={conn.connect}
-                className="inline-flex min-h-10 items-center gap-2 rounded-md border border-accent bg-surface px-4 py-2 text-sm font-semibold text-accent hover:bg-loading-bg cursor-pointer"
+                className="sx-btn-secondary inline-flex min-h-11 items-center gap-2 cursor-pointer"
               >
                 <RefreshCw className="h-4 w-4" aria-hidden="true" />
                 Reconnect
@@ -409,7 +409,7 @@ export function NetworkPage({ page, headingRef }) {
               <button
                 type="button"
                 onClick={conn.disconnect}
-                className="inline-flex min-h-10 items-center gap-2 rounded-md border border-border-strong bg-surface px-4 py-2 text-sm font-semibold text-ink hover:bg-surface-subtle cursor-pointer"
+                className="sx-btn-strong inline-flex min-h-11 items-center gap-2 cursor-pointer"
               >
                 <Unplug className="h-4 w-4" aria-hidden="true" />
                 Disconnect
@@ -420,56 +420,54 @@ export function NetworkPage({ page, headingRef }) {
               <button
                 type="button"
                 onClick={toggleWeakSignal}
-                className="inline-flex min-h-10 items-center gap-2 rounded-md border border-stale-border bg-stale-bg px-3 py-2 text-xs font-bold text-stale-ink hover:bg-warning-bg-hover cursor-pointer"
+                className="sx-btn-secondary sx-btn-compact inline-flex min-h-11 items-center gap-2 cursor-pointer"
               >
                 <SignalLow className="h-4 w-4" aria-hidden="true" />
-                <FlaskConical className="h-3.5 w-3.5" aria-hidden="true" />
-                Sim Weak Signal: {simStatus.faults?.weakSignal ? 'ON' : 'OFF'}
+                Weak Signal: {simStatus.faults?.weakSignal ? 'ON' : 'OFF'}
               </button>
             )}
           </div>
         </div>
       </section>
 
-      {/* Connection Test Results */}
       {testResults && (
-        <section aria-labelledby="test-results-heading" className="rounded-lg border border-border bg-surface p-4 space-y-3">
-          <h2 id="test-results-heading" className="text-base font-bold text-ink">
+        <section aria-labelledby="test-results-heading" className="sx-card p-6 space-y-4">
+          <h2 id="test-results-heading" className="text-[22px] font-bold text-ink">
             Connection Test Results
           </h2>
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[540px] border-collapse text-left text-xs">
-              <thead>
-                <tr className="border-b border-border text-ink-muted">
-                  <th className="py-2 pr-3 font-semibold">Check</th>
-                  <th className="py-2 pr-3 font-semibold">Result</th>
-                  <th className="py-2 pr-3 font-semibold">Delay</th>
-                  <th className="py-2 pr-3 font-semibold">Timestamp</th>
-                  <th className="py-2 font-semibold">Detail</th>
+          <div className="overflow-x-auto rounded-[12px] border border-border">
+            <table className="w-full min-w-[540px] border-collapse text-left text-[14px]">
+              <thead className="bg-canvas text-[12px] font-semibold uppercase tracking-[0.08em] text-ink-muted">
+                <tr>
+                  <th className="border-b border-border px-4 py-2">Check</th>
+                  <th className="border-b border-border px-4 py-2">Result</th>
+                  <th className="border-b border-border px-4 py-2">Delay</th>
+                  <th className="border-b border-border px-4 py-2">Time</th>
+                  <th className="border-b border-border px-4 py-2">Detail</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-border font-mono">
+              <tbody className="divide-y divide-border">
                 {testResults.map((row) => (
                   <tr key={row.step}>
-                    <td className="py-2 pr-3 font-sans font-semibold text-ink">{row.step}</td>
-                    <td className="py-2 pr-3">
+                    <td className="px-4 py-2 font-semibold text-ink">{row.step}</td>
+                    <td className="px-4 py-2">
                       <span
-                        className={`inline-flex rounded border px-1.5 py-0.5 font-bold uppercase ${
+                        className={`inline-flex px-2.5 py-0.5 text-[12px] font-semibold uppercase ${
                           row.status === 'ok'
-                            ? 'border-accent bg-loading-bg text-loading-ink'
+                            ? 'sx-badge-live'
                             : row.status === 'timeout'
-                              ? 'border-stale-border bg-stale-bg text-stale-ink'
-                              : 'border-error-border bg-error-bg text-error-ink'
+                              ? 'sx-badge-stale'
+                              : 'rounded-full border border-error-border bg-error-bg text-error-ink'
                         }`}
                       >
                         {row.status}
                       </span>
                     </td>
-                    <td className="py-2 pr-3 text-ink">
+                    <td className="px-4 py-2 text-ink">
                       {row.latencyMs != null ? `${row.latencyMs} ms` : 'Unavailable'}
                     </td>
-                    <td className="py-2 pr-3 text-ink-muted">{formatTime(row.timestamp)}</td>
-                    <td className="py-2 font-sans text-ink">{row.detail}</td>
+                    <td className="px-4 py-2 text-[12px] text-ink-muted">{formatLocalTime(row.timestamp)}</td>
+                    <td className="px-4 py-2 text-ink">{row.detail}</td>
                   </tr>
                 ))}
               </tbody>
@@ -478,34 +476,33 @@ export function NetworkPage({ page, headingRef }) {
         </section>
       )}
 
-      {/* Simple Reconnect Steps + Error History */}
       <section className="grid grid-cols-1 gap-4 lg:grid-cols-3">
-        <div className="rounded-lg border border-border bg-surface p-4 space-y-3">
-          <h2 className="flex items-center gap-2 text-base font-bold text-ink">
-            <AlertTriangle className="h-4.5 w-4.5 text-stale-ink" aria-hidden="true" />
-            Simple Reconnect Steps
+        <div className="sx-card-purple p-6 space-y-4">
+          <h2 className="flex items-center gap-2 text-[22px] font-bold text-ink">
+            <AlertTriangle className="h-5 w-5 text-accent" aria-hidden="true" />
+            Reconnect Steps
           </h2>
-          <ol className="list-decimal space-y-2 pl-5 text-sm text-ink">
+          <ol className="list-decimal space-y-2 pl-5 text-[14px] text-ink">
             <li>
-              Click <strong>Reconnect</strong> above (or reload the page if your session expired).
+              Click <strong>Reconnect</strong> above, or reload the page.
             </li>
             <li>
-              Confirm the rover is powered on and the physical emergency stop or breaker has not cut power.
+              Check that the rover has power and the physical stop button is released.
             </li>
             <li>
-              In <strong>ESP32 Access Point</strong> mode, connect to the rover&apos;s Wi-Fi network; in <strong>Router</strong> mode, confirm both server and rover are on the same network.
+              Make sure the rover and server are on the same Wi-Fi network.
             </li>
             <li>
-              Verify the server&apos;s single <code className="rounded bg-canvas px-1 font-mono text-xs">ROVER_URL</code> setting matches the rover address.
+              Check that the server&apos;s rover address setting matches the rover.
             </li>
             <li>
-              If signal is weak, move closer to reduce interference and re-run <strong>Test Connection</strong>.
+              If signal is weak, move closer and run <strong>Test Connection</strong> again.
             </li>
           </ol>
         </div>
 
-        <div className="rounded-lg border border-border bg-surface p-4 space-y-3 lg:col-span-2">
-          <h2 className="text-base font-bold text-ink">
+        <div className="sx-card p-6 space-y-4 lg:col-span-2">
+          <h2 className="text-[22px] font-bold text-ink">
             Error History ({conn.errorCount} total)
           </h2>
 
@@ -513,28 +510,28 @@ export function NetworkPage({ page, headingRef }) {
             <EmptyBox
               compact
               title="No network errors recorded"
-              description="WebSocket errors, unexpected disconnects, timeouts, and unavailable services will appear here."
+              description="Disconnects, timeouts, and link errors will appear here."
             />
           ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full min-w-[560px] border-collapse text-left text-xs">
-                <thead>
-                  <tr className="border-b border-border text-ink-muted">
-                    <th className="py-2 pr-3 font-semibold">Timestamp</th>
-                    <th className="py-2 pr-3 font-semibold">Type</th>
-                    <th className="py-2 pr-3 font-semibold">Code</th>
-                    <th className="py-2 pr-3 font-semibold">Source</th>
-                    <th className="py-2 font-semibold">Message</th>
+            <div className="overflow-x-auto rounded-[12px] border border-border">
+              <table className="w-full min-w-[560px] border-collapse text-left text-[14px]">
+                <thead className="bg-canvas text-[12px] font-semibold uppercase tracking-[0.08em] text-ink-muted">
+                  <tr>
+                    <th className="border-b border-border px-4 py-2">Time</th>
+                    <th className="border-b border-border px-4 py-2">Type</th>
+                    <th className="border-b border-border px-4 py-2">Code</th>
+                    <th className="border-b border-border px-4 py-2">Source</th>
+                    <th className="border-b border-border px-4 py-2">Message</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-border font-mono">
+                <tbody className="divide-y divide-border">
                   {conn.errorHistory.map((err) => (
                     <tr key={err.id}>
-                      <td className="py-2 pr-3 text-ink-muted">{formatTime(err.timestamp)}</td>
-                      <td className="py-2 pr-3 uppercase font-bold text-error-ink">{err.category}</td>
-                      <td className="py-2 pr-3 text-ink">{err.code}</td>
-                      <td className="py-2 pr-3 text-ink-muted">{err.source}</td>
-                      <td className="py-2 font-sans text-ink">{err.message}</td>
+                      <td className="px-4 py-2 text-[12px] text-ink-muted">{formatLocalTime(err.timestamp)}</td>
+                      <td className="px-4 py-2 font-semibold uppercase text-error-ink">{err.category}</td>
+                      <td className="px-4 py-2 text-ink">{err.code}</td>
+                      <td className="px-4 py-2 text-[12px] text-ink-muted">{err.source}</td>
+                      <td className="px-4 py-2 text-ink">{err.message}</td>
                     </tr>
                   ))}
                 </tbody>

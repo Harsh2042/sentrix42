@@ -22,23 +22,20 @@ import {
 } from '../context/RoverConnectionContext';
 import { ErrorBox } from '../components/StateBox';
 
-function formatTime(epochMs) {
+function formatLocalTime(epochMs) {
   if (epochMs == null) return 'Unknown';
-  const d = new Date(epochMs);
-  return (
-    d.toLocaleTimeString([], {
-      hour12: false,
-      hour: '2-digit',
-      minute: '2-digit',
-      second: '2-digit',
-    }) + `.${String(d.getMilliseconds()).padStart(3, '0')}`
-  );
+  return new Date(epochMs).toLocaleTimeString([], {
+    hour12: false,
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+  });
 }
 
 function formatAge(ageMs) {
   if (ageMs == null) return 'Unknown';
-  if (ageMs < 1000) return `${ageMs} ms ago`;
-  return `${(ageMs / 1000).toFixed(1)} s ago`;
+  if (ageMs < 1500) return 'Just now';
+  return `${Math.round(ageMs / 1000)} s ago`;
 }
 
 function formatUptime(ms) {
@@ -55,7 +52,7 @@ function formatUptime(ms) {
 function SimBadge() {
   if (!IS_SIMULATED) return null;
   return (
-    <span className="inline-flex items-center rounded border border-stale-border bg-stale-bg px-1.5 py-0.5 text-[11px] font-bold uppercase tracking-wide text-stale-ink">
+    <span className="sx-badge-lavender inline-flex items-center px-2.5 py-0.5 text-[12px] font-semibold">
       Simulated
     </span>
   );
@@ -68,32 +65,32 @@ const HEALTH_STYLE = {
   healthy: {
     label: 'Healthy',
     icon: CheckCircle2,
-    card: 'border-border bg-surface text-ink',
-    pill: 'border-accent bg-loading-bg text-loading-ink',
+    card: 'sx-card text-ink',
+    pill: 'sx-badge-live',
   },
   not_installed: {
     label: 'Not Installed',
     icon: PackageX,
-    card: 'border-dashed border-status-muted-border-400 border-2 bg-status-muted-bg-50 text-status-muted-ink-700',
-    pill: 'border-status-muted-border-500 bg-surface text-status-muted-ink-700',
+    card: 'rounded-[16px] border-2 border-dashed border-border-strong bg-surface-subtle text-ink-muted',
+    pill: 'sx-badge-lavender',
   },
   unavailable: {
     label: 'Unavailable',
     icon: CloudOff,
-    card: 'border-dashed border-info-border-dashed border-2 bg-status-muted-bg-100 text-status-muted-ink-800',
-    pill: 'border-status-muted-border-600 bg-surface text-status-muted-ink-800',
+    card: 'rounded-[16px] border-2 border-dashed border-soft-purple-border bg-canvas text-ink',
+    pill: 'sx-badge-offline',
   },
   unknown: {
     label: 'Unknown',
     icon: HelpCircle,
-    card: 'border-stale-border bg-stale-bg text-stale-ink',
-    pill: 'border-stale-border bg-surface text-stale-ink',
+    card: 'rounded-[16px] border border-badge-stale-border bg-badge-stale-bg text-badge-stale-ink',
+    pill: 'sx-badge-stale',
   },
   fault: {
     label: 'Fault',
     icon: AlertOctagon,
-    card: 'border-error-border border-2 bg-error-bg text-error-ink',
-    pill: 'border-error-border bg-surface text-error-ink',
+    card: 'rounded-[16px] border-2 border-error-border bg-error-bg text-error-ink',
+    pill: 'rounded-full border border-error-border bg-surface text-error-ink',
   },
 };
 
@@ -116,17 +113,19 @@ function PartHealthCard({
   return (
     <article
       aria-label={`${name}: ${st.label}`}
-      className={`rounded-lg border p-4 space-y-3 ${st.card}`}
+      className={`p-6 space-y-4 ${st.card}`}
     >
       <div className="flex flex-wrap items-start justify-between gap-2">
-        <h3 className="flex items-center gap-2 text-base font-bold text-ink">
-          <PartIcon className="h-4.5 w-4.5 shrink-0" aria-hidden="true" />
+        <h3 className="flex items-center gap-2 text-[15px] font-bold text-ink">
+          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-soft-purple text-accent" aria-hidden="true">
+            <PartIcon className="h-4 w-4" />
+          </span>
           {name}
         </h3>
         <div className="flex flex-wrap items-center justify-end gap-1.5">
           {simulated && <SimBadge />}
           <span
-            className={`inline-flex items-center gap-1 rounded border px-2 py-0.5 text-[11px] font-extrabold uppercase tracking-wide ${st.pill}`}
+            className={`inline-flex items-center gap-1 px-2.5 py-0.5 text-[12px] font-semibold ${st.pill}`}
           >
             <BadgeIcon className="h-3.5 w-3.5" aria-hidden="true" />
             {st.label}
@@ -134,41 +133,41 @@ function PartHealthCard({
         </div>
       </div>
 
-      <dl className="grid grid-cols-2 gap-x-3 gap-y-2 text-xs">
+      <dl className="grid grid-cols-2 gap-x-4 gap-y-2 text-[14px]">
         <div>
-          <dt className="opacity-75">Connection</dt>
-          <dd className="font-mono font-bold text-ink">{connectionStateText}</dd>
+          <dt className="text-[12px] opacity-75">Connection</dt>
+          <dd className="font-semibold text-ink">{connectionStateText}</dd>
         </div>
         <div>
-          <dt className="opacity-75">Data Age</dt>
-          <dd className="font-mono font-bold text-ink">{ageMs != null ? formatAge(ageMs) : 'Unknown'}</dd>
+          <dt className="text-[12px] opacity-75">Data Age</dt>
+          <dd className="font-semibold text-ink">{ageMs != null ? formatAge(ageMs) : 'Unknown'}</dd>
         </div>
         <div>
-          <dt className="opacity-75">Errors</dt>
-          <dd className="truncate font-mono font-bold text-ink">{errorText || 'None'}</dd>
+          <dt className="text-[12px] opacity-75">Errors</dt>
+          <dd className="truncate font-semibold text-ink">{errorText || 'None'}</dd>
         </div>
         <div>
-          <dt className="opacity-75">Temperature</dt>
-          <dd className="font-mono font-semibold text-ink">
+          <dt className="text-[12px] opacity-75">Temperature</dt>
+          <dd className="font-semibold text-ink">
             {tempC != null ? `${tempC} °C` : 'Not measured'}
           </dd>
         </div>
         <div className="col-span-2">
-          <dt className="opacity-75">Last updated</dt>
-          <dd className="font-mono font-semibold text-ink">
-            {lastUpdatedAt != null ? `${formatTime(lastUpdatedAt)}${ageMs != null ? ` (${formatAge(ageMs)})` : ''}` : 'Unknown'}
+          <dt className="text-[12px] opacity-75">Last updated</dt>
+          <dd className="text-[12px] font-semibold text-ink">
+            {lastUpdatedAt != null ? `${formatLocalTime(lastUpdatedAt)}${ageMs != null ? ` (${formatAge(ageMs)})` : ''}` : 'Unknown'}
           </dd>
         </div>
         <div className="col-span-2">
-          <dt className="opacity-75">Last Good Update</dt>
-          <dd className="font-mono font-semibold text-ink">
-            {lastGoodAt != null ? formatTime(lastGoodAt) : 'Unknown'}
+          <dt className="text-[12px] opacity-75">Last Good Update</dt>
+          <dd className="text-[12px] font-semibold text-ink">
+            {lastGoodAt != null ? formatLocalTime(lastGoodAt) : 'Unknown'}
           </dd>
         </div>
         {extra.map(([k, v]) => (
           <div key={k} className="min-w-0">
-            <dt className="opacity-75">{k}</dt>
-            <dd className="truncate font-mono font-semibold text-ink">
+            <dt className="text-[12px] opacity-75">{k}</dt>
+            <dd className="truncate font-semibold text-ink">
               {v ?? 'Unknown'}
             </dd>
           </div>
@@ -417,28 +416,28 @@ export function SystemHealthPage({ page, headingRef }) {
 
   return (
     <div className="mx-auto max-w-7xl space-y-6">
-      {/* Header */}
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-4">
-        <div className="flex items-center gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <div className="flex items-center gap-4">
           <div
-            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-border bg-surface text-accent"
+            className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-soft-purple text-accent"
             aria-hidden="true"
           >
-            <Icon className="h-5 w-5" />
+            <Icon className="h-6 w-6" />
           </div>
           <div>
+            <p className="sx-section-label">Monitor</p>
             <div className="flex flex-wrap items-center gap-2">
               <h1
                 ref={headingRef}
                 tabIndex={-1}
-                className="text-2xl font-bold tracking-tight text-ink focus:outline-none"
+                className="text-[28px] font-bold leading-tight tracking-tight text-ink focus:outline-none"
               >
                 {page.title}
               </h1>
               <SimBadge />
             </div>
-            <p className="text-sm text-ink-muted">
-              Every part is evaluated independently. Not Installed, Unavailable, Unknown, and Fault remain separate.
+            <p className="text-[15px] text-ink-muted">
+              Each part is checked on its own. Not Installed, Unavailable, Unknown, and Fault stay separate.
             </p>
           </div>
         </div>
@@ -447,23 +446,22 @@ export function SystemHealthPage({ page, headingRef }) {
           <button
             type="button"
             onClick={toggleAiInstalled}
-            className="inline-flex items-center gap-1.5 rounded border border-stale-border bg-stale-bg px-2.5 py-1.5 text-xs font-bold text-stale-ink cursor-pointer"
+            className="sx-btn-secondary sx-btn-compact inline-flex min-h-11 items-center gap-1.5 cursor-pointer"
           >
-            <FlaskConical className="h-3.5 w-3.5" aria-hidden="true" />
-            Sim AI Module: {simStatus.hasAiInstalled ? 'Installed' : 'Not Installed'}
+            <FlaskConical className="h-4 w-4" aria-hidden="true" />
+            AI Module: {simStatus.hasAiInstalled ? 'Installed' : 'Not Installed'}
           </button>
         )}
       </div>
 
-      {/* Distinct state legend */}
-      <div className="flex flex-wrap items-center gap-2 text-xs" aria-label="Health state legend">
-        <span className="font-semibold text-ink-muted">States:</span>
+      <div className="flex flex-wrap items-center gap-2 text-[12px]" aria-label="Health state legend">
+        <span className="sx-section-label">States:</span>
         {Object.entries(HEALTH_STYLE).map(([k, v]) => {
           const StIcon = v.icon;
           return (
             <span
               key={k}
-              className={`inline-flex items-center gap-1 rounded border px-2 py-0.5 font-bold uppercase ${v.pill}`}
+              className={`inline-flex items-center gap-1 px-2.5 py-0.5 font-semibold ${v.pill}`}
             >
               <StIcon className="h-3 w-3" aria-hidden="true" />
               {v.label}
@@ -590,23 +588,23 @@ export function SystemHealthPage({ page, headingRef }) {
         />
       </section>
 
-      {/* Diagnostic Tests */}
-      <section className="rounded-lg border border-border bg-surface p-5 space-y-4">
+      <section className="sx-card p-6 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <h2 className="flex items-center gap-2 text-base font-bold text-ink">
-              <Activity className="h-4.5 w-4.5 text-accent" aria-hidden="true" />
+            <p className="sx-section-label">Checks</p>
+            <h2 className="flex items-center gap-2 text-[22px] font-bold text-ink">
+              <Activity className="h-5 w-5 text-accent" aria-hidden="true" />
               Diagnostic Tests
             </h2>
-            <p className="text-xs text-ink-muted">
-              Reports Pass, Fail, or Unknown per subsystem with exact test timestamp.
+            <p className="text-[12px] text-ink-muted">
+              Shows Pass, Fail, or Unknown for each part with the check time.
             </p>
           </div>
           <button
             type="button"
             disabled={diagRunning}
             onClick={runDiagnostics}
-            className="inline-flex min-h-10 items-center gap-2 rounded-md bg-accent px-4 py-2 text-sm font-semibold text-on-solid hover:bg-accent-hover cursor-pointer disabled:opacity-60"
+            className="sx-btn-primary inline-flex min-h-11 items-center gap-2 cursor-pointer"
           >
             <Activity className="h-4 w-4" aria-hidden="true" />
             {diagRunning ? 'Running...' : 'Run Diagnostics'}
@@ -614,35 +612,35 @@ export function SystemHealthPage({ page, headingRef }) {
         </div>
 
         {diagResults && (
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[540px] border-collapse text-left text-xs">
-              <thead>
-                <tr className="border-b border-border text-ink-muted">
-                  <th className="py-2 pr-3 font-semibold">Test</th>
-                  <th className="py-2 pr-3 font-semibold">Result</th>
-                  <th className="py-2 pr-3 font-semibold">Time</th>
-                  <th className="py-2 font-semibold">Detail</th>
+          <div className="overflow-x-auto rounded-[12px] border border-border">
+            <table className="w-full min-w-[540px] border-collapse text-left text-[14px]">
+              <thead className="bg-canvas text-[12px] font-semibold uppercase tracking-[0.08em] text-ink-muted">
+                <tr>
+                  <th className="border-b border-border px-4 py-2">Test</th>
+                  <th className="border-b border-border px-4 py-2">Result</th>
+                  <th className="border-b border-border px-4 py-2">Time</th>
+                  <th className="border-b border-border px-4 py-2">Detail</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-border font-mono">
+              <tbody className="divide-y divide-border">
                 {diagResults.map((row) => (
                   <tr key={row.name}>
-                    <td className="py-2 pr-3 font-sans font-semibold text-ink">{row.name}</td>
-                    <td className="py-2 pr-3">
+                    <td className="px-4 py-2 font-semibold text-ink">{row.name}</td>
+                    <td className="px-4 py-2">
                       <span
-                        className={`inline-flex rounded border px-1.5 py-0.5 font-bold uppercase ${
+                        className={`inline-flex px-2.5 py-0.5 text-[12px] font-semibold uppercase ${
                           row.status === 'pass'
-                            ? 'border-accent bg-loading-bg text-loading-ink'
+                            ? 'sx-badge-live'
                             : row.status === 'fail'
-                              ? 'border-error-border bg-error-bg text-error-ink'
-                              : 'border-stale-border bg-stale-bg text-stale-ink'
+                              ? 'rounded-full border border-error-border bg-error-bg text-error-ink'
+                              : 'sx-badge-stale'
                         }`}
                       >
                         {row.status}
                       </span>
                     </td>
-                    <td className="py-2 pr-3 text-ink-muted">{formatTime(row.time)}</td>
-                    <td className="py-2 font-sans text-ink">{row.detail}</td>
+                    <td className="px-4 py-2 text-[12px] text-ink-muted">{formatLocalTime(row.time)}</td>
+                    <td className="px-4 py-2 text-ink">{row.detail}</td>
                   </tr>
                 ))}
               </tbody>
@@ -651,51 +649,53 @@ export function SystemHealthPage({ page, headingRef }) {
         )}
       </section>
 
-      {/* Safe Restart (ONLY when stopped) */}
-      <section className="rounded-lg border border-border bg-surface p-5 space-y-3">
-        <h2 className="flex items-center gap-2 text-base font-bold text-ink">
-          <RotateCw className="h-4.5 w-4.5 text-accent" aria-hidden="true" />
-          Safe Restart (Stopped Only)
-        </h2>
-        <p className="text-xs text-ink-muted">
-          Restart is allowed only when the rover is completely stopped (no active motion lease). Authorized users only (Admin / Operator).
+      <section className="sx-card-pink p-6 space-y-4">
+        <div>
+          <p className="sx-section-label">Maintenance</p>
+          <h2 className="flex items-center gap-2 text-[22px] font-bold text-ink">
+            <RotateCw className="h-5 w-5 text-accent" aria-hidden="true" />
+            Safe Restart (Stopped Only)
+          </h2>
+        </div>
+        <p className="text-[14px] text-ink-muted">
+          Allowed only when the rover is fully stopped. Admin or Operator only.
         </p>
 
         {restartErr && <ErrorBox compact title="Restart rejected" description={restartErr} />}
         {restartMsg && (
-          <div role="status" className="rounded border border-accent bg-loading-bg p-2.5 text-xs font-medium text-loading-ink">
+          <div role="status" className="rounded-[12px] border border-soft-purple-border bg-soft-purple p-3 text-[14px] font-medium text-ink">
             {restartMsg}
           </div>
         )}
 
-        <label className="flex items-center gap-2 text-sm text-ink cursor-pointer">
+        <label className="flex items-center gap-2 text-[15px] text-ink cursor-pointer">
           <input
             type="checkbox"
             checked={confirmRestart}
             disabled={!isAuthorized || !isRoverStopped}
             onChange={(e) => setConfirmRestart(e.target.checked)}
-            className="h-4 w-4 accent-accent"
+            className="h-4 w-4"
           />
           <span>I confirm the rover is stopped and safe to restart.</span>
         </label>
 
-        <div className="flex flex-wrap items-center gap-3">
+        <div className="flex flex-wrap items-center gap-4">
           <button
             type="button"
             disabled={!isAuthorized || !isRoverStopped || !confirmRestart || restarting}
             onClick={handleSafeRestart}
-            className="inline-flex min-h-10 items-center gap-2 rounded-md bg-accent px-4 py-2 text-sm font-semibold text-on-solid hover:bg-accent-hover cursor-pointer disabled:cursor-not-allowed disabled:opacity-50"
+            className="sx-btn-strong inline-flex min-h-11 items-center gap-2 cursor-pointer"
           >
             <RotateCw className="h-4 w-4" aria-hidden="true" />
             {restarting ? 'Restarting...' : 'Safe Restart'}
           </button>
           {!isRoverStopped && (
-            <span className="text-xs font-semibold text-stale-ink">
+            <span className="text-[12px] font-semibold text-badge-stale-ink">
               Blocked: rover must be online and fully stopped.
             </span>
           )}
           {!isAuthorized && (
-            <span className="text-xs font-semibold text-ink-muted">
+            <span className="text-[12px] font-semibold text-ink-muted">
               Only Admin or Operator can restart the rover.
             </span>
           )}

@@ -18,29 +18,26 @@ import { EmptyBox, ErrorBox, StaleBox, UnavailableBox } from '../components/Stat
 import { MiniChart } from '../components/MiniChart';
 import { formatStaleLabel } from '../lib/telemetryRates';
 
-function formatTime(epochMs) {
+function formatLocalTime(epochMs) {
   if (epochMs == null) return 'Unknown';
-  const d = new Date(epochMs);
-  return (
-    d.toLocaleTimeString([], {
-      hour12: false,
-      hour: '2-digit',
-      minute: '2-digit',
-      second: '2-digit',
-    }) + `.${String(d.getMilliseconds()).padStart(3, '0')}`
-  );
+  return new Date(epochMs).toLocaleTimeString([], {
+    hour12: false,
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+  });
 }
 
 function formatAge(ageMs) {
   if (ageMs == null) return 'Unknown';
-  if (ageMs < 1000) return `${ageMs} ms ago`;
-  return `${(ageMs / 1000).toFixed(1)} s ago`;
+  if (ageMs < 1500) return 'Just now';
+  return `${Math.round(ageMs / 1000)} s ago`;
 }
 
 function SimBadge() {
   if (!IS_SIMULATED) return null;
   return (
-    <span className="inline-flex items-center rounded border border-stale-border bg-stale-bg px-1.5 py-0.5 text-[11px] font-bold uppercase tracking-wide text-stale-ink">
+    <span className="sx-badge-lavender inline-flex items-center px-2.5 py-0.5 text-[12px] font-semibold">
       Simulated
     </span>
   );
@@ -195,57 +192,56 @@ export function BatteryPowerPage({ page, headingRef }) {
 
   return (
     <div className="mx-auto max-w-7xl space-y-6">
-      {/* Header */}
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-4">
-        <div className="flex items-center gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <div className="flex items-center gap-4">
           <div
-            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-border bg-surface text-accent"
+            className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-soft-purple text-accent"
             aria-hidden="true"
           >
-            <Icon className="h-5 w-5" />
+            <Icon className="h-6 w-6" />
           </div>
           <div>
+            <p className="sx-section-label">Power</p>
             <div className="flex flex-wrap items-center gap-2">
               <h1
                 ref={headingRef}
                 tabIndex={-1}
-                className="text-2xl font-bold tracking-tight text-ink focus:outline-none"
+                className="text-[28px] font-bold leading-tight tracking-tight text-ink focus:outline-none"
               >
                 {page.title}
               </h1>
               <SimBadge />
             </div>
-            <p className="text-sm text-ink-muted">
-              Measured power telemetry only. Never guesses current, percentage, or remaining time from motor power.
+            <p className="text-[15px] text-ink-muted">
+              Real power readings only. Current, percentage, and time left are never guessed.
             </p>
           </div>
         </div>
 
-        {/* Simulated hardware presence toggles */}
         {IS_SIMULATED && isAdmin && simStatus?.simulated === true && (
-          <div className="flex flex-wrap items-center gap-2 text-xs">
-            <span className="flex items-center gap-1 font-semibold text-stale-ink">
+          <div className="flex flex-wrap items-center gap-2 text-[12px]">
+            <span className="sx-section-label flex items-center gap-1">
               <FlaskConical className="h-3.5 w-3.5" aria-hidden="true" />
-              Sim:
+              Test:
             </span>
             <button
               type="button"
               onClick={() => updateSim({ lowBattery: !simStatus.faults?.lowBattery })}
-              className="rounded border border-stale-border bg-stale-bg px-2 py-1 font-bold text-stale-ink cursor-pointer"
+              className="sx-btn-secondary sx-btn-compact min-h-11 cursor-pointer"
             >
               Low Battery: {simStatus.faults?.lowBattery ? 'ON' : 'OFF'}
             </button>
             <button
               type="button"
               onClick={() => updateSim({ hasCurrentSensor: !simStatus.hasCurrentSensor })}
-              className="rounded border border-stale-border bg-stale-bg px-2 py-1 font-bold text-stale-ink cursor-pointer"
+              className="sx-btn-secondary sx-btn-compact min-h-11 cursor-pointer"
             >
               Current Sensor: {simStatus.hasCurrentSensor ? 'Fitted' : 'Removed'}
             </button>
             <button
               type="button"
               onClick={() => updateSim({ hasFuelGauge: !simStatus.hasFuelGauge })}
-              className="rounded border border-stale-border bg-stale-bg px-2 py-1 font-bold text-stale-ink cursor-pointer"
+              className="sx-btn-secondary sx-btn-compact min-h-11 cursor-pointer"
             >
               Percentage: {simStatus.hasFuelGauge ? 'Valid' : 'None'}
             </button>
@@ -261,7 +257,7 @@ export function BatteryPowerPage({ page, headingRef }) {
                         : null,
                 })
               }
-              className="rounded border border-stale-border bg-stale-bg px-2 py-1 font-bold text-stale-ink cursor-pointer"
+              className="sx-btn-secondary sx-btn-compact min-h-11 cursor-pointer"
             >
               Charging Info: {simStatus.chargingState ?? 'Not reported'}
             </button>
@@ -269,35 +265,32 @@ export function BatteryPowerPage({ page, headingRef }) {
         )}
       </div>
 
-      {/* Warning Banners using safe limits from Settings */}
       {isCritical && (
         <ErrorBox
           title="Critical Battery Voltage"
-          description={`Measured voltage ${voltageV} V is at or below critical limit ${limits.criticalVoltageV} V (from Settings). Stop movement and power down safely.`}
+          description={`Measured voltage ${voltageV} V is at or below critical limit ${limits.criticalVoltageV} V. Stop movement and power down safely.`}
         />
       )}
       {isLow && (
         <StaleBox
           title="Low Battery Warning"
-          description={`Measured voltage ${voltageV} V is at or below low warning limit ${limits.lowVoltageV} V (from Settings).`}
-          lastUpdated={formatTime(batMeta.entry?.timestamp)}
+          description={`Measured voltage ${voltageV} V is at or below low warning limit ${limits.lowVoltageV} V.`}
+          lastUpdated={formatLocalTime(batMeta.entry?.timestamp)}
         />
       )}
       {!disconnected && batMeta.stale && (
         <StaleBox
           compact
           title={`Battery reading is ${formatStaleLabel(batMeta.staleAfterMs).toLowerCase()}`}
-          lastUpdated={`${formatTime(batMeta.entry?.timestamp)} (${formatAge(batMeta.ageMs)})`}
+          lastUpdated={`${formatLocalTime(batMeta.entry?.timestamp)} (${formatAge(batMeta.ageMs)})`}
         />
       )}
 
-      {/* Primary Metrics Grid */}
       <section aria-label="Battery metrics" className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        {/* Voltage */}
-        <article className="flex flex-col justify-between rounded-lg border border-border bg-surface p-4 space-y-2">
+        <article className="sx-card flex flex-col justify-between p-6 space-y-2">
           <div className="space-y-1">
             <div className="flex items-center justify-between">
-              <h2 className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-ink-muted">
+              <h2 className="sx-section-label flex items-center gap-1.5">
                 {isCritical || isLow ? (
                   <BatteryWarning className="h-4 w-4 text-error-ink" aria-hidden="true" />
                 ) : (
@@ -307,115 +300,110 @@ export function BatteryPowerPage({ page, headingRef }) {
               </h2>
               <SimBadge />
             </div>
-            <p className="font-mono text-3xl font-extrabold text-ink">
+            <p className="font-display text-[28px] font-bold text-ink">
               {voltageV != null ? `${voltageV} V` : 'Unknown'}
             </p>
-            <p className="text-xs text-ink-muted">
+            <p className="text-[12px] text-ink-muted">
               Limits: Low &le; {limits.lowVoltageV} V · Critical &le; {limits.criticalVoltageV} V
             </p>
           </div>
-          <p className="border-t border-border pt-2 font-mono text-[11px] text-ink-muted">
-            Last updated: {batMeta.entry ? `${formatTime(batMeta.entry.timestamp)} (${formatAge(batMeta.ageMs)})` : 'Unknown'}
+          <p className="border-t border-border pt-2 text-[12px] text-ink-muted">
+            Last updated: {batMeta.entry ? `${formatLocalTime(batMeta.entry.timestamp)} (${formatAge(batMeta.ageMs)})` : 'Unknown'}
           </p>
         </article>
 
-        {/* Percentage (ONLY when valid method / fuel gauge reported) */}
-        <article className="flex flex-col justify-between rounded-lg border border-border bg-surface p-4 space-y-2">
+        <article className="sx-card flex flex-col justify-between p-6 space-y-2">
           <div className="space-y-1">
             <div className="flex items-center justify-between">
-              <h2 className="text-xs font-bold uppercase tracking-wide text-ink-muted">
-                Percentage (SoC)
-              </h2>
+              <h2 className="sx-section-label">Percentage</h2>
               <SimBadge />
             </div>
             {hasFuelGauge ? (
               <>
-                <p className="font-mono text-3xl font-extrabold text-ink">
+                <p className="font-display text-[28px] font-bold text-ink">
                   {socPct != null ? `${socPct}%` : 'Unknown'}
                 </p>
-                <p className="text-xs text-ink-muted">
-                  Reported directly by battery monitor (never guessed from motor power).
+                <p className="text-[12px] text-ink-muted">
+                  Reported directly by the battery monitor.
                 </p>
               </>
             ) : (
               <>
-                <p className="font-mono text-lg font-bold text-ink-muted">Unavailable</p>
-                <p className="text-xs text-ink-muted">
-                  No valid BMS / fuel-gauge calculation available. Never guessed.
+                <p className="font-display text-[22px] font-bold text-ink-muted">Unavailable</p>
+                <p className="text-[12px] text-ink-muted">
+                  No valid battery meter available. Never guessed.
                 </p>
               </>
             )}
           </div>
-          <p className="border-t border-border pt-2 font-mono text-[11px] text-ink-muted">
-            Last updated: {batMeta.entry ? `${formatTime(batMeta.entry.timestamp)} (${formatAge(batMeta.ageMs)})` : 'Unknown'}
+          <p className="border-t border-border pt-2 text-[12px] text-ink-muted">
+            Last updated: {batMeta.entry ? `${formatLocalTime(batMeta.entry.timestamp)} (${formatAge(batMeta.ageMs)})` : 'Unknown'}
           </p>
         </article>
 
-        {/* Current & Power (ONLY if current sensor exists) */}
-        <article className="flex flex-col justify-between rounded-lg border border-border bg-surface p-4 space-y-2">
+        <article className="sx-card flex flex-col justify-between p-6 space-y-2">
           <div className="space-y-1">
             <div className="flex items-center justify-between">
-              <h2 className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-ink-muted">
+              <h2 className="sx-section-label flex items-center gap-1.5">
                 <Zap className="h-4 w-4 text-accent" aria-hidden="true" />
-                Current & Power
+                Current &amp; Power
               </h2>
               <SimBadge />
             </div>
             {hasCurrentSensor ? (
               <>
-                <p className="font-mono text-2xl font-extrabold text-ink">
+                <p className="font-display text-[28px] font-bold text-ink">
                   {currentA != null ? `${currentA} A` : 'Unknown'}
                 </p>
-                <p className="font-mono text-sm font-bold text-ink-muted">
+                <p className="text-[15px] font-semibold text-ink-muted">
                   Power: {powerW != null ? `${powerW} W` : 'Unknown'}
                 </p>
               </>
             ) : (
               <>
-                <p className="font-mono text-lg font-bold text-ink-muted">Not fitted</p>
-                <p className="text-xs text-ink-muted">
-                  No current sensor detected. Never guessed from motor power.
+                <p className="font-display text-[22px] font-bold text-ink-muted">Not fitted</p>
+                <p className="text-[12px] text-ink-muted">
+                  No current sensor installed. Never guessed.
                 </p>
               </>
             )}
           </div>
-          <p className="border-t border-border pt-2 font-mono text-[11px] text-ink-muted">
-            Last updated: {batMeta.entry ? `${formatTime(batMeta.entry.timestamp)} (${formatAge(batMeta.ageMs)})` : 'Unknown'}
+          <p className="border-t border-border pt-2 text-[12px] text-ink-muted">
+            Last updated: {batMeta.entry ? `${formatLocalTime(batMeta.entry.timestamp)} (${formatAge(batMeta.ageMs)})` : 'Unknown'}
           </p>
         </article>
 
-        {/* Charging State (ONLY if hardware reports it) */}
-        <article className="flex flex-col justify-between rounded-lg border border-border bg-surface p-4 space-y-2">
+        <article className="sx-card flex flex-col justify-between p-6 space-y-2">
           <div className="space-y-1">
             <div className="flex items-center justify-between">
-              <h2 className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-ink-muted">
+              <h2 className="sx-section-label flex items-center gap-1.5">
                 <PlugZap className="h-4 w-4 text-accent" aria-hidden="true" />
-                Charging State
+                Charging
               </h2>
               <SimBadge />
             </div>
             <p
-              className={`font-mono font-bold ${
-                chargingReported && fresh ? 'text-2xl text-ink' : 'text-lg text-ink-muted'
+              className={`font-display font-bold ${
+                chargingReported && fresh ? 'text-[22px] text-ink' : 'text-[15px] text-ink-muted'
               }`}
             >
               {fresh ? chargingLabel : 'Unknown'}
             </p>
-            <p className="text-xs text-ink-muted">
-              Remaining time: <strong>Unavailable</strong> (never guessed from motor power).
+            <p className="text-[12px] text-ink-muted">
+              Time left: <strong>Unavailable</strong> (never guessed).
             </p>
           </div>
-          <p className="border-t border-border pt-2 font-mono text-[11px] text-ink-muted">
-            Last updated: {batMeta.entry ? `${formatTime(batMeta.entry.timestamp)} (${formatAge(batMeta.ageMs)})` : 'Unknown'}
+          <p className="border-t border-border pt-2 text-[12px] text-ink-muted">
+            Last updated: {batMeta.entry ? `${formatLocalTime(batMeta.entry.timestamp)} (${formatAge(batMeta.ageMs)})` : 'Unknown'}
           </p>
         </article>
       </section>
 
-      {/* History Charts (only real measurements) */}
-      <section className="space-y-3">
-        <h2 className="text-lg font-semibold text-ink">
-          Measurement History
-        </h2>
+      <section className="space-y-4">
+        <div>
+          <p className="sx-section-label">History</p>
+          <h2 className="text-[22px] font-bold text-ink">Measurement History</h2>
+        </div>
         <div className={`grid grid-cols-1 gap-4 ${hasCurrentSensor ? 'lg:grid-cols-3' : 'lg:grid-cols-1'}`}>
           <MiniChart
             title="Battery Voltage"
@@ -426,7 +414,7 @@ export function BatteryPowerPage({ page, headingRef }) {
             freshnessLabel={batMeta.entry ? formatAge(batMeta.ageMs) : 'Unknown'}
             lastUpdatedAt={batMeta.entry?.timestamp ?? null}
             stale={batMeta.stale}
-            strokeColor="var(--color-chart-1)"
+            strokeColor="#5e4fa3"
             badge={<SimBadge />}
           />
           {hasCurrentSensor && (
@@ -440,7 +428,7 @@ export function BatteryPowerPage({ page, headingRef }) {
                 freshnessLabel={batMeta.entry ? formatAge(batMeta.ageMs) : 'Unknown'}
                 lastUpdatedAt={batMeta.entry?.timestamp ?? null}
                 stale={batMeta.stale}
-                strokeColor="var(--color-chart-2)"
+                strokeColor="#5e4fa3"
                 badge={<SimBadge />}
               />
               <MiniChart
@@ -452,7 +440,7 @@ export function BatteryPowerPage({ page, headingRef }) {
                 freshnessLabel={batMeta.entry ? formatAge(batMeta.ageMs) : 'Unknown'}
                 lastUpdatedAt={batMeta.entry?.timestamp ?? null}
                 stale={batMeta.stale}
-                strokeColor="var(--color-chart-3)"
+                strokeColor="#5e4fa3"
                 badge={<SimBadge />}
               />
             </>
@@ -460,133 +448,138 @@ export function BatteryPowerPage({ page, headingRef }) {
         </div>
       </section>
 
-      {/* Session Usage + Sensor Health */}
       <section className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-        <div className="rounded-lg border border-border bg-surface p-5 space-y-3">
+        <div className="sx-card p-6 space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 className="text-base font-bold text-ink">
-              Use Per Session (Real Measurements Only)
-            </h2>
+            <div>
+              <p className="sx-section-label">Session</p>
+              <h2 className="text-[22px] font-bold text-ink">Use This Session</h2>
+            </div>
             <button
               type="button"
               onClick={conn.resetBatterySession}
-              className="inline-flex items-center gap-1 rounded border border-border-strong bg-surface px-2.5 py-1 text-xs font-semibold text-ink hover:bg-surface-subtle cursor-pointer"
+              className="sx-btn-secondary sx-btn-compact inline-flex min-h-11 items-center gap-1.5 cursor-pointer"
             >
-              <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+              <RotateCcw className="h-4 w-4" aria-hidden="true" />
               Reset Session
             </button>
           </div>
 
           {sess.sampleCount === 0 ? (
-            <EmptyBox compact title="No session measurements yet" description="Waiting for battery telemetry samples." />
+            <EmptyBox compact title="No session readings yet" description="Waiting for battery updates." />
           ) : (
-            <dl className="grid grid-cols-2 gap-x-4 gap-y-2 text-xs sm:grid-cols-3">
+            <dl className="grid grid-cols-2 gap-x-4 gap-y-2 text-[15px] sm:grid-cols-3">
               <div>
-                <dt className="text-ink-muted">Samples</dt>
-                <dd className="font-mono font-bold text-ink">{sess.sampleCount}</dd>
+                <dt className="text-[12px] text-ink-muted">Readings</dt>
+                <dd className="font-bold text-ink">{sess.sampleCount}</dd>
               </div>
               <div>
-                <dt className="text-ink-muted">Min Voltage</dt>
-                <dd className="font-mono font-bold text-ink">{sess.minVoltageV} V</dd>
+                <dt className="text-[12px] text-ink-muted">Low Voltage</dt>
+                <dd className="font-bold text-ink">{sess.minVoltageV} V</dd>
               </div>
               <div>
-                <dt className="text-ink-muted">Max Voltage</dt>
-                <dd className="font-mono font-bold text-ink">{sess.maxVoltageV} V</dd>
+                <dt className="text-[12px] text-ink-muted">High Voltage</dt>
+                <dd className="font-bold text-ink">{sess.maxVoltageV} V</dd>
               </div>
               <div>
-                <dt className="text-ink-muted">Peak Current</dt>
-                <dd className="font-mono font-bold text-ink">
+                <dt className="text-[12px] text-ink-muted">Peak Current</dt>
+                <dd className="font-bold text-ink">
                   {sess.peakCurrentA != null ? `${sess.peakCurrentA} A` : 'Unavailable'}
                 </dd>
               </div>
               <div>
-                <dt className="text-ink-muted">Charge Used</dt>
-                <dd className="font-mono font-bold text-ink">
-                  {sess.measuredAh != null ? `${sess.measuredAh.toFixed(4)} Ah` : 'Unavailable (no current sensor)'}
+                <dt className="text-[12px] text-ink-muted">Charge Used</dt>
+                <dd className="font-bold text-ink">
+                  {sess.measuredAh != null ? `${sess.measuredAh.toFixed(4)} Ah` : 'Unavailable'}
                 </dd>
               </div>
               <div>
-                <dt className="text-ink-muted">Energy Used</dt>
-                <dd className="font-mono font-bold text-ink">
-                  {sess.measuredWh != null ? `${sess.measuredWh.toFixed(3)} Wh` : 'Unavailable (no current sensor)'}
+                <dt className="text-[12px] text-ink-muted">Energy Used</dt>
+                <dd className="font-bold text-ink">
+                  {sess.measuredWh != null ? `${sess.measuredWh.toFixed(3)} Wh` : 'Unavailable'}
                 </dd>
               </div>
             </dl>
           )}
-          <p className="text-[11px] text-ink-muted">
-            Session Ah/Wh integrate only consecutive real current readings (&le; 5 s apart). Gaps during disconnects are never estimated.
+          <p className="text-[12px] text-ink-muted">
+            Calculated only from real current readings. Gaps during disconnects are never estimated.
           </p>
         </div>
 
-        <div className="rounded-lg border border-border bg-surface p-5 space-y-3">
-          <h2 className="text-base font-bold text-ink">Power Sensor Health</h2>
-          <dl className="divide-y divide-border text-xs">
+        <div className="sx-card p-6 space-y-4">
+          <div>
+            <p className="sx-section-label">Hardware</p>
+            <h2 className="text-[22px] font-bold text-ink">Power Sensor Health</h2>
+          </div>
+          <dl className="divide-y divide-border text-[15px]">
             <div className="flex items-center justify-between py-2">
               <dt className="font-semibold text-ink">Voltage Sensor</dt>
-              <dd className="font-mono text-ink">
-                {disconnected ? 'Disconnected' : !bat ? 'Unknown' : batMeta.stale ? 'Stale' : bat.voltage_v != null ? 'OK' : 'Invalid'}
+              <dd className="text-ink">
+                {disconnected ? 'Offline' : !bat ? 'Unknown' : batMeta.stale ? 'Stale' : bat.voltage_v != null ? 'Live' : 'Invalid'}
               </dd>
             </div>
             <div className="flex items-center justify-between py-2">
               <dt className="font-semibold text-ink">Current Sensor</dt>
-              <dd className="font-mono text-ink">
-                {disconnected ? 'Disconnected' : !bat ? 'Unknown' : batMeta.stale ? 'Stale' : hasCurrentSensor ? 'OK (fitted)' : 'Unavailable (not fitted)'}
+              <dd className="text-ink">
+                {disconnected ? 'Offline' : !bat ? 'Unknown' : batMeta.stale ? 'Stale' : hasCurrentSensor ? 'Fitted' : 'Not fitted'}
               </dd>
             </div>
             <div className="flex items-center justify-between py-2">
-              <dt className="font-semibold text-ink">Fuel Gauge (Percentage)</dt>
-              <dd className="font-mono text-ink">
-                {!bat ? 'Unknown' : hasFuelGauge ? 'Reported' : 'Unavailable (not fitted)'}
+              <dt className="font-semibold text-ink">Battery Meter (%)</dt>
+              <dd className="text-ink">
+                {!bat ? 'Unknown' : hasFuelGauge ? 'Reported' : 'Unavailable'}
               </dd>
             </div>
             <div className="flex items-center justify-between py-2">
-              <dt className="font-semibold text-ink">Charging Telemetry</dt>
-              <dd className="font-mono text-ink">
-                {!bat ? 'Unknown' : chargingReported ? 'Reported' : 'Unavailable (not reported by hardware)'}
+              <dt className="font-semibold text-ink">Charging Info</dt>
+              <dd className="text-ink">
+                {!bat ? 'Unknown' : chargingReported ? 'Reported' : 'Unavailable'}
               </dd>
             </div>
             <div className="flex items-center justify-between py-2">
-              <dt className="font-semibold text-ink">Battery Temperature</dt>
-              <dd className="font-mono text-ink">
+              <dt className="font-semibold text-ink">Battery Temp</dt>
+              <dd className="text-ink">
                 {bat?.temp_c != null ? `${bat.temp_c} °C` : 'Unavailable'}
               </dd>
             </div>
             <div className="flex items-center justify-between py-2">
-              <dt className="font-semibold text-ink">Last Measurement Time</dt>
-              <dd className="font-mono text-ink">
-                {batMeta.entry ? `${formatTime(batMeta.entry.timestamp)} (${formatAge(batMeta.ageMs)})` : 'Unknown'}
+              <dt className="font-semibold text-ink">Last Reading</dt>
+              <dd className="text-[12px] text-ink-muted">
+                {batMeta.entry ? `${formatLocalTime(batMeta.entry.timestamp)} (${formatAge(batMeta.ageMs)})` : 'Unknown'}
               </dd>
             </div>
           </dl>
         </div>
       </section>
 
-      {/* Safe Limits from Settings */}
-      <section className="rounded-lg border border-border bg-surface p-5 space-y-3">
+      <section className="sx-card-pink p-6 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="flex items-center gap-2 text-base font-bold text-ink">
-            <Settings className="h-4.5 w-4.5 text-accent" aria-hidden="true" />
-            Safe Battery Limits (from Settings)
-          </h2>
+          <div>
+            <p className="sx-section-label">Settings</p>
+            <h2 className="flex items-center gap-2 text-[22px] font-bold text-ink">
+              <Settings className="h-5 w-5 text-accent" aria-hidden="true" />
+              Safe Battery Limits
+            </h2>
+          </div>
           {limits.updatedBy && (
-            <span className="font-mono text-[11px] text-ink-muted">
+            <span className="text-[12px] text-ink-muted">
               Updated by {limits.updatedBy}
             </span>
           )}
         </div>
-        <p className="text-xs text-ink-muted">{limits.note}</p>
+        <p className="text-[14px] text-ink-muted">{limits.note}</p>
 
         {limitsErr && <ErrorBox compact title="Could not save limits" description={limitsErr} />}
         {limitsMsg && (
-          <div role="status" className="rounded border border-accent bg-loading-bg p-2.5 text-xs font-medium text-loading-ink">
+          <div role="status" className="rounded-[12px] border border-soft-purple-border bg-soft-purple p-3 text-[14px] font-medium text-ink">
             {limitsMsg}
           </div>
         )}
 
         {isAdmin ? (
-          <form onSubmit={handleSaveLimits} className="flex flex-wrap items-end gap-3">
+          <form onSubmit={handleSaveLimits} className="flex flex-wrap items-end gap-4">
             <div className="space-y-1">
-              <label htmlFor="bat-low-limit" className="block text-xs font-semibold text-ink">
+              <label htmlFor="bat-low-limit" className="sx-section-label block">
                 Low Warning (V)
               </label>
               <input
@@ -595,11 +588,11 @@ export function BatteryPowerPage({ page, headingRef }) {
                 step="0.1"
                 value={lowInput}
                 onChange={(e) => setLowInput(e.target.value)}
-                className="w-32 rounded-md border border-border-strong bg-surface px-2.5 py-1.5 font-mono text-sm text-ink"
+                className="min-h-11 w-32 rounded-[12px] border border-border-strong bg-surface px-3 py-2 text-[15px] text-ink"
               />
             </div>
             <div className="space-y-1">
-              <label htmlFor="bat-crit-limit" className="block text-xs font-semibold text-ink">
+              <label htmlFor="bat-crit-limit" className="sx-section-label block">
                 Critical Warning (V)
               </label>
               <input
@@ -608,13 +601,13 @@ export function BatteryPowerPage({ page, headingRef }) {
                 step="0.1"
                 value={critInput}
                 onChange={(e) => setCritInput(e.target.value)}
-                className="w-32 rounded-md border border-border-strong bg-surface px-2.5 py-1.5 font-mono text-sm text-ink"
+                className="min-h-11 w-32 rounded-[12px] border border-border-strong bg-surface px-3 py-2 text-[15px] text-ink"
               />
             </div>
             <button
               type="submit"
               disabled={savingLimits}
-              className="inline-flex min-h-9 items-center rounded-md bg-accent px-4 py-1.5 text-sm font-semibold text-on-solid hover:bg-accent-hover cursor-pointer disabled:opacity-60"
+              className="sx-btn-primary inline-flex min-h-11 items-center cursor-pointer"
             >
               {savingLimits ? 'Saving...' : 'Save Limits'}
             </button>
@@ -622,7 +615,7 @@ export function BatteryPowerPage({ page, headingRef }) {
         ) : (
           <UnavailableBox
             compact
-            title="Admin role required to edit safe limits"
+            title="Admin only"
             description={`Active limits: Low <= ${limits.lowVoltageV} V · Critical <= ${limits.criticalVoltageV} V.`}
           />
         )}

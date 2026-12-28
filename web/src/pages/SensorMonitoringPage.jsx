@@ -21,87 +21,84 @@ import { useAuth } from '../context/AuthContext';
 import { EmptyBox } from '../components/StateBox';
 import { MiniChart } from '../components/MiniChart';
 
-function formatTime(epochMs) {
+function formatLocalTime(epochMs) {
   if (epochMs == null) return 'Unknown';
-  const d = new Date(epochMs);
-  return (
-    d.toLocaleTimeString([], {
-      hour12: false,
-      hour: '2-digit',
-      minute: '2-digit',
-      second: '2-digit',
-    }) + `.${String(d.getMilliseconds()).padStart(3, '0')}`
-  );
+  return new Date(epochMs).toLocaleTimeString([], {
+    hour12: false,
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+  });
 }
 
 function formatAge(ageMs) {
   if (ageMs == null) return 'Unknown';
-  if (ageMs < 1000) return `${ageMs} ms ago`;
-  return `${(ageMs / 1000).toFixed(1)} s ago`;
+  if (ageMs < 1500) return 'Just now';
+  return `${Math.round(ageMs / 1000)} s ago`;
 }
 
 function SimBadge() {
   if (!IS_SIMULATED) return null;
   return (
-    <span className="inline-flex items-center rounded border border-stale-border bg-stale-bg px-1.5 py-0.5 text-[11px] font-bold uppercase tracking-wide text-stale-ink">
+    <span className="sx-badge-lavender inline-flex items-center px-2.5 py-0.5 text-[12px] font-semibold">
       Simulated
     </span>
   );
 }
 
 /**
- * Distinct visual styles for all 5 sensor card states:
- * ok | warning | invalid | stale | disconnected | unavailable
+ * Distinct visual styles for all sensor card states:
+ * ok | warning | invalid | stale | unknown | disconnected | unavailable
  */
 const STATUS_STYLE = {
   ok: {
     badge: 'OK',
     icon: CheckCircle2,
-    card: 'border-border bg-surface text-ink',
-    pill: 'border-accent bg-loading-bg text-loading-ink',
+    card: 'sx-card text-ink',
+    pill: 'sx-badge-live',
     note: null,
   },
   warning: {
     badge: 'Warning',
     icon: ClockAlert,
-    card: 'border-stale-border bg-stale-bg text-stale-ink',
-    pill: 'border-stale-border bg-surface text-stale-ink',
+    card: 'rounded-2xl border border-stale-border bg-stale-bg text-stale-ink shadow-[0_2px_10px_rgb(23_19_16_/_0.04)]',
+    pill: 'sx-badge-stale',
     note: 'Reading crossed a warning limit.',
   },
   invalid: {
     badge: 'Invalid',
     icon: AlertOctagon,
-    card: 'border-error-border bg-error-bg text-error-ink',
-    pill: 'border-error-border bg-surface text-error-ink',
+    card: 'rounded-2xl border-2 border-danger-solid bg-error-bg text-error-ink shadow-[0_2px_10px_rgb(23_19_16_/_0.04)]',
+    pill: 'rounded-full border border-danger-solid bg-surface text-danger-ink-strong',
     note: 'Sensor returned a faulted, invalid, or out-of-range reading.',
   },
   stale: {
     badge: 'Stale',
     icon: ClockAlert,
-    card: 'border-stale-border border-2 bg-stale-bg text-stale-ink',
-    pill: 'border-stale-border bg-surface text-stale-ink',
-    note: 'Reading missed 3 updates (stale threshold reached).',
+    card: 'rounded-2xl border-2 border-stale-border bg-stale-bg text-stale-ink shadow-[0_2px_10px_rgb(23_19_16_/_0.04)]',
+    pill: 'sx-badge-stale',
+    note: 'Reading missed 3 updates and may be out of date.',
   },
   disconnected: {
     badge: 'Disconnected',
     icon: WifiOff,
-    card: 'border-status-muted-border-800 border-2 bg-status-muted-bg-200 text-status-muted-ink-900',
-    pill: 'border-status-muted-border-800 bg-surface text-status-muted-ink-900',
+    card: 'rounded-2xl border-2 border-ink bg-unavailable-bg text-ink shadow-[0_2px_10px_rgb(23_19_16_/_0.04)]',
+    pill: 'sx-badge-offline',
     note: 'Server or rover link is disconnected; live updates stopped.',
   },
   unavailable: {
     badge: 'Unavailable',
     icon: CloudOff,
-    card: 'border-dashed border-status-muted-border-500 border-2 bg-status-muted-bg-100 text-status-muted-ink-700',
-    pill: 'border-status-muted-border-500 bg-surface text-status-muted-ink-700',
+    card: 'rounded-2xl border-2 border-dashed border-border-strong bg-unavailable-bg text-ink-muted',
+    pill: 'rounded-full border border-border-strong bg-surface text-ink-muted',
     note: 'Sensor is not fitted or not reported by the rover.',
   },
   unknown: {
     badge: 'Unknown',
     icon: HelpCircle,
-    card: 'border-dashed border-stale-border border-2 bg-stale-bg text-stale-ink',
-    pill: 'border-stale-border bg-surface text-stale-ink',
-    note: 'Sample timestamp missing — freshness cannot be verified.',
+    card: 'rounded-2xl border-2 border-dashed border-stale-border bg-stale-bg text-stale-ink',
+    pill: 'sx-badge-stale',
+    note: 'Sample time missing — freshness cannot be verified.',
   },
 };
 
@@ -130,22 +127,24 @@ function SensorCard({
   return (
     <article
       aria-label={`${name} (${typeLabel}) — ${st.badge}`}
-      className={`flex flex-col justify-between rounded-lg border p-4 space-y-3 ${st.card}`}
+      className={`flex flex-col justify-between p-6 space-y-4 ${st.card}`}
     >
-      <div className="space-y-3">
+      <div className="space-y-4">
         {/* Title + status badge */}
         <div className="flex flex-wrap items-start justify-between gap-2">
-          <div className="flex items-center gap-2 min-w-0">
-            <SensorIcon className="h-5 w-5 shrink-0" aria-hidden="true" />
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-border bg-surface text-accent">
+              <SensorIcon className="h-5 w-5" aria-hidden="true" />
+            </div>
             <div className="min-w-0">
-              <h3 className="truncate text-base font-bold text-ink">{name}</h3>
-              <p className="text-xs opacity-80">Type: {typeLabel}</p>
+              <h3 className="font-display truncate text-[22px] font-bold leading-tight text-ink">{name}</h3>
+              <p className="text-[12px] font-semibold uppercase tracking-[0.08em] text-ink-muted">{typeLabel}</p>
             </div>
           </div>
-          <div className="flex items-center gap-1.5">
+          <div className="flex flex-wrap items-center gap-2">
             <SimBadge />
             <span
-              className={`inline-flex items-center gap-1 rounded border px-2 py-0.5 text-[11px] font-extrabold uppercase tracking-wide ${st.pill}`}
+              className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[12px] font-semibold ${st.pill}`}
             >
               <StatusIcon className="h-3.5 w-3.5" aria-hidden="true" />
               {st.badge}
@@ -154,26 +153,26 @@ function SensorCard({
         </div>
 
         {/* Reading Value */}
-        <div className="rounded-md border border-current/20 bg-surface/80 px-3 py-2 text-ink">
-          <p className="text-xs font-medium text-ink-muted">Current Value</p>
-          <p className="font-mono text-2xl font-extrabold tracking-tight">
+        <div className="rounded-xl border border-border bg-surface/90 px-4 py-3 text-ink">
+          <p className="sx-section-label">Current Value</p>
+          <p className="font-display mt-1 text-[28px] font-bold leading-tight tabular-nums">
             {valueText}
             {unit && valueText !== 'Unavailable' && valueText !== 'Invalid' && (
-              <span className="ml-1 text-sm font-semibold text-ink-muted">{unit}</span>
+              <span className="ml-1.5 font-sans text-[15px] font-medium text-ink-muted">{unit}</span>
             )}
           </p>
         </div>
 
         {/* Status detail */}
         {(statusNote || st.note) && (
-          <p className="text-xs font-medium">{statusNote || st.note}</p>
+          <p className="text-[13px] font-medium">{statusNote || st.note}</p>
         )}
 
         {/* Warning limit & explanation */}
         {warningLimit && (
-          <div className="rounded border border-current/20 bg-surface/60 px-2.5 py-2 text-xs text-ink">
-            <p className="font-semibold">Warning limit: <span className="font-mono">{warningLimit}</span></p>
-            <p className="mt-0.5 text-ink-muted">{warningExplanation}</p>
+          <div className="rounded-xl border border-border bg-surface/75 px-4 py-3 text-[13px] text-ink">
+            <p className="font-semibold">Warning limit: <span className="tabular-nums">{warningLimit}</span></p>
+            <p className="mt-1 text-ink-muted">{warningExplanation}</p>
           </div>
         )}
 
@@ -182,11 +181,11 @@ function SensorCard({
 
         {/* Calibration (ONLY rendered if sensor supports it) */}
         {supportsCalibration && (
-          <div className="rounded border border-current/25 bg-surface/75 p-3 text-xs text-ink space-y-1.5">
-            <p className="flex items-center gap-1.5 font-bold">
-              <Wrench className="h-3.5 w-3.5 text-accent" aria-hidden="true" />
+          <div className="rounded-xl border border-border bg-surface/80 p-4 text-[13px] text-ink space-y-2">
+            <p className="flex items-center gap-2 font-semibold">
+              <Wrench className="h-4 w-4 text-accent" aria-hidden="true" />
               Calibration Status:{' '}
-              <span className="font-mono">
+              <span>
                 {calibrated === true
                   ? 'Calibrated'
                   : calibrated === false
@@ -195,7 +194,7 @@ function SensorCard({
               </span>
             </p>
             {calibrationSteps.length > 0 && (
-              <ol className="list-decimal space-y-1 pl-4 text-ink-muted">
+              <ol className="list-decimal space-y-1 pl-5 text-ink-muted">
                 {calibrationSteps.map((step) => (
                   <li key={step}>{step}</li>
                 ))}
@@ -206,10 +205,10 @@ function SensorCard({
       </div>
 
       {/* Last updated */}
-      <p className="border-t border-current/20 pt-2 font-mono text-[11px] opacity-85">
+      <p className="border-t border-border pt-3 text-[12px] text-ink-muted tabular-nums">
         Last updated:{' '}
         {lastUpdateMs
-          ? `${formatTime(lastUpdateMs)} (${formatAge(ageMs)})${clockIsUptime && rawTimestamp != null ? ` · uptime ${(rawTimestamp / 1000).toFixed(1)}s` : ''}`
+          ? `${formatLocalTime(lastUpdateMs)} (${formatAge(ageMs)})${clockIsUptime && rawTimestamp != null ? ` · uptime ${(rawTimestamp / 1000).toFixed(1)} s` : ''}`
           : 'Unknown'}
       </p>
     </article>
@@ -342,22 +341,22 @@ export function SensorMonitoringPage({ page, headingRef }) {
 
   // Collect active sensor error / warning alerts
   const sensorAlerts = [];
-  if (ultraStatus === 'invalid') sensorAlerts.push({ sensor: 'Front Ultrasonic', level: 'error', msg: 'Invalid or faulted distance reading (SENSOR_FAULT).' });
+  if (ultraStatus === 'invalid') sensorAlerts.push({ sensor: 'Front Ultrasonic', level: 'error', msg: 'Invalid or faulted distance reading.' });
   if (ultraStatus === 'warning') sensorAlerts.push({ sensor: 'Front Ultrasonic', level: 'warning', msg: `Obstacle within ${ultra?.distance_m} m (< 0.50 m warning limit).` });
   if (irStatus === 'invalid') sensorAlerts.push({ sensor: 'Front IR Edge Sensor', level: 'error', msg: `Invalid IR state (${ir?.status}).` });
   if (irStatus === 'warning') sensorAlerts.push({ sensor: 'Front IR Edge Sensor', level: 'warning', msg: 'IR sensor triggered (obstacle or edge detected).' });
   if (tempStatus === 'invalid') sensorAlerts.push({ sensor: 'Temperature Sensor', level: 'error', msg: 'Temperature reading out of valid bounds.' });
   if (tempStatus === 'warning') sensorAlerts.push({ sensor: 'Temperature Sensor', level: 'warning', msg: `Temperature ${tempC} °C exceeds 45 °C warning limit.` });
   if (voltStatus === 'invalid') sensorAlerts.push({ sensor: 'Battery Voltage', level: 'error', msg: 'Invalid battery voltage reading.' });
-  if (voltStatus === 'warning') sensorAlerts.push({ sensor: 'Battery Voltage', level: 'warning', msg: `Low battery voltage: ${voltageV} V (< 11.1 V illustrative limit).` });
+  if (voltStatus === 'warning') sensorAlerts.push({ sensor: 'Battery Voltage', level: 'warning', msg: `Low battery voltage: ${voltageV} V (below safe limit).` });
 
   return (
     <div className="mx-auto max-w-7xl space-y-6">
       {/* Header */}
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-4">
+      <div className="flex flex-wrap items-center justify-between gap-4 border-b border-border pb-4">
         <div className="flex items-center gap-3">
           <div
-            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-border bg-surface text-accent"
+            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-border bg-surface text-accent shadow-[0_2px_10px_rgb(23_19_16_/_0.04)]"
             aria-hidden="true"
           >
             <Icon className="h-5 w-5" />
@@ -367,43 +366,43 @@ export function SensorMonitoringPage({ page, headingRef }) {
               <h1
                 ref={headingRef}
                 tabIndex={-1}
-                className="text-2xl font-bold tracking-tight text-ink focus:outline-none"
+                className="font-display text-[28px] font-bold leading-tight tracking-tight text-ink focus:outline-none"
               >
                 {page.title}
               </h1>
               <SimBadge />
             </div>
-            <p className="text-sm text-ink-muted">
-              One card per installed sensor with distinct Unavailable, Disconnected, Invalid, and Stale states.
+            <p className="text-[15px] text-ink-muted">
+              One card per installed sensor with clear status labels.
             </p>
           </div>
         </div>
 
         {/* Quick simulated sensor test buttons */}
         {IS_SIMULATED && isAdmin && simStatus?.simulated === true && (
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="flex items-center gap-1 text-xs font-semibold text-stale-ink">
-              <FlaskConical className="h-3.5 w-3.5" aria-hidden="true" />
-              Test:
+          <div className="sx-card-pink flex flex-wrap items-center gap-2 px-4 py-3">
+            <span className="flex items-center gap-1.5 text-[12px] font-semibold uppercase tracking-[0.08em] text-ink">
+              <FlaskConical className="h-4 w-4 text-accent" aria-hidden="true" />
+              Test
             </span>
             <button
               type="button"
               onClick={() => toggleSimFault('brokenSensor')}
-              className="rounded border border-error-border bg-error-bg px-2.5 py-1 text-xs font-bold text-error-ink cursor-pointer"
+              className="sx-btn-secondary sx-btn-compact min-h-11 px-4 text-[13px]"
             >
               Ultrasonic Fault: {simStatus.faults?.brokenSensor ? 'ON' : 'OFF'}
             </button>
             <button
               type="button"
               onClick={() => toggleSimFault('irTriggered')}
-              className="rounded border border-stale-border bg-stale-bg px-2.5 py-1 text-xs font-bold text-stale-ink cursor-pointer"
+              className="sx-btn-secondary sx-btn-compact min-h-11 px-4 text-[13px]"
             >
               IR Trigger: {simStatus.faults?.irTriggered ? 'ON' : 'OFF'}
             </button>
             <button
               type="button"
               onClick={() => toggleSimFault('lowBattery')}
-              className="rounded border border-stale-border bg-stale-bg px-2.5 py-1 text-xs font-bold text-stale-ink cursor-pointer"
+              className="sx-btn-secondary sx-btn-compact min-h-11 px-4 text-[13px]"
             >
               Low Battery: {simStatus.faults?.lowBattery ? 'ON' : 'OFF'}
             </button>
@@ -412,17 +411,17 @@ export function SensorMonitoringPage({ page, headingRef }) {
       </div>
 
       {/* Distinct state legend */}
-      <div className="flex flex-wrap items-center gap-2 text-xs" aria-label="Sensor state legend">
-        <span className="font-semibold text-ink-muted">States:</span>
+      <div className="sx-card flex flex-wrap items-center gap-2 px-4 py-3 text-[12px]" aria-label="Sensor state legend">
+        <span className="sx-section-label mr-1">States</span>
         {['ok', 'warning', 'invalid', 'stale', 'unknown', 'disconnected', 'unavailable'].map((key) => {
           const st = STATUS_STYLE[key];
           const StIcon = st.icon;
           return (
             <span
               key={key}
-              className={`inline-flex items-center gap-1 rounded border px-2 py-0.5 font-bold uppercase ${st.pill}`}
+              className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[12px] font-semibold ${st.pill}`}
             >
-              <StIcon className="h-3 w-3" aria-hidden="true" />
+              <StIcon className="h-3.5 w-3.5" aria-hidden="true" />
               {st.badge}
             </span>
           );
@@ -434,13 +433,13 @@ export function SensorMonitoringPage({ page, headingRef }) {
         <section
           role="alert"
           aria-live="assertive"
-          className="rounded-lg border-2 border-error-border bg-error-bg p-4 text-error-ink space-y-2"
+          className="rounded-2xl border-2 border-danger-solid bg-error-bg p-5 text-error-ink space-y-2"
         >
-          <h2 className="flex items-center gap-2 text-sm font-extrabold uppercase tracking-wide">
-            <AlertOctagon className="h-4.5 w-4.5" aria-hidden="true" />
+          <h2 className="flex items-center gap-2 font-display text-[18px] font-bold">
+            <AlertOctagon className="h-5 w-5 text-danger-ink-strong" aria-hidden="true" />
             Active Sensor Alerts ({sensorAlerts.length})
           </h2>
-          <ul className="space-y-1 text-xs">
+          <ul className="space-y-1 text-[14px]">
             {sensorAlerts.map((a) => (
               <li key={`${a.sensor}-${a.msg}`}>
                 <strong>{a.sensor}:</strong> {a.msg}
@@ -468,9 +467,9 @@ export function SensorMonitoringPage({ page, headingRef }) {
           status={ultraStatus}
           statusNote={
             ultraStatus === 'unknown'
-              ? 'Sample timestamp (updated_at_ms.ultrasonic) missing — freshness cannot be verified.'
+              ? 'Sample time missing — freshness cannot be verified.'
               : ultraStatus === 'stale'
-                ? `No fresh update received within ${(ultraMeta.staleAfterMs ?? 2000) / 1000} seconds (rate: 100 ms).`
+                ? `No fresh update received within ${(ultraMeta.staleAfterMs ?? 2000) / 1000} seconds.`
                 : null
           }
           lastUpdateMs={ultraMeta.displayTimestamp}
@@ -489,7 +488,7 @@ export function SensorMonitoringPage({ page, headingRef }) {
             freshnessLabel={ultraMeta.entry ? formatAge(ultraMeta.ageMs) : 'Unavailable'}
             lastUpdatedAt={ultraMeta.timestamp}
             stale={ultraMeta.stale}
-            strokeColor="var(--color-chart-2)"
+            strokeColor="var(--color-accent)"
           />
         </SensorCard>
 
@@ -511,9 +510,9 @@ export function SensorMonitoringPage({ page, headingRef }) {
           status={irStatus}
           statusNote={
             irStatus === 'unknown'
-              ? 'Sample timestamp (updated_at_ms.ir) missing — freshness cannot be verified.'
+              ? 'Sample time missing — freshness cannot be verified.'
               : irStatus === 'stale'
-                ? `No fresh update received within ${(irMeta.staleAfterMs ?? 3000) / 1000} seconds (rate: on change + 1 s).`
+                ? `No fresh update received within ${(irMeta.staleAfterMs ?? 3000) / 1000} seconds.`
                 : null
           }
           lastUpdateMs={irMeta.displayTimestamp}
@@ -530,28 +529,28 @@ export function SensorMonitoringPage({ page, headingRef }) {
             'Move the target away and verify the reading switches back to OFF (Clear).',
           ]}
         >
-          <div className="space-y-1.5">
-            <h4 className="text-xs font-bold uppercase tracking-wide text-ink-muted">
+          <div className="space-y-2">
+            <h4 className="sx-section-label">
               IR On/Off Event List
             </h4>
             {conn.history.irEvents.length === 0 ? (
               <EmptyBox compact title="No IR events yet" description="Waiting for IR state changes." />
             ) : (
-              <ul className="max-h-36 space-y-1 overflow-y-auto rounded border border-current/20 bg-surface p-2 text-xs font-mono text-ink">
+              <ul className="max-h-36 space-y-1.5 overflow-y-auto rounded-xl border border-border bg-surface p-3 text-[13px] text-ink">
                 {conn.history.irEvents.map((ev) => (
                   <li key={ev.id} className="flex flex-wrap items-center justify-between gap-2">
                     <span
                       className={
                         ev.state === 'triggered'
-                          ? 'font-bold text-stale-ink'
+                          ? 'font-semibold text-stale-ink'
                           : ev.state === 'invalid'
-                            ? 'font-bold text-error-ink'
+                            ? 'font-semibold text-error-ink'
                             : 'text-ink'
                       }
                     >
                       {ev.detail}
                     </span>
-                    <span className="text-ink-muted">{formatTime(ev.timestamp)}</span>
+                    <span className="text-[12px] text-ink-muted tabular-nums">{formatLocalTime(ev.timestamp)}</span>
                   </li>
                 ))}
               </ul>
@@ -575,9 +574,9 @@ export function SensorMonitoringPage({ page, headingRef }) {
           status={tempStatus}
           statusNote={
             tempStatus === 'unknown'
-              ? 'Sample timestamp (updated_at_ms.temperature) missing — freshness cannot be verified.'
+              ? 'Sample time missing — freshness cannot be verified.'
               : tempStatus === 'stale'
-                ? `No fresh update received within ${(tempMeta.staleAfterMs ?? 6000) / 1000} seconds (rate: 2 s).`
+                ? `No fresh update received within ${(tempMeta.staleAfterMs ?? 6000) / 1000} seconds.`
                 : null
           }
           lastUpdateMs={tempMeta.displayTimestamp}
@@ -596,7 +595,7 @@ export function SensorMonitoringPage({ page, headingRef }) {
             freshnessLabel={tempMeta.entry ? formatAge(tempMeta.ageMs) : 'Unavailable'}
             lastUpdatedAt={tempMeta.timestamp}
             stale={tempMeta.stale}
-            strokeColor="var(--color-chart-4)"
+            strokeColor="var(--color-accent)"
           />
         </SensorCard>
 
@@ -614,11 +613,11 @@ export function SensorMonitoringPage({ page, headingRef }) {
           }
           unit="V"
           status={voltStatus}
-          statusNote={voltStatus === 'stale' ? `No fresh update received within ${(batMeta.staleAfterMs ?? 3000) / 1000} seconds (rate: 1 s).` : null}
+          statusNote={voltStatus === 'stale' ? `No fresh update received within ${(batMeta.staleAfterMs ?? 3000) / 1000} seconds.` : null}
           lastUpdateMs={batMeta.entry?.timestamp}
           ageMs={batMeta.ageMs}
           warningLimit="< 11.1 V (illustrative)"
-          warningExplanation="Low pack voltage risks brownouts or cell damage. Exact cutoff TBD after battery selection in docs/parts-list.md."
+          warningExplanation="Low pack voltage risks brownouts or cell damage. Exact cutoff will be set after the battery model is confirmed."
         >
           <MiniChart
             title="Battery Voltage"
@@ -629,7 +628,7 @@ export function SensorMonitoringPage({ page, headingRef }) {
             freshnessLabel={batMeta.entry ? formatAge(batMeta.ageMs) : 'Unavailable'}
             lastUpdatedAt={batMeta.entry?.timestamp ?? null}
             stale={batMeta.stale}
-            strokeColor="var(--color-chart-1)"
+            strokeColor="var(--color-accent)"
           />
         </SensorCard>
 
@@ -637,7 +636,7 @@ export function SensorMonitoringPage({ page, headingRef }) {
         {gps && (
           <SensorCard
             name="GPS Receiver"
-            typeLabel="GPS (1 s cadence)"
+            typeLabel="GPS"
             icon={Compass}
             valueText={
               gps.lat_deg != null && gps.lon_deg != null
@@ -648,9 +647,9 @@ export function SensorMonitoringPage({ page, headingRef }) {
             status={gpsStatus}
             statusNote={
               gpsStatus === 'unknown'
-                ? 'Sample timestamp (updated_at_ms.gps) missing — freshness cannot be verified.'
+                ? 'Sample time missing — freshness cannot be verified.'
                 : gpsStatus === 'stale'
-                  ? `No fresh update received within ${(gpsMeta.staleAfterMs ?? 3000) / 1000} seconds (rate: 1 s).`
+                  ? `No fresh update received within ${(gpsMeta.staleAfterMs ?? 3000) / 1000} seconds.`
                   : `Fix: ${gps.fix_type || 'Unknown'} · Satellites: ${gps.satellites ?? 'Unknown'}`
             }
             lastUpdateMs={gpsMeta.displayTimestamp}

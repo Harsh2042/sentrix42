@@ -61,23 +61,31 @@ function playBeep(level) {
 
 function formatTime(epochMs) {
   if (epochMs == null) return 'Unknown';
-  return new Date(epochMs).toLocaleString();
+  return new Date(epochMs).toLocaleString([], {
+    hour12: false,
+    year: 'numeric',
+    month: 'short',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+  });
 }
 
 function SimBadge() {
   if (!IS_SIMULATED) return null;
   return (
-    <span className="inline-flex items-center rounded border border-stale-border bg-stale-bg px-1.5 py-0.5 text-[11px] font-bold uppercase tracking-wide text-stale-ink">
+    <span className="sx-badge-lavender inline-flex items-center px-2.5 py-0.5 text-[12px] font-semibold">
       Simulated
     </span>
   );
 }
 
 const LEVEL_BADGE = {
-  fatal: 'border-danger-border-strong bg-danger-solid-hover text-on-solid',
-  critical: 'border-error-border bg-error-bg text-error-ink',
-  warning: 'border-stale-border bg-stale-bg text-stale-ink',
-  info: 'border-border-strong bg-canvas text-ink',
+  fatal: 'rounded-full border border-danger-border-strong bg-danger-solid text-on-solid',
+  critical: 'rounded-full border border-error-border bg-error-bg text-error-ink',
+  warning: 'sx-badge-stale',
+  info: 'sx-badge-lavender',
 };
 
 export function AlertsPage({ page, headingRef }) {
@@ -286,35 +294,35 @@ export function AlertsPage({ page, headingRef }) {
     return (
       <article
         key={`${pinned ? 'pin-' : ''}${al.id}`}
-        className={`rounded-lg border p-4 space-y-2 ${
+        className={`rounded-[16px] p-4 space-y-2 ${
           pinned
-            ? 'border-2 border-danger-solid-active bg-danger-bg-soft text-ink'
+            ? 'border-2 border-danger-solid bg-danger-bg-soft text-ink'
             : al.status === 'resolved'
-              ? 'border-border bg-surface-subtle text-ink-muted'
+              ? 'border border-border bg-canvas text-ink-muted'
               : al.status === 'acknowledged'
-                ? 'border-stale-border bg-stale-bg/40 text-ink'
-                : 'border-border bg-surface text-ink'
+                ? 'border border-badge-stale-border bg-badge-stale-bg/60 text-ink'
+                : 'sx-card text-ink'
         }`}
       >
         <div className="flex flex-wrap items-start justify-between gap-2">
-          <div className="space-y-0.5 min-w-0">
-            <div className="flex flex-wrap items-center gap-1.5">
+          <div className="space-y-1 min-w-0">
+            <div className="flex flex-wrap items-center gap-2">
               <span
-                className={`inline-flex rounded border px-1.5 py-0.5 text-[11px] font-extrabold uppercase ${
+                className={`inline-flex px-2.5 py-0.5 text-[12px] font-semibold uppercase ${
                   LEVEL_BADGE[al.level] || LEVEL_BADGE.info
                 }`}
               >
                 {al.level}
               </span>
-              <span className="inline-flex rounded border border-border-strong bg-surface px-1.5 py-0.5 text-[11px] font-bold uppercase text-ink">
+              <span className="sx-badge-blush inline-flex px-2.5 py-0.5 text-[12px] font-semibold uppercase">
                 {al.category}
               </span>
-              <span className="inline-flex rounded border border-border-strong bg-surface px-1.5 py-0.5 text-[11px] font-mono font-bold uppercase text-ink">
+              <span className="inline-flex rounded-full border border-border bg-surface px-2.5 py-0.5 text-[12px] font-semibold uppercase text-ink">
                 {al.status === 'acknowledged' ? 'Acknowledged (Not Fixed)' : al.status}
               </span>
-              <h3 className="text-sm font-bold text-ink">{al.title}</h3>
+              <h3 className="text-[15px] font-bold text-ink">{al.title}</h3>
             </div>
-            <p className="text-sm text-ink">{al.description}</p>
+            <p className="text-[14px] text-ink">{al.description}</p>
           </div>
 
           <div className="flex flex-wrap items-center gap-2 shrink-0">
@@ -323,9 +331,9 @@ export function AlertsPage({ page, headingRef }) {
                 type="button"
                 disabled={busyId === al.id}
                 onClick={() => handleAck(al.id)}
-                className="inline-flex min-h-8 items-center gap-1 rounded border border-stale-border bg-stale-bg px-2.5 py-1 text-xs font-bold text-stale-ink hover:bg-warning-bg-hover cursor-pointer disabled:opacity-50"
+                className="sx-btn-secondary sx-btn-compact inline-flex min-h-11 items-center gap-1.5 cursor-pointer"
               >
-                <Check className="h-3.5 w-3.5" aria-hidden="true" />
+                <Check className="h-4 w-4" aria-hidden="true" />
                 Acknowledge
               </button>
             )}
@@ -334,17 +342,16 @@ export function AlertsPage({ page, headingRef }) {
                 type="button"
                 disabled={busyId === al.id}
                 onClick={() => handleResolve(al.id)}
-                className="inline-flex min-h-8 items-center gap-1 rounded border border-accent bg-loading-bg px-2.5 py-1 text-xs font-bold text-loading-ink hover:bg-info-bg-hover cursor-pointer disabled:opacity-50"
+                className="sx-btn-primary sx-btn-compact inline-flex min-h-11 items-center gap-1.5 cursor-pointer"
               >
-                <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
+                <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
                 Resolve
               </button>
             )}
           </div>
         </div>
 
-        <dl className="flex flex-wrap gap-x-4 gap-y-1 border-t border-border pt-2 font-mono text-[11px] text-ink-muted">
-          <div><dt className="inline font-semibold">ID:</dt> <dd className="inline">{al.id}</dd></div>
+        <dl className="flex flex-wrap gap-x-4 gap-y-1 border-t border-border pt-2 text-[12px] text-ink-muted">
           <div><dt className="inline font-semibold">Source:</dt> <dd className="inline">{al.source}</dd></div>
           <div><dt className="inline font-semibold">Time:</dt> <dd className="inline">{formatTime(al.raisedAt)}</dd></div>
           {al.acknowledgedBy && (
@@ -360,43 +367,38 @@ export function AlertsPage({ page, headingRef }) {
 
   return (
     <div className="mx-auto max-w-7xl space-y-6">
-      {/* Header */}
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-4">
-        <div className="flex items-center gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <div className="flex items-center gap-4">
           <div
-            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-border bg-surface text-accent"
+            className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-soft-purple text-accent"
             aria-hidden="true"
           >
-            <Icon className="h-5 w-5" />
+            <Icon className="h-6 w-6" />
           </div>
           <div>
+            <p className="sx-section-label">Records</p>
             <div className="flex flex-wrap items-center gap-2">
               <h1
                 ref={headingRef}
                 tabIndex={-1}
-                className="text-2xl font-bold tracking-tight text-ink focus:outline-none"
+                className="text-[28px] font-bold leading-tight tracking-tight text-ink focus:outline-none"
               >
                 {page.title}
               </h1>
               <SimBadge />
             </div>
-            <p className="text-sm text-ink-muted">
-              Acknowledging does not mean fixed. Critical safety alerts cannot be hidden by filters.
+            <p className="text-[15px] text-ink-muted">
+              Acknowledging does not mean fixed. Critical safety alerts cannot be hidden.
             </p>
           </div>
         </div>
 
-        {/* Optional Sound & Browser Notice */}
         <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
             aria-pressed={soundEnabled}
             onClick={() => setSoundEnabled((s) => !s)}
-            className={`inline-flex min-h-9 items-center gap-1.5 rounded-md border px-3 py-1.5 text-xs font-bold cursor-pointer ${
-              soundEnabled
-                ? 'border-accent bg-loading-bg text-loading-ink'
-                : 'border-border-strong bg-surface text-ink'
-            }`}
+            className={`${soundEnabled ? 'sx-btn-primary' : 'sx-btn-secondary'} sx-btn-compact inline-flex min-h-11 items-center gap-1.5 cursor-pointer`}
           >
             {soundEnabled ? <Volume2 className="h-4 w-4" aria-hidden="true" /> : <VolumeX className="h-4 w-4" aria-hidden="true" />}
             Sound: {soundEnabled ? 'ON' : 'OFF'}
@@ -406,11 +408,7 @@ export function AlertsPage({ page, headingRef }) {
             type="button"
             aria-pressed={browserNoticeEnabled}
             onClick={handleToggleBrowserNotice}
-            className={`inline-flex min-h-9 items-center gap-1.5 rounded-md border px-3 py-1.5 text-xs font-bold cursor-pointer ${
-              browserNoticeEnabled
-                ? 'border-accent bg-loading-bg text-loading-ink'
-                : 'border-border-strong bg-surface text-ink'
-            }`}
+            className={`${browserNoticeEnabled ? 'sx-btn-primary' : 'sx-btn-secondary'} sx-btn-compact inline-flex min-h-11 items-center gap-1.5 cursor-pointer`}
           >
             {browserNoticeEnabled ? <BellRing className="h-4 w-4" aria-hidden="true" /> : <Bell className="h-4 w-4" aria-hidden="true" />}
             Browser Notice: {browserNoticeEnabled ? 'ON' : 'OFF'}
@@ -419,67 +417,65 @@ export function AlertsPage({ page, headingRef }) {
           <button
             type="button"
             onClick={fetchAlerts}
-            className="inline-flex min-h-9 items-center gap-1 rounded-md border border-border-strong bg-surface px-3 py-1.5 text-xs font-semibold text-ink hover:bg-surface-subtle cursor-pointer"
+            className="sx-btn-secondary sx-btn-compact inline-flex min-h-11 items-center gap-1.5 cursor-pointer"
           >
-            <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+            <RefreshCw className="h-4 w-4" aria-hidden="true" />
             Refresh
           </button>
         </div>
       </div>
 
       {noticeStatus && (
-        <p role="status" className="text-xs font-medium text-ink-muted">
+        <p role="status" className="text-[12px] font-medium text-ink-muted">
           {noticeStatus}
         </p>
       )}
 
       {actionErr && <ErrorBox compact title="Action rejected" description={actionErr} />}
 
-      {/* Simulated fault triggers covering camera lost, AI failure, sensor, motor */}
       {IS_SIMULATED && isAdmin && simStatus?.simulated === true && (
-        <section className="flex flex-wrap items-center gap-2 rounded-lg border border-border bg-surface p-3 text-xs">
-          <span className="flex items-center gap-1 font-bold text-stale-ink">
+        <section className="sx-card-pink flex flex-wrap items-center gap-2 p-4 text-[12px]">
+          <span className="sx-section-label flex items-center gap-1">
             <FlaskConical className="h-3.5 w-3.5" aria-hidden="true" />
             Test Alert Triggers:
           </span>
           <button
             type="button"
             onClick={() => toggleSimFault('cameraLost', !simStatus.faults?.cameraLost)}
-            className="rounded border border-stale-border bg-stale-bg px-2 py-1 font-bold text-stale-ink cursor-pointer"
+            className="sx-btn-strong sx-btn-compact min-h-11 cursor-pointer"
           >
             Camera Lost: {simStatus.faults?.cameraLost ? 'ON' : 'OFF'}
           </button>
           <button
             type="button"
             onClick={() => toggleSimFault('aiFailed', !simStatus.faults?.aiFailed)}
-            className="rounded border border-error-border bg-error-bg px-2 py-1 font-bold text-error-ink cursor-pointer"
+            className="sx-btn-strong sx-btn-compact min-h-11 cursor-pointer"
           >
             AI Failure: {simStatus.faults?.aiFailed ? 'ON' : 'OFF'}
           </button>
           <button
             type="button"
             onClick={() => toggleSimFault('brokenSensor', !simStatus.faults?.brokenSensor)}
-            className="rounded border border-error-border bg-error-bg px-2 py-1 font-bold text-error-ink cursor-pointer"
+            className="sx-btn-strong sx-btn-compact min-h-11 cursor-pointer"
           >
             Sensor Fault: {simStatus.faults?.brokenSensor ? 'ON' : 'OFF'}
           </button>
           <button
             type="button"
             onClick={() => toggleSimFault('motorFault', simStatus.motorFault === 'none' ? 'driver_fault' : 'none')}
-            className="rounded border border-error-border bg-error-bg px-2 py-1 font-bold text-error-ink cursor-pointer"
+            className="sx-btn-strong sx-btn-compact min-h-11 cursor-pointer"
           >
             Motor Fault: {simStatus.motorFault === 'none' ? 'OFF' : simStatus.motorFault}
           </button>
         </section>
       )}
 
-      {/* Pinned Critical Safety Alerts (CANNOT BE HIDDEN) */}
       {pinnedSafetyAlerts.length > 0 && (
         <section
           aria-label="Critical safety alerts (cannot be hidden)"
-          className="space-y-2 rounded-lg border-2 border-danger-solid-active bg-danger-bg-pinned p-4"
+          className="space-y-2 rounded-[16px] border-2 border-danger-solid bg-danger-bg-pinned p-4"
         >
-          <h2 className="flex items-center gap-2 text-sm font-extrabold uppercase tracking-wide text-danger-ink-deep">
+          <h2 className="flex items-center gap-2 text-[15px] font-bold uppercase tracking-wide text-danger-ink-deep">
             <AlertOctagon className="h-5 w-5" aria-hidden="true" />
             Pinned Critical Safety Alerts ({pinnedSafetyAlerts.length}) — Cannot Be Hidden
           </h2>
@@ -489,17 +485,16 @@ export function AlertsPage({ page, headingRef }) {
         </section>
       )}
 
-      {/* Filters */}
-      <section aria-label="Alert filters" className="grid grid-cols-1 gap-3 rounded-lg border border-border bg-surface p-4 sm:grid-cols-2 lg:grid-cols-4">
+      <section aria-label="Alert filters" className="sx-card grid grid-cols-1 gap-4 p-4 sm:grid-cols-2 lg:grid-cols-4">
         <div className="space-y-1">
-          <label htmlFor="al-level" className="block text-xs font-semibold text-ink">
+          <label htmlFor="al-level" className="sx-section-label block">
             Level
           </label>
           <select
             id="al-level"
             value={filterLevel}
             onChange={(e) => setFilterLevel(e.target.value)}
-            className="w-full rounded-md border border-border-strong bg-surface px-2.5 py-1.5 text-sm text-ink"
+            className="min-h-11 w-full rounded-[12px] border border-border-strong bg-surface px-3 py-2 text-[15px] text-ink"
           >
             <option value="all">All levels</option>
             {LEVELS.map((l) => (
@@ -509,14 +504,14 @@ export function AlertsPage({ page, headingRef }) {
         </div>
 
         <div className="space-y-1">
-          <label htmlFor="al-cat" className="block text-xs font-semibold text-ink">
+          <label htmlFor="al-cat" className="sx-section-label block">
             Category
           </label>
           <select
             id="al-cat"
             value={filterCategory}
             onChange={(e) => setFilterCategory(e.target.value)}
-            className="w-full rounded-md border border-border-strong bg-surface px-2.5 py-1.5 text-sm text-ink"
+            className="min-h-11 w-full rounded-[12px] border border-border-strong bg-surface px-3 py-2 text-[15px] text-ink"
           >
             <option value="all">All categories</option>
             {CATEGORIES.map((c) => (
@@ -526,14 +521,14 @@ export function AlertsPage({ page, headingRef }) {
         </div>
 
         <div className="space-y-1">
-          <label htmlFor="al-time" className="block text-xs font-semibold text-ink">
+          <label htmlFor="al-time" className="sx-section-label block">
             Time Range
           </label>
           <select
             id="al-time"
             value={filterTime}
             onChange={(e) => setFilterTime(e.target.value)}
-            className="w-full rounded-md border border-border-strong bg-surface px-2.5 py-1.5 text-sm text-ink"
+            className="min-h-11 w-full rounded-[12px] border border-border-strong bg-surface px-3 py-2 text-[15px] text-ink"
           >
             {TIME_WINDOWS.map((w) => (
               <option key={w.id} value={w.id}>{w.label}</option>
@@ -542,14 +537,14 @@ export function AlertsPage({ page, headingRef }) {
         </div>
 
         <div className="space-y-1">
-          <label htmlFor="al-status" className="block text-xs font-semibold text-ink">
+          <label htmlFor="al-status" className="sx-section-label block">
             Status
           </label>
           <select
             id="al-status"
             value={filterStatus}
             onChange={(e) => setFilterStatus(e.target.value)}
-            className="w-full rounded-md border border-border-strong bg-surface px-2.5 py-1.5 text-sm text-ink"
+            className="min-h-11 w-full rounded-[12px] border border-border-strong bg-surface px-3 py-2 text-[15px] text-ink"
           >
             <option value="all">All (including history)</option>
             <option value="unresolved">Unresolved (Active + Ack)</option>
@@ -560,10 +555,9 @@ export function AlertsPage({ page, headingRef }) {
         </div>
       </section>
 
-      {/* Alert List & History */}
-      <section aria-label="Alert history" className="space-y-3">
-        <h2 className="text-lg font-semibold text-ink">
-          Alerts & History ({filteredAlerts.length} shown of {alerts.length})
+      <section aria-label="Alert history" className="space-y-4">
+        <h2 className="text-[22px] font-bold text-ink">
+          Alerts &amp; History ({filteredAlerts.length} shown of {alerts.length})
         </h2>
 
         {loadState === 'loading' && <LoadingBox compact title="Loading alerts" />}
