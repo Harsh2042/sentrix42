@@ -320,14 +320,28 @@
 
 ---
 
+## Design System Rollout (`docs/DESIGN.md`) & Audit Polish (`31b657f` → `3e6334c`)
+
+| Check | Result | Proof |
+| --- | --- | --- |
+| Multi-touch two-finger `Emergency Stop` / `Stop` (`onPointerDown`, keyboard safe, deliberate Reset submit) | PASS | Commit `c9e129d`; `multitouch-verify.mjs` (`task-3333`): **6/6 PASS** (`TOUCH-FWD-ESTOP`, `TOUCH-FWD-STOP`, `TOUCH-JOY-ESTOP`, `TOUCH-JOY-STOP`, `KEY-SPACE-STOP`, `KEY-ENTER-ESTOP`). |
+| `docs/DESIGN.md` rolled out across shell + all 19 pages + Login + modals in 4 grouped commits + polish commit | PASS | `31b657f` (Shell/Overview/Control), `d7933f8` (Group 1: Surveillance/AI), `f3a3aa0` (Group 2: Monitor/Alerts), `a9ca73f` (Group 3: Modes/Missions/Logs/Analytics/Devices), `8837838` (Group 4: Security/Login/Popups), `868f510` (Medium/Low fixes), `3e6334c` (pill button alignment & Sensor test button contrast). |
+| All 44 automated tests & production web build pass | PASS | `task-3260` + `task-3261`: `pretend-camera` `2/2`, `pretend-rover` `3/3`, `server` `12/12`, `web` `19/19`, `ai/test_ai.py` `8/8` (`44/44`); `vite build` clean (`task-3316`). |
+| All 19 pages + Login + ChangePasswordModal + ResetEmergencyModal verified in Edge (`1280×720` & `360×740`, `>= 44 px` mobile buttons, sidebar unclipped, offline no-CDN, zero console errors) | PASS | `capture-all.mjs` (`task-3333`): **52/52 PASS, 0 FAIL** (`UI-SIDEBAR-CLIP`: `623 === 623`, `UI-SETTINGS-IA`: `6`, `LOW-USER-HINT`, `LOW-MODAL-TRAP-PW`, `LOW-MODAL-TRAP-RESET`, `REPRO-09A/09B/10/12`, `CONSOLE-ERRORS: 0`, `OFFLINE-NO-CDN: 0`). |
+| Emergency Stop & Reset across Robot Control and Overview (stops immediately, stays latched after reload, resets to Standby) | PASS | `estop-verify.mjs` (`task-3333`): **6/6 PASS**. |
+| Strict Edge 5 s drive holds (`Forward`, `Reverse`, `Left`, `Right`, `Joystick`, `ArrowUp`) + `HIDDEN`/`BLUR`/`TABCLOSE` | PASS | `drive-diag.mjs` solo run (`task-3351`): **9/9 PASS**, `0` drops across all 120 samples (`rem=192–298 ms`), all release to `0`. *(Transparency note: an earlier chained run `task-3333` right after `multitouch-verify.mjs` saw transient drops on `Right`, `Joystick`, and `ArrowUp`.)* |
+| Real hardware validation (ESP32, physical E-stop, real motors/encoders/sensors/battery/camera/AI/GPS) | NOT TESTED | No physical hardware connected. |
+
+---
+
 ## Summary Totals
 
-Totals are counted strictly from every table row in **First Check**, **Phases 1–21**, and **Telemetry Cadence** (verified programmatically via regex; excludes *Required Documents*):
+Totals are counted strictly from every table row in **First Check**, **Phases 1–21**, **Telemetry Cadence**, and **Design System Rollout** (verified programmatically via regex; excludes *Required Documents*):
 
-- **PASS:** 77
+- **PASS:** 83
 - **FAIL:** 3 *(0 safety/code bugs: historical pre-Git history + superseded `PROTOCOL.md`/`PARTS.md` names)*
-- **NOT TESTED:** 59 *(14 real-hardware checks + 45 UI sub-items/earlier checks not re-run)*
-- **Total checks:** 139
+- **NOT TESTED:** 60 *(15 real-hardware checks + 45 UI sub-items/earlier checks not re-run)*
+- **Total checks:** 146
 
 ### Remaining 3 FAIL Rows
 

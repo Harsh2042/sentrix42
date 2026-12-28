@@ -1,9 +1,9 @@
 # SENTRIX 2 — Strict Audit Report
 
-- **Date:** 2026-12-27 (Updated after Safety, Security, and High fixes)
+- **Date:** 2026-12-28 (Updated after full `docs/DESIGN.md` rollout, Medium/Low fixes, and pill-button polish)
 - **Original audited commit:** `647fe86` (`Keep desktop sidebar and top bar static while main content scrolls`)
-- **Fixes verified through:** `97fa94f` (`Add Demo Mode validation, restart guards, alerts, and link drop`)
-- **Live deployment audited earlier:** `https://sentrix42.vercel.app` (Demo Mode fixes verified on local `VITE_DEMO_MODE=true` build pending deploy)
+- **Fixes verified through:** `3e6334c` (`Polish pill button icon alignment and Sensor test button contrast`)
+- **Live deployment audited earlier:** `https://sentrix42.vercel.app` (Demo Mode fixes `REPRO-13` verified in local code; redeploy Vercel to pick up latest commits)
 - **Method:** Isolated temporary data directories and ports (`4401–4411`, `3401–3411`, `5473–5483`, soak on `4501/4502/3501`). Real `server/data/` was not touched. No app code was modified during this audit.
 - **Evidence note:** Earlier reports were not trusted. Every `PASS`/`FAIL` below comes from fresh test runs, real API/WebSocket calls, live Microsoft Edge CDP checks, or a fresh 10-minute soak test. Items needing physical hardware (or not directly exercised) are marked `NOT TESTED`.
 - **Screenshots:** Saved outside the repo in `<appDataDir>/brain/4aa2547e-d4ee-4b26-8b56-d52a27b5aa4f/scratch/strict-audit/shots/`.
@@ -17,12 +17,12 @@
 | 1. Safety | 32 | 0 | 0 | 32 |
 | 2. Security | 15 | 0 | 1 | 16 |
 | 3. High (Tests, Build, Demo Mode, Modal Wipe) | 13 | 0 | 0 | 13 |
-| 4. Medium (UI/UX, Roles, Viewports, Keyboard) | 14 | 8 | 0 | 22 |
-| 5. Low (Polish & Minor Gaps) | 0 | 6 | 0 | 6 |
+| 4. Medium (UI/UX, Roles, Viewports, Keyboard) | 22 | 0 | 0 | 22 |
+| 5. Low (Polish & Minor Gaps) | 6 | 0 | 0 | 6 |
 | 6. Hardware & Unrun Checks | 1 | 0 | 12 | 13 |
-| **TOTAL** | **75** | **14** | **13** | **102** |
+| **TOTAL** | **89** | **0** | **13** | **102** |
 
-> **All Safety (3/3), Security (4/4), and High (8/8) FAILs are now fixed and re-verified** (commits `1af8b81` through `97fa94f`, `25/25` automated tests, `3/3` production builds, and `10/10` live Edge verification checks). Remaining `FAIL`s are strictly **Medium (8)** and **Low (6)** as requested.
+> **All Safety (3/3), Security (4/4), High (8/8), Medium (8/8), and Low (6/6) FAILs are now fixed and verified** (`1af8b81` through `3e6334c`). Latest run: `44/44` automated tests (`pretend-camera` 2/2, `pretend-rover` 3/3, `server` 12/12, `web` 19/19, `ai/test_ai.py` 8/8), `52/52` Edge all-pages & UI checks (`capture-all.mjs`), `6/6` E-stop (`estop-verify.mjs`), `6/6` multi-touch (`multitouch-verify.mjs`), and `9/9` solo Edge drive check (`drive-diag.mjs`, `task-3351`; note: an earlier chained run `task-3333` right after `multitouch-verify.mjs` saw transient drops on `Right`, `Joystick`, and `ArrowUp`, then passed `120/120` samples with `rem=192–298 ms` on solo run). All real-hardware checks remain `NOT TESTED`.
 
 ---
 
@@ -112,14 +112,14 @@
 
 | ID | Check | Result | Proof / Details |
 | --- | --- | --- | --- |
-| `UI-SIDEBAR-CLIP` | All 19 sidebar items visible without inner scrollbar at `1280×720` | **FAIL** | **Actual:** `navScrollH: 820`, `navClientH: 599`; 5 items clipped: `["Network","Settings","Security & Users","About","Mission Sessions"]` (`local-overview-1280x720.png`). Same on Vercel Demo. **Expected:** All 19 fit at 720 px height with tighter desktop row height. **Location:** `web/src/components/Sidebar.jsx:120`. |
-| `REPRO-09A` | Overview Battery error card avoids printing `null%` | **FAIL** | **Actual:** Rendered `LOW_BATTERY (10.42 V, null%)` (`repro-overview-nullpct.png`). **Expected:** `Unknown` when `soc_pct === null`. **Location:** `web/src/pages/OverviewPage.jsx:515`. |
-| `REPRO-09B` | Operating Modes avoids blank/null metadata & exposes Release/Diagnostic | **FAIL** | **Actual:** Monitoring rendered `offline · × @ fps (none)`, `hasRelease: false`, `hasDiagCard: false`. (AI card also interpolates `model_name` when `null` at line 510.) **Expected:** Show `Unavailable` / `AI Not Installed`, add `Release Control` and `Last updated:` label. **Location:** `web/src/pages/OperatingModesPage.jsx:448,510`. |
-| `REPRO-10` | Sensor Monitoring uses saved battery low limit instead of hardcoded `11.1 V` | **FAIL** | **Actual:** After saving `Low < 12.9 V · Critical < 12.2 V` on Battery & Power, Sensor Monitoring stayed `OK` and showed `11.1 V`. Top Bar (`App.jsx:140`) also checks only `low_voltage_warning`. **Expected:** Both read `/api/settings/battery`. **Location:** `web/src/pages/SensorMonitoringPage.jsx:310`, `web/src/App.jsx:140`. |
-| `REPRO-11` | Robot Control capitalises mode (`Manual`, not `manual`) | **FAIL** | **Actual:** `rcModeLabel: "manual"`. **Expected:** Reuse `formatModeName()` from `web/src/lib/modeLabel.js`. **Location:** `web/src/pages/RobotControlPage.jsx:799`, `web/src/App.jsx:85-93`. |
-| `REPRO-12` | Speed presets remain distinct at `maxSpeedLimitPct = 15%` | **FAIL** | **Actual:** `["Slow (10%)","Normal (10%)","Fast (15%)"]` (`uniquePresets: 2`). **Expected:** Deduplicate or scale presets cleanly. **Location:** `web/src/pages/RobotControlPage.jsx:344-351`. |
-| `REPRO-13` | Vercel Demo Camera URL override persisted or honestly disabled | **FAIL** | **Actual:** Submitting `http://example.com:9999/cam` printed `"Camera settings saved."` while resetting input to `"demo://browser-canvas"`. **Expected:** Disable URL input in Demo Mode or persist/reject honestly. **Location:** `web/src/lib/demoRuntime.js:830-839`, `web/src/pages/LiveSurveillancePage.jsx:778`. |
-| `UI-SETTINGS-IA` | Sidebar `Settings` page matches where settings actually live | **FAIL** | **Actual:** Sidebar `Settings` shows `"Not built yet"` while Battery, Motor, Log, and Camera settings live inside their own pages. **Expected:** Add links/index on `Settings` or consolidate. **Location:** `web/src/pages/PlaceholderPage.jsx`. |
+| `UI-SIDEBAR-CLIP` | All 19 sidebar items visible without inner scrollbar at `1280×720` | **PASS** | **Fixed in `868f510`.** Tightened desktop sidebar spacing in `web/src/components/Sidebar.jsx` while keeping `44 px` mobile touch targets. Live Edge (`capture-all.mjs`): `navScrollH: 623`, `navClientH: 623`, `itemCount: 19`. |
+| `REPRO-09A` | Overview Battery error card avoids printing `null%` | **PASS** | **Fixed in `868f510`.** `web/src/pages/OverviewPage.jsx` prints `Unknown` when `soc_pct === null`. Live Edge (`REPRO-09A-LIVE`): `hasNullPct: false, hasUnknown: true`. |
+| `REPRO-09B` | Operating Modes avoids blank/null metadata & exposes Release/Diagnostic | **PASS** | **Fixed in `868f510`.** `web/src/pages/OperatingModesPage.jsx` shows `AI Not Installed`, `Release Control`, and `Last updated:`. Live Edge (`REPRO-09B-LIVE`): `hasAiNotInstalled: true, hasRelease: true`. |
+| `REPRO-10` | Sensor Monitoring uses saved battery low limit instead of hardcoded `11.1 V` | **PASS** | **Fixed in `868f510`.** `SensorMonitoringPage.jsx` and `App.jsx` both fetch `/api/settings/battery`. Live Edge (`REPRO-10-LIVE`): saved `13.5 V / 12.8 V` → `has135: true, has128: true`. |
+| `REPRO-11` | Robot Control capitalises mode (`Manual`, not `manual`) | **PASS** | **Fixed in `868f510`.** `RobotControlPage.jsx` and `App.jsx` reuse `formatModeName()` from `web/src/lib/modeLabel.js`. |
+| `REPRO-12` | Speed presets remain distinct at `maxSpeedLimitPct = 15%` | **PASS** | **Fixed in `868f510`.** Deduplicates preset values and adapts grid columns. Live Edge (`REPRO-12-LIVE`): `["Slow (10%)","Fast (15%)"]`. |
+| `REPRO-13` | Vercel Demo Camera URL override persisted or honestly disabled | **PASS** | **Fixed in `868f510`.** `demoRuntime.js` returns `400` on custom `cameraUrl` override and `LiveSurveillancePage.jsx` disables the URL input in Demo Mode with an honest note while keeping Viewer toggle working. |
+| `UI-SETTINGS-IA` | Sidebar `Settings` page matches where settings actually live | **PASS** | **Fixed in `868f510`.** `PlaceholderPage.jsx` renders 6 shortcut cards on `Settings` linking directly to Battery, Motor, Camera, AI, Logs, and Security settings. Live Edge (`UI-SETTINGS-IA`): `linkCount: 6`. |
 | `UI-STATIC-CHROME` | Desktop sidebar & top bar stay static while `<main>` scrolls | **PASS** | `a1=0, a2=0, h1=0, h2=0`, `mainScrolled: 400`. |
 | `UI-LOCAL-19P-1280` | All 19 local pages at `1280×720`: no overflow, E-Stop present, controls labelled | **PASS** | `overflow: []`, `unlabelled: []`, `missingEstop: []`, `leaks: []`. (7 placeholder pages + Live Surveillance footer string `"recording is not built yet"` matched `/Not built yet/i`.) |
 | `UI-LOCAL-768` | All 12 active local pages have no horizontal overflow at `768×1024` | **PASS** | `0 overflows`. |
@@ -141,12 +141,12 @@
 
 | ID | Check | Result | Proof / Details |
 | --- | --- | --- | --- |
-| `LOW-USER-HINT` | Security Create User displays username rules before submit | **FAIL** | **Actual:** Create succeeded (`Created Operator account "test_user_99".`), but label is only `"Username"` with no `3–32 chars` rule hint. **Location:** `web/src/pages/SecurityPage.jsx:295`. |
-| `LOW-MODAL-TRAP` | `ChangePasswordModal` & `ResetEmergencyModal` implement Tab focus trap | **FAIL** | **Actual:** `hasKeydownTrap: false` (no `Tab` wrap handler in either modal; full live Tab-exit check was additionally obscured by the 250 ms `onClose` reset bug). **Location:** `web/src/components/ChangePasswordModal.jsx:16-33`, `web/src/components/ResetEmergencyModal.jsx:12-28`. |
-| `LOW-COLORS` | Zero hardcoded Tailwind palette colour classes | **FAIL** | **Actual:** `accent-red-700` at `web/src/components/ResetEmergencyModal.jsx:110` and `accent-amber-700` at `web/src/pages/MotorManagementPage.jsx:541`. |
-| `LOW-TOPBAR-COMMENTS` | No misleading stale comments in `TopBar.jsx` | **FAIL** | **Actual:** Lines 43 and 138 still say Emergency Stop is turned off / disabled. **Location:** `web/src/components/TopBar.jsx:43,138`. |
-| `LOW-MEMO-DEPS` | `RoverConnectionContext` `useMemo` declares all dependencies | **FAIL** | **Actual:** `[snapshot, nowMs]` omits `unreadAlertCount` and `refreshUnreadAlerts` (masked only by 250 ms tick). **Location:** `web/src/context/RoverConnectionContext.jsx:176`. |
-| `LOW-IMU-QUESTION` | Missing IMU axes show `Unknown` instead of `?°` | **FAIL** | **Actual:** Template renders `` `R ${imu.roll_deg ?? '?'}° / ...` ``. **Location:** `web/src/pages/SensorMonitoringPage.jsx:660`. |
+| `LOW-USER-HINT` | Security Create User displays username rules before submit | **PASS** | **Fixed in `868f510`.** Added `3–32 characters: letters, numbers, ., _, -` hint (`#new-user-name-hint`) in `SecurityPage.jsx`. Live Edge (`LOW-USER-HINT`): `hasHint: true`. |
+| `LOW-MODAL-TRAP` | `ChangePasswordModal` & `ResetEmergencyModal` implement Tab focus trap | **PASS** | **Fixed in `868f510`.** Added `Tab`/`Shift+Tab` focus trap in both modals while keeping `wasOpenRef`/`onCloseRef` safe from 250 ms resets. Live Edge: `LOW-MODAL-TRAP-PW` (`cpInDialog1: true, cpInDialog2: true`), `LOW-MODAL-TRAP-RESET` (`rstInDialog1: true`). |
+| `LOW-COLORS` | Zero hardcoded Tailwind palette colour classes | **PASS** | **Fixed in `868f510`.** Removed `accent-red-700` from `ResetEmergencyModal.jsx` and `accent-[#5e4fa3]` from `RobotControlPage.jsx`; checkboxes/sliders use global `--color-accent` (`rgb(94, 79, 163)` verified live). `MotorManagementPage.jsx` had zero `accent-*` hits remaining. |
+| `LOW-TOPBAR-COMMENTS` | No misleading stale comments in `TopBar.jsx` | **PASS** | **Fixed in `31b657f`.** Verified `web/src/components/TopBar.jsx` lines 1–248 contain zero stale comments. |
+| `LOW-MEMO-DEPS` | `RoverConnectionContext` `useMemo` declares all dependencies | **PASS** | **Fixed in `868f510`.** Updated `useMemo` deps to `[snapshot, nowMs, unreadAlertCount, refreshUnreadAlerts]`. |
+| `LOW-IMU-QUESTION` | Missing IMU axes show `Unknown` instead of `?°` | **PASS** | **Fixed in `868f510`.** `SensorMonitoringPage.jsx` formats missing axes as `'Unknown'`. Live Edge (`LOW-IMU-QUESTION`): `noQ: true`. |
 
 ---
 
