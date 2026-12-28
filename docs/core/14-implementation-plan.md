@@ -26,14 +26,20 @@ Status of the build phases in this repository (`sentrix 2`). Note that the brief
 | Phase 16 | Logs & History (SQLite UTC, filters, search, formula-safe CSV, retention) | Built (`Simulated` row badges in `891fc26`) |
 | Fixes + Strict Verification | `npm test` suite, strict Edge `/sim/status` pass (`16/16`), updated `VERIFY_REPORT.md` | Built (`2f81fa0`, `ca0f712`) |
 | Phase 17 | Live Surveillance (`pretend-camera/` MJPEG, `server/src/cameraProxy.js`, `LiveSurveillancePage.jsx`, RBAC, Viewer toggle, Operator/Admin snapshots, crash isolation; no recording or AI) | Built (recording waits for final camera choice) |
+| Phase 18 | AI Intelligence (`ai/webcam_server.py`, `ai/detector.py`, offline `yolo26n.pt`, isolated ingest token, `AiIntelligencePage.jsx`, detection history & snapshots) | Built (`accuracy: Not measured`) |
+| Phase 19 | Mission Sessions (`server/src/missions.js`, `MissionSessionsPage.jsx`, single mission, pause/end stop + standby, restart `interrupted`, 5 s readings, CSV export) | Built |
+| Phase 20 | Analytics & Reports (`server/src/analytics.js`, `AnalyticsReportsPage.jsx`, stored-data-only charts, simulated/real separation, daily/weekly views, print/PDF, Viewer no-export) | Built |
+| Phase 21 | Device Management (`server/src/devices.js`, `DeviceManagementPage.jsx`, 6 parts, `Not confirmed`, live simulated updates, Admin CRUD, manual firmware history) | Built |
+| Design Rollout + Audit Fixes | `docs/DESIGN.md` applied across shell, Login, modals, and all 19 pages; multi-touch `pointerdown` E-stop/Stop; all 8 Medium & 6 Low audit items fixed (`89 PASS / 0 FAIL / 13 NOT TESTED`) | Built |
+| Phase 22 | Map & Navigation (`web/src/lib/geo.js`, `MapNavigationPage.jsx`, `wsManager.js` `gpsTrail`, offline SVG coordinate plot, `Simulated` warning, local-only reference markers, distinct stale/no-fix/unavailable/unknown states) | Built (real GPS hardware `TBD`) |
 
 ## Remaining Phases (`Planned` / `TBD`)
 
 | Next Work | Depends On | Status |
 | --- | --- | --- |
-| Remaining 7 UI pages (`AI Intelligence`, `Map & Navigation`, `Analytics & Reports`, `Device Management`, `Settings`, `About`, `Mission Sessions`) | Hardware choices / user approval (Phase 18+ not started) | Planned |
+| Remaining 2 placeholder pages (`Settings` global preferences beyond the 6-link hub, and `About` team/build details) | User approval / team info | Planned |
 | Video recording | Final camera choice (`TBD`) | Planned (`TBD`) |
 | Real ESP32 firmware (`firmware/`) | Parts finalized in [parts-list.md](../parts-list.md) | Planned (`TBD`) |
-| Real camera stream & AI service (`ai/`) | Camera & AI computer chosen | Planned (`TBD`) |
+| Real GPS receiver, encoders, current sensor & assembled rover | Hardware selected and wired | Planned (`TBD`) |
 | Hardware-in-the-loop safety testing | Assembled rover + physical E-stop | Planned (`TBD`) |
-| TLS/WSS + demo network hardening | Deployment target decided | Planned (`TBD`) |
+| TLS/WSS + deployment hardening | Deployment target decided | Planned (`TBD`) |

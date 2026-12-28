@@ -32,6 +32,7 @@ const SecurityPage = lazy(() => import('./pages/SecurityPage').then((m) => ({ de
 const MissionSessionsPage = lazy(() => import('./pages/MissionSessionsPage').then((m) => ({ default: m.MissionSessionsPage })));
 const AnalyticsReportsPage = lazy(() => import('./pages/AnalyticsReportsPage').then((m) => ({ default: m.AnalyticsReportsPage })));
 const DeviceManagementPage = lazy(() => import('./pages/DeviceManagementPage').then((m) => ({ default: m.DeviceManagementPage })));
+const MapNavigationPage = lazy(() => import('./pages/MapNavigationPage').then((m) => ({ default: m.MapNavigationPage })));
 
 function readPageIdFromHash() {
   const raw = window.location.hash.replace(/^#\/?/, '').trim();
@@ -243,6 +244,8 @@ function AuthenticatedShell() {
             <AnalyticsReportsPage page={activePage} headingRef={headingRef} />
           ) : activePage.id === 'device-management' ? (
             <DeviceManagementPage page={activePage} headingRef={headingRef} />
+          ) : activePage.id === 'map-navigation' ? (
+            <MapNavigationPage page={activePage} headingRef={headingRef} />
           ) : (
             <PlaceholderPage
               page={activePage}

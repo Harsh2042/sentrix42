@@ -406,3 +406,48 @@ test('Emergency Stop and Stop buttons act immediately on pointerdown while Reset
   assert.doesNotMatch(rst, /onPointerDown/);
   assert.match(rst, /disabled=\{!confirmed \|\| submitting\}/);
 });
+
+test('MapNavigationPage is wired in App.jsx, validates GPS strictly, uses no external tiles, and labels Simulated', async () => {
+  const geo = await import('../src/lib/geo.js');
+  assert.equal(geo.isValidCoordinate(28.6139, 77.209), true);
+  assert.equal(geo.isValidCoordinate(91, 77), false);
+  assert.equal(geo.isValidCoordinate(28, -181), false);
+  assert.equal(geo.isValidCoordinate(NaN, 0), false);
+  assert.equal(geo.hasValidGpsFix({ fix_type: 'none', lat_deg: 28.6, lon_deg: 77.2 }), false);
+  assert.equal(geo.hasValidGpsFix({ fix_type: '3d', lat_deg: null, lon_deg: 77.2 }), false);
+  assert.equal(geo.hasValidGpsFix({ fix_type: '3d', lat_deg: 28.6139, lon_deg: 77.209 }), true);
+  assert.equal(geo.hdopQualityLabel(0.8), 'Excellent');
+  assert.equal(geo.hdopQualityLabel(1.5), 'Good');
+  assert.equal(geo.hdopQualityLabel(3.2), 'Moderate');
+  assert.equal(geo.hdopQualityLabel(8), 'Fair');
+  assert.equal(geo.hdopQualityLabel(12), 'Poor');
+  assert.equal(geo.hdopQualityLabel(null), 'Unknown');
+  assert.equal(geo.compassDirection(0), 'N');
+  assert.equal(geo.compassDirection(142), 'SE');
+  assert.equal(geo.compassDirection(270), 'W');
+  assert.equal(geo.compassDirection(null), 'Unknown');
+  assert.equal(geo.formatFixType('3d'), '3D Fix');
+  assert.equal(geo.formatFixType('none'), 'No Fix');
+  const dist = geo.haversineMeters(28.6139, 77.209, 28.6149, 77.209);
+  assert.ok(dist > 105 && dist < 118, `expected ~111m, got ${dist}`);
+  const proj = geo.projectToMeters(28.6149, 77.209, 28.6139, 77.209);
+  assert.ok(proj.y > 105 && proj.y < 118 && Math.abs(proj.x) < 0.01);
+  assert.equal(geo.shouldAppendGpsPoint(null, 28.6, 77.2, 1000), true);
+  assert.equal(geo.shouldAppendGpsPoint({ t: 1000, lat: 28.6139, lon: 77.209 }, 28.6139, 77.209, 2000), false);
+  assert.equal(geo.shouldAppendGpsPoint({ t: 1000, lat: 28.6139, lon: 77.209 }, 28.6139, 77.209, 12000), true);
+  assert.equal(geo.shouldAppendGpsPoint({ t: 1000, lat: 28.6139, lon: 77.209 }, 28.6140, 77.209, 2000), true);
+
+  const app = fs.readFileSync(new URL('../src/App.jsx', import.meta.url), 'utf8');
+  const mp = fs.readFileSync(new URL('../src/pages/MapNavigationPage.jsx', import.meta.url), 'utf8');
+  const wm = fs.readFileSync(new URL('../src/lib/wsManager.js', import.meta.url), 'utf8');
+
+  assert.match(app, /MapNavigationPage/);
+  assert.match(app, /activePage\.id === 'map-navigation'/);
+  assert.match(wm, /gpsTrail:/);
+  assert.match(wm, /clearGpsTrail\(\)/);
+  assert.match(mp, /Simulated position — not a real GPS location/);
+  assert.match(mp, /future features and are turned off/);
+  assert.match(mp, /no external map tiles/);
+  assert.match(mp, /Last updated/i);
+  assert.doesNotMatch(mp, /https?:\/\//);
+});

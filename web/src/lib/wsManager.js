@@ -6,6 +6,7 @@ import {
   STREAM_STALE_AFTER_MS,
   TELEMETRY_INTERVAL_MS,
 } from './telemetryRates.js';
+import { hasValidGpsFix, shouldAppendGpsPoint } from './geo.js';
 
 const PROTOCOL_VERSION = '1.0';
 const MAX_MESSAGE_BYTES = 4096;
@@ -71,6 +72,7 @@ function createEmptyHistory() {
     motors: [], // { t, leftDuty, rightDuty, leftRpm, rightRpm }
     connection: [], // { t, rssi, rtt }
     irEvents: [], // newest first, max 25 transitions
+    gpsTrail: [], // { t, lat, lon, alt, heading, speed, fixType, hdop, satellites }
   };
 }
 
@@ -228,6 +230,15 @@ class RoverWsManager {
   resetBatterySession() {
     this.updateState({
       batterySession: createEmptyBatterySession(),
+    });
+  }
+
+  clearGpsTrail() {
+    this.updateState({
+      history: {
+        ...this.state.history,
+        gpsTrail: [],
+      },
     });
   }
 
@@ -990,9 +1001,32 @@ class RoverWsManager {
           });
           const tempRefreshed = refreshedKeys.includes('temperature');
           const ultraRefreshed = refreshedKeys.includes('ultrasonic');
+          const gpsRefreshed = refreshedKeys.includes('gps');
           extraPatch.sensorSubUpdatedAt = nextSubAt;
           extraPatch.sensorSubMsgTs = nextSubMsgTs;
           extraPatch.sensorSubMissing = nextSubMissing;
+
+          let nextGpsTrail = this.state.history.gpsTrail;
+          const gps = msg.payload?.gps;
+          if (gpsRefreshed && hasValidGpsFix(gps)) {
+            const prevGps = nextGpsTrail[nextGpsTrail.length - 1] || null;
+            if (shouldAppendGpsPoint(prevGps, gps.lat_deg, gps.lon_deg, receivedAt)) {
+              nextGpsTrail = [
+                ...nextGpsTrail,
+                {
+                  t: receivedAt,
+                  lat: gps.lat_deg,
+                  lon: gps.lon_deg,
+                  alt: typeof gps.alt_m === 'number' && Number.isFinite(gps.alt_m) ? gps.alt_m : null,
+                  heading: typeof gps.heading_deg === 'number' && Number.isFinite(gps.heading_deg) ? gps.heading_deg : null,
+                  speed: typeof gps.speed_mps === 'number' && Number.isFinite(gps.speed_mps) ? gps.speed_mps : null,
+                  fixType: gps.fix_type,
+                  hdop: typeof gps.hdop === 'number' && Number.isFinite(gps.hdop) ? gps.hdop : null,
+                  satellites: typeof gps.satellites === 'number' && Number.isFinite(gps.satellites) ? gps.satellites : null,
+                },
+              ].slice(-MAX_HISTORY_POINTS);
+            }
+          }
 
           nextHistory = {
             ...this.state.history,
@@ -1010,6 +1044,7 @@ class RoverWsManager {
                 ? [...this.state.history.temperature, { t: receivedAt, value: envTemp }].slice(-MAX_HISTORY_POINTS)
                 : this.state.history.temperature,
             irEvents: nextIrEvents,
+            gpsTrail: nextGpsTrail,
           };
         } else if (streamName === 'network' && msg.source === 'rover') {
           const rssi = msg.payload?.rssi_dbm;

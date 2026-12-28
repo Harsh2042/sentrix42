@@ -334,14 +334,26 @@
 
 ---
 
+## Phase 22 — Map & Navigation
+
+| Check | Result | Proof |
+| --- | --- | --- |
+| Coordinate validation, `hasValidGpsFix`, HDOP quality labels, compass heading, local-meter projection, haversine distance, and trail deduplication | PASS | `web/src/lib/geo.js` + `web/test/smoke.test.js` (`20/20 PASS`, `task-3423`). |
+| Offline SVG coordinate plot (no external map tiles/CDNs), heading arrow, `Simulated` badge & explicit non-live notice, and no autonomous-driving promise | PASS | Edge `verify-map.mjs` (`task-3428`): `MAP-LIVE-SIM` (`badge="Simulated Fix"`, `hasSvg=true`, `hasNotice=true`), `MAP-NO-CDN-ERRORS` (`extReqs=[]`, `consoleErrs=[]`), `map-1280.png`. |
+| Markers & waypoints allowed only on valid fresh fix, persisted locally per simulated/real key, and read-only for `Viewer` | PASS | Edge `verify-map.mjs`: `MAP-MARKER-PERSIST` (`hasGateCheck=true`), `MAP-VIEWER-READONLY` (`hasForm=false`, `estopDisabled=false`). |
+| Stopping GPS marks badge `Stale` (> 3 s) and disables `Add Marker`; `360 px` mobile layout fits with `>= 44 px` buttons | PASS | Edge `verify-map.mjs`: `MAP-GPS-STALE` (`badge="Stale"`, `addDisabled=true`, `map-stale-1280.png`), `MAP-360` (`sw=360, cw=360, tooSmall=[]`, `map-360.png`). |
+| Real GPS hardware fix, accuracy, and outdoor movement trail | NOT TESTED | No physical GPS hardware connected. |
+
+---
+
 ## Summary Totals
 
-Totals are counted strictly from every table row in **First Check**, **Phases 1–21**, **Telemetry Cadence**, and **Design System Rollout** (verified programmatically via regex; excludes *Required Documents*):
+Totals are counted strictly from every table row in **First Check**, **Phases 1–22**, **Telemetry Cadence**, and **Design System Rollout** (verified programmatically via regex; excludes *Required Documents*):
 
-- **PASS:** 83
+- **PASS:** 87
 - **FAIL:** 3 *(0 safety/code bugs: historical pre-Git history + superseded `PROTOCOL.md`/`PARTS.md` names)*
-- **NOT TESTED:** 60 *(15 real-hardware checks + 45 UI sub-items/earlier checks not re-run)*
-- **Total checks:** 146
+- **NOT TESTED:** 61 *(16 real-hardware checks + 45 UI sub-items/earlier checks not re-run)*
+- **Total checks:** 151
 
 ### Remaining 3 FAIL Rows
 

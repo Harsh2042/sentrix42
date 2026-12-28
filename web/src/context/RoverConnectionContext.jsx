@@ -170,6 +170,7 @@ export function RoverConnectionProvider({ children }) {
       resetEstop: (confirm, reason) => wsManager.resetEstop(confirm, reason),
       clearResetNotice: () => wsManager.clearResetNotice(),
       resetBatterySession: () => wsManager.resetBatterySession(),
+      clearGpsTrail: () => wsManager.clearGpsTrail(),
     };
   }, [snapshot, nowMs, unreadAlertCount, refreshUnreadAlerts]);
 
