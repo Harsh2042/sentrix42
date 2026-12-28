@@ -74,13 +74,11 @@ export function extractRoverAnalyticsFields(getLatestTelemetry, getRoverRttMs) {
       usSensor && usSensor.valid !== false && typeof usSensor.distance_m === 'number' && Number.isFinite(usSensor.distance_m)
         ? Number((usSensor.distance_m * 100).toFixed(1))
         : null,
-    temperatureC: finiteOrNull(sen?.environment?.temp_c) ?? finiteOrNull(sen?.temp_c),
+    temperatureC: finiteOrNull(sen?.environment?.temp_c),
     motorLeftDutyPct: finiteOrNull(leftCh?.duty_pct),
     motorRightDutyPct: finiteOrNull(rightCh?.duty_pct),
     rttMs: finiteOrNull(getRoverRttMs?.()) ?? finiteOrNull(net?.rtt_ms),
-    uptimeS:
-      finiteOrNull(sys?.uptime_s) ??
-      (finiteOrNull(sys?.uptime_ms) !== null ? Number((sys.uptime_ms / 1000).toFixed(1)) : null),
+    uptimeS: finiteOrNull(sys?.uptime_ms) !== null ? Number((sys.uptime_ms / 1000).toFixed(1)) : null,
     linkState: net?.link_state ?? null,
   };
 }

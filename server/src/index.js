@@ -142,6 +142,7 @@ missionService = createMissionService({
   },
   getEmergencyLatched: () => getEmergencyState().estopLatched,
   getRoverLinkState: () => roverLinkState,
+  getRoverRttMs: () => roverLastRttMs,
   haltRoverAndSetStandby,
 });
 

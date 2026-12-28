@@ -118,6 +118,7 @@ export function createMissionService({
   getLatestTelemetry,
   getEmergencyLatched,
   getRoverLinkState,
+  getRoverRttMs,
   haltRoverAndSetStandby,
 }) {
   let samplerTimer = null;
@@ -201,7 +202,7 @@ export function createMissionService({
         : (sys?.estop_latched === true ? 1 : sys?.estop_latched === false ? 0 : null);
     const linkState = typeof getRoverLinkState === 'function' ? getRoverLinkState() : (net?.link_state ?? null);
 
-    // Extract canonical docs/messages.md schema fields (never invent 0 for missing/invalid data).
+    // Extract canonical docs/messages.md schema fields only (never invent 0 for missing/invalid data).
     const channels = Array.isArray(mot?.channels) ? mot.channels : [];
     const leftCh = channels.find((c) => c?.id === 'left') || null;
     const rightCh = channels.find((c) => c?.id === 'right') || null;
@@ -211,18 +212,14 @@ export function createMissionService({
     const ultrasonicCm =
       usSensor && usSensor.valid !== false && typeof usSensor.distance_m === 'number' && Number.isFinite(usSensor.distance_m)
         ? Number((usSensor.distance_m * 100).toFixed(1))
-        : finiteOrNull(sen?.ultrasonic_cm);
+        : null;
     const irTriggered =
       irSensor && irSensor.valid !== false && typeof irSensor.distance_m === 'number' && Number.isFinite(irSensor.distance_m)
         ? (irSensor.distance_m === 0 ? 1 : 0)
-        : typeof sen?.ir_triggered === 'boolean'
-          ? (sen.ir_triggered ? 1 : 0)
-          : null;
-    const tempC = finiteOrNull(sen?.environment?.temp_c) ?? finiteOrNull(sen?.temp_c);
-    const rttMs = finiteOrNull(net?.rtt_ms);
-    const uptimeS =
-      finiteOrNull(sys?.uptime_s) ??
-      (finiteOrNull(sys?.uptime_ms) !== null ? Number((sys.uptime_ms / 1000).toFixed(1)) : null);
+        : null;
+    const tempC = finiteOrNull(sen?.environment?.temp_c);
+    const rttMs = finiteOrNull(getRoverRttMs?.()) ?? finiteOrNull(net?.rtt_ms);
+    const uptimeS = finiteOrNull(sys?.uptime_ms) !== null ? Number((sys.uptime_ms / 1000).toFixed(1)) : null;
 
     // Store null for any missing/unavailable reading — never invent 0.
     db()
@@ -245,11 +242,11 @@ export function createMissionService({
         finiteOrNull(bat?.voltage_v),
         finiteOrNull(bat?.soc_pct),
         finiteOrNull(bat?.current_a),
-        finiteOrNull(leftCh?.duty_pct) ?? finiteOrNull(mot?.left_duty_pct),
-        finiteOrNull(rightCh?.duty_pct) ?? finiteOrNull(mot?.right_duty_pct),
-        mot?.commanded_direction ?? mot?.direction ?? null,
-        finiteOrNull(leftCh?.rpm) ?? finiteOrNull(mot?.left_rpm),
-        finiteOrNull(rightCh?.rpm) ?? finiteOrNull(mot?.right_rpm),
+        finiteOrNull(leftCh?.duty_pct),
+        finiteOrNull(rightCh?.duty_pct),
+        mot?.commanded_direction ?? null,
+        finiteOrNull(leftCh?.rpm),
+        finiteOrNull(rightCh?.rpm),
         ultrasonicCm,
         irTriggered,
         tempC,
