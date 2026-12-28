@@ -1,50 +1,58 @@
 @import "tailwindcss";
 
 /*
- * Placeholder theme tokens for Phase 3 layout.
- * Replace colours and fonts here once AGENTS.md is provided.
- * All foreground/background pairs are chosen for WCAG AA (>= 4.5:1) contrast.
+ * Sentrix 2 design tokens — local fonts (Archivo + IBM Plex Sans) and warm high-contrast palette.
+ * Palette rules:
+ * - Background #FBF8F1, text #171310
+ * - Primary button #5E4FA3 with white text (#FFFFFF)
+ * - Soft accents #B3A1E8 and #F2C6D2 (dark #171310 text ONLY — never white text)
+ * - Red reserved strictly for Emergency Stop and error/danger states
  */
 @theme {
-  --font-sans: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  --font-display: "Archivo", "IBM Plex Sans", system-ui, -apple-system, sans-serif;
+  --font-sans: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 
-  --color-canvas: #f1f5f9;
+  --color-canvas: #fbf8f1;
   --color-surface: #ffffff;
-  --color-surface-subtle: #f8fafc;
-  --color-border: #cbd5e1;
-  --color-border-strong: #64748b;
+  --color-surface-subtle: #f4efe3;
+  --color-border: #ddd5c5;
+  --color-border-strong: #6c6256;
 
-  --color-ink: #0f172a;
-  --color-ink-muted: #475569;
+  --color-ink: #171310;
+  --color-ink-muted: #574e45;
 
-  --color-sidebar: #0f172a;
-  --color-sidebar-hover: #1e293b;
-  --color-sidebar-border: #334155;
-  --color-sidebar-ink: #f1f5f9;
-  --color-sidebar-muted: #94a3b8;
-  --color-sidebar-active: #1d4ed8;
-  --color-sidebar-focus: #93c5fd;
+  --color-sidebar: #171310;
+  --color-sidebar-hover: #27211c;
+  --color-sidebar-border: #3a3129;
+  --color-sidebar-ink: #fbf8f1;
+  --color-sidebar-muted: #b8aea2;
+  --color-sidebar-active: #5e4fa3;
+  --color-sidebar-focus: #b3a1e8;
 
-  --color-accent: #1d4ed8;
-  --color-accent-hover: #1e40af;
-  --color-focus: #2563eb;
+  --color-accent: #5e4fa3;
+  --color-accent-hover: #4b3d87;
+  --color-soft-lavender: #b3a1e8;
+  --color-soft-lavender-tint: #f1ecfb;
+  --color-soft-blush: #f2c6d2;
+  --color-soft-blush-tint: #fbf0f3;
+  --color-focus: #5e4fa3;
 
-  --color-loading-bg: #eff6ff;
-  --color-loading-border: #2563eb;
-  --color-loading-ink: #1e3a8a;
+  --color-loading-bg: #f1ecfb;
+  --color-loading-border: #5e4fa3;
+  --color-loading-ink: #2f255c;
 
-  --color-empty-bg: #f8fafc;
-  --color-empty-border: #94a3b8;
-  --color-empty-ink: #334155;
+  --color-empty-bg: #f4efe3;
+  --color-empty-border: #8d8274;
+  --color-empty-ink: #383029;
 
-  --color-unavailable-bg: #f1f5f9;
-  --color-unavailable-border: #64748b;
-  --color-unavailable-ink: #334155;
+  --color-unavailable-bg: #efeae0;
+  --color-unavailable-border: #6c6256;
+  --color-unavailable-ink: #383029;
 
-  --color-stale-bg: #fffbeb;
-  --color-stale-border: #b45309;
-  --color-stale-ink: #78350f;
+  --color-stale-bg: #fdf3dc;
+  --color-stale-border: #9a5800;
+  --color-stale-ink: #5c3400;
 
   --color-error-bg: #fef2f2;
   --color-error-border: #b91c1c;
@@ -54,50 +62,50 @@
   --color-estop-disabled-border: #b91c1c;
   --color-estop-disabled-ink: #7f1d1d;
 
-  /* Foreground on solid buttons/badges and translucent scrim */
+  /* Foreground on solid primary/danger buttons and translucent scrim */
   --color-on-solid: #ffffff;
-  --color-scrim-soft: rgb(0 0 0 / 0.15);
+  --color-scrim-soft: rgb(23 19 16 / 0.16);
 
-  /* Safety, emergency stop, and critical severity */
-  --color-danger-bg-soft: oklch(97.1% 0.013 17.38);
-  --color-danger-bg-pinned: oklch(93.6% 0.032 17.717);
-  --color-danger-solid: oklch(50.5% 0.213 27.518);
-  --color-danger-solid-hover: oklch(44.4% 0.177 26.899);
-  --color-danger-solid-active: oklch(39.6% 0.141 25.723);
-  --color-danger-border-strong: oklch(25.8% 0.092 26.042);
-  --color-danger-ink-strong: oklch(39.6% 0.141 25.723);
-  --color-danger-ink-deep: oklch(25.8% 0.092 26.042);
+  /* Red ONLY for Emergency Stop, danger, and critical severity */
+  --color-danger-bg-soft: #fef2f2;
+  --color-danger-bg-pinned: #fee2e2;
+  --color-danger-solid: #b91c1c;
+  --color-danger-solid-hover: #991b1b;
+  --color-danger-solid-active: #7f1d1d;
+  --color-danger-border-strong: #450a0a;
+  --color-danger-ink-strong: #7f1d1d;
+  --color-danger-ink-deep: #450a0a;
 
-  /* Warning, notice, and manual-action highlights */
-  --color-warning-bg-soft: oklch(96.2% 0.059 95.617);
-  --color-warning-bg-hover: oklch(92.4% 0.12 95.746);
-  --color-warning-border-strong: oklch(41.4% 0.112 45.904);
-  --color-warning-ink-strong: oklch(27.9% 0.077 45.635);
+  /* Warm amber for non-fatal warnings and manual hold/stop */
+  --color-warning-bg-soft: #fdf3dc;
+  --color-warning-bg-hover: #f9e3b2;
+  --color-warning-border-strong: #784200;
+  --color-warning-ink-strong: #4d2900;
 
   /* Info hover and dashed unavailable accents */
-  --color-info-bg-hover: oklch(93.2% 0.032 255.585);
-  --color-info-border-dashed: oklch(70.7% 0.165 254.624);
+  --color-info-bg-hover: #e8e1f8;
+  --color-info-border-dashed: #8b79cc;
 
-  /* Neutral sensor and subsystem health states */
-  --color-status-muted-bg-50: oklch(98.4% 0.003 247.858);
-  --color-status-muted-bg-100: oklch(96.8% 0.007 247.896);
-  --color-status-muted-bg-200: oklch(92.9% 0.013 255.508);
-  --color-status-muted-border-400: oklch(70.4% 0.04 256.788);
-  --color-status-muted-border-500: oklch(55.4% 0.046 257.417);
-  --color-status-muted-border-600: oklch(44.6% 0.043 257.281);
-  --color-status-muted-border-800: oklch(27.9% 0.041 260.031);
-  --color-status-muted-ink-700: oklch(37.2% 0.044 257.287);
-  --color-status-muted-ink-800: oklch(27.9% 0.041 260.031);
-  --color-status-muted-ink-900: oklch(20.8% 0.042 265.755);
+  /* Warm neutral sensor and subsystem health states */
+  --color-status-muted-bg-50: #faf7f0;
+  --color-status-muted-bg-100: #f4efe3;
+  --color-status-muted-bg-200: #e7dfd0;
+  --color-status-muted-border-400: #a69b8d;
+  --color-status-muted-border-500: #7f7467;
+  --color-status-muted-border-600: #635a4f;
+  --color-status-muted-border-800: #3c342d;
+  --color-status-muted-ink-700: #463d35;
+  --color-status-muted-ink-800: #2d2620;
+  --color-status-muted-ink-900: #171310;
 
-  /* Chart series and gridlines */
-  --color-chart-grid: #cbd5e1;
-  --color-chart-stale: #b45309;
-  --color-chart-1: #1d4ed8;
+  /* Chart series and gridlines (red intentionally excluded) */
+  --color-chart-grid: #ddd5c5;
+  --color-chart-stale: #9a5800;
+  --color-chart-1: #5e4fa3;
   --color-chart-2: #0f766e;
-  --color-chart-3: #4338ca;
-  --color-chart-4: #c2410c;
-  --color-chart-5: #7c3aed;
+  --color-chart-3: #836cc9;
+  --color-chart-4: #b45309;
+  --color-chart-5: #a85570;
 }
 
 @layer base {
@@ -110,6 +118,20 @@
     -webkit-font-smoothing: antialiased;
   }
 
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-display);
+  }
+
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+  select,
+  textarea {
+    border-color: var(--color-border-strong);
+    color: var(--color-ink);
+    background-color: var(--color-surface);
+  }
+
   /* High-visibility keyboard focus indicator across all controls */
   :focus-visible {
     outline: 3px solid var(--color-focus);
@@ -120,6 +142,52 @@
     outline: 3px solid var(--color-sidebar-focus);
     outline-offset: 2px;
   }
+}
+
+/* Unified surface, button, pill, and form styles */
+.sx-card {
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: 0.75rem;
+  box-shadow: 0 1px 2px rgb(23 19 16 / 0.04);
+}
+
+.sx-btn-primary {
+  background-color: var(--color-accent);
+  color: var(--color-on-solid);
+  border: 1px solid transparent;
+  border-radius: 0.5rem;
+  font-weight: 600;
+  transition: background-color 150ms ease;
+}
+
+.sx-btn-primary:hover:not(:disabled) {
+  background-color: var(--color-accent-hover);
+}
+
+.sx-btn-secondary {
+  background-color: var(--color-surface);
+  color: var(--color-ink);
+  border: 1px solid var(--color-border-strong);
+  border-radius: 0.5rem;
+  font-weight: 600;
+  transition: background-color 150ms ease, border-color 150ms ease;
+}
+
+.sx-btn-secondary:hover:not(:disabled) {
+  background-color: var(--color-surface-subtle);
+}
+
+.sx-badge-lavender {
+  background-color: var(--color-soft-lavender);
+  color: var(--color-ink);
+  border: 1px solid var(--color-accent);
+}
+
+.sx-badge-blush {
+  background-color: var(--color-soft-blush);
+  color: var(--color-ink);
+  border: 1px solid #c98699;
 }
 
 .skip-link {
@@ -155,7 +223,7 @@
     min-height: 0 !important;
     overflow: visible !important;
     background: #ffffff !important;
-    color: #0f172a !important;
+    color: #171310 !important;
   }
 
   div.lg\:h-screen,

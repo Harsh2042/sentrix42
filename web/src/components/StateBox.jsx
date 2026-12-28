@@ -96,11 +96,11 @@ export function StateBox({
       aria-live={config.role === 'alert' ? 'assertive' : 'polite'}
       aria-busy={config.ariaBusy || undefined}
       aria-label={`${config.label}: ${resolvedTitle}`}
-      className={`rounded-lg border-2 ${compact ? 'p-4' : 'p-6'} ${config.containerClass} ${className}`}
+      className={`rounded-xl border ${compact ? 'p-4' : 'p-6'} ${config.containerClass} ${className}`}
     >
       <div className="flex items-start gap-3">
         <div
-          className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-md border border-current/25 bg-surface"
+          className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-current/25 bg-surface"
           aria-hidden="true"
         >
           <Icon
@@ -111,7 +111,7 @@ export function StateBox({
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
             <span
-              className={`inline-flex items-center rounded border px-2 py-0.5 text-xs font-semibold uppercase tracking-wide ${config.badgeClass}`}
+              className={`inline-flex items-center rounded-md border px-2 py-0.5 text-xs font-semibold uppercase tracking-wide ${config.badgeClass}`}
             >
               {config.label}
             </span>
@@ -137,7 +137,7 @@ export function StateBox({
               <button
                 type="button"
                 onClick={onAction}
-                className="inline-flex min-h-9 items-center rounded-md border border-current bg-surface px-3 py-1.5 text-sm font-semibold text-current transition-colors hover:bg-surface-subtle cursor-pointer"
+                className="inline-flex min-h-11 items-center rounded-lg border border-current bg-surface px-4 py-2 text-sm font-semibold text-current transition-colors hover:bg-surface-subtle cursor-pointer"
               >
                 {actionLabel}
               </button>
