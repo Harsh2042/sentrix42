@@ -111,12 +111,12 @@ export const TopBar = memo(function TopBar({
 
   return (
     <header
-      className="sticky top-0 z-30 border-b border-border bg-surface"
+      className="sticky top-0 z-30 border-b border-border bg-surface pt-[env(safe-area-inset-top)]"
       aria-label="Robot status bar"
     >
-      <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-2 xl:flex-nowrap">
+      <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1.5 px-3 py-1.5 sm:px-4 sm:py-2 xl:flex-nowrap xl:gap-2">
         {/* Left: mobile menu button + robot name */}
-        <div className="flex min-w-0 shrink-0 items-center gap-2">
+        <div className="order-1 flex min-w-0 shrink-0 items-center gap-2">
           <button
             ref={mobileTriggerRef}
             type="button"
@@ -135,69 +135,70 @@ export const TopBar = memo(function TopBar({
                 {robotName}
               </p>
               {isSimulated && (
-                <span className="sx-badge-lavender inline-flex shrink-0 items-center px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wide">
-                  Simulated
+                <span className="sx-badge-lavender inline-flex shrink-0 items-center px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide sm:px-2 sm:text-[11px]">
+                  <span className="sm:hidden">Sim</span>
+                  <span className="hidden sm:inline">Simulated</span>
                 </span>
               )}
             </div>
-            <p className="whitespace-nowrap text-[12px] text-ink-muted">
+            <p className="whitespace-nowrap text-[11px] leading-tight text-ink-muted sm:text-[12px]">
               ID: <span className="font-medium text-ink">{robotId}</span>
             </p>
           </div>
         </div>
 
-        {/* Center: round status badges */}
+        {/* Center: compact scrollable status strip on phones, wrapping on tablet, inline on desktop */}
         <div
-          className="order-3 flex w-full min-w-0 flex-wrap items-center gap-1.5 xl:order-2 xl:w-auto xl:flex-nowrap"
+          className="no-scrollbar order-4 flex w-full min-w-0 flex-nowrap items-center gap-1.5 overflow-x-auto pb-0.5 sm:order-3 sm:flex-wrap sm:overflow-visible sm:pb-0 xl:order-2 xl:w-auto xl:flex-nowrap"
           aria-label="Live status readings"
         >
           <StatusChip
             icon={conn.icon}
             label="Link"
             value={conn.label}
-            toneClass={conn.tone}
+            toneClass={`${conn.tone} shrink-0`}
             spin={Boolean(conn.spin)}
           />
           <StatusChip
             icon={SlidersHorizontal}
             label="Mode"
             value={mode}
-            toneClass={
+            toneClass={`shrink-0 ${
               emergencyLatched
                 ? 'border border-danger-solid bg-danger-solid text-on-solid rounded-full'
                 : 'border border-soft-purple-border bg-soft-purple text-ink rounded-full'
-            }
+            }`}
           />
           <StatusChip
             icon={batteryWarning ? BatteryWarning : Battery}
             label="Battery"
             value={battery}
-            toneClass={
+            toneClass={`shrink-0 ${
               batteryWarning
                 ? 'sx-badge-stale'
                 : 'border border-border bg-canvas text-ink rounded-full'
-            }
+            }`}
           />
           <StatusChip
             icon={User}
             label="User"
             value={operator}
-            maxWidthClass="xl:max-w-[138px] 2xl:max-w-none"
+            maxWidthClass="shrink-0 xl:max-w-[138px] 2xl:max-w-none"
           />
         </div>
 
-        {/* Right: round actions + red #B3261E Emergency Stop */}
-        <div className="order-2 flex w-full max-w-full shrink-0 flex-wrap items-center gap-1.5 sm:w-auto sm:flex-nowrap xl:order-3">
+        {/* Utility buttons: compact right side of row 1 on mobile */}
+        <div className="order-2 flex shrink-0 items-center gap-1 sm:gap-1.5 xl:order-3">
           <button
             type="button"
             onClick={onOpenAlerts}
             aria-label={`Alerts, unread count: ${unreadAlerts}`}
-            className="inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-full border border-border bg-surface px-3 py-2 text-[13px] font-semibold text-ink hover:bg-secondary-bg cursor-pointer"
+            className="inline-flex min-h-11 shrink-0 items-center gap-1 rounded-full border border-border bg-surface px-2.5 py-2 text-[13px] font-semibold text-ink hover:bg-secondary-bg sm:gap-1.5 sm:px-3 cursor-pointer"
           >
             <Bell className="h-4 w-4 shrink-0 text-ink" aria-hidden="true" />
             <span className="hidden 2xl:inline">Alerts</span>
             <span
-              className={`inline-flex min-w-5 items-center justify-center rounded-full px-1.5 py-0.5 text-[11px] font-bold ${
+              className={`inline-flex min-w-5 items-center justify-center rounded-full px-1 py-0.5 text-[11px] font-bold sm:px-1.5 ${
                 unreadAlerts !== '0' && unreadAlerts !== 'Unknown'
                   ? 'sx-badge-blush'
                   : 'bg-canvas text-ink'
@@ -229,19 +230,20 @@ export const TopBar = memo(function TopBar({
             <LogOut className="h-4 w-4 shrink-0" aria-hidden="true" />
             <span className="hidden 2xl:inline">Log out</span>
           </button>
-
-          <button
-            type="button"
-            onPointerDown={handleEstopPointerDown}
-            onPointerCancel={handleEstopPointerCancel}
-            onClick={handleEstopClick}
-            aria-label="Emergency Stop"
-            className="inline-flex min-h-11 min-w-0 flex-1 shrink-0 touch-none items-center justify-center gap-1.5 rounded-full border border-danger-border-strong bg-danger-solid px-4 py-2 text-[13px] font-semibold text-on-solid shadow-xs transition-colors hover:bg-danger-solid-hover active:bg-danger-solid-active cursor-pointer sm:flex-none"
-          >
-            <OctagonX className="h-4 w-4 shrink-0" aria-hidden="true" />
-            <span className="whitespace-nowrap">Emergency Stop</span>
-          </button>
         </div>
+
+        {/* Emergency Stop: full-width thumb-accessible bar on phones, compact inline pill on tablet/desktop */}
+        <button
+          type="button"
+          onPointerDown={handleEstopPointerDown}
+          onPointerCancel={handleEstopPointerCancel}
+          onClick={handleEstopClick}
+          aria-label="Emergency Stop"
+          className="order-3 inline-flex min-h-11 w-full shrink-0 touch-none items-center justify-center gap-1.5 rounded-full border border-danger-border-strong bg-danger-solid px-4 py-2 text-[13px] font-semibold text-on-solid shadow-xs transition-colors hover:bg-danger-solid-hover active:bg-danger-solid-active cursor-pointer sm:order-2 sm:w-auto xl:order-4"
+        >
+          <OctagonX className="h-4 w-4 shrink-0" aria-hidden="true" />
+          <span className="whitespace-nowrap">Emergency Stop</span>
+        </button>
       </div>
     </header>
   );

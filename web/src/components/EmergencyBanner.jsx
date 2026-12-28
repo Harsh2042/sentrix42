@@ -16,17 +16,17 @@ export const EmergencyBanner = memo(function EmergencyBanner({ emergency, userRo
       <div
         role="status"
         aria-live="polite"
-        className="flex flex-wrap items-center justify-between gap-3 border-b border-accent bg-soft-purple px-4 py-2.5 text-[14px] text-ink sm:px-6"
+        className="flex items-center justify-between gap-2 border-b border-accent bg-soft-purple px-3 py-2 text-[13px] text-ink sm:px-6 sm:py-2.5 sm:text-[14px]"
       >
-        <div className="flex items-center gap-2 font-semibold">
+        <div className="flex min-w-0 flex-1 items-center gap-2 font-semibold">
           <CheckCircle2 className="h-5 w-5 shrink-0 text-accent" aria-hidden="true" />
-          <span>{emergency.resetNotice}</span>
+          <span className="min-w-0">{emergency.resetNotice}</span>
         </div>
         <button
           type="button"
           onClick={onDismissNotice}
           aria-label="Dismiss reset notice"
-          className="inline-flex h-11 w-11 items-center justify-center rounded-full border border-border bg-surface text-ink hover:bg-surface-subtle cursor-pointer"
+          className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-border bg-surface text-ink hover:bg-surface-subtle cursor-pointer"
         >
           <X className="h-4 w-4" aria-hidden="true" />
         </button>

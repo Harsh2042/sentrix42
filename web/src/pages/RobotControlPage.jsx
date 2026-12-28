@@ -184,14 +184,14 @@ function DriveCameraPanel({ userRole }) {
           type="button"
           onClick={handleRetry}
           aria-label="Reconnect camera"
-          className="sx-btn-secondary sx-btn-compact inline-flex min-h-11 shrink-0 items-center gap-1.5 cursor-pointer lg:min-h-8"
+          className="sx-btn-secondary sx-btn-compact inline-flex min-h-11 shrink-0 items-center gap-1.5 px-3 cursor-pointer lg:min-h-8"
         >
           <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
-          <span>Retry</span>
+          <span className="hidden sm:inline">Retry</span>
         </button>
       </div>
 
-      <div className="relative flex h-56 w-full items-center justify-center bg-ink text-on-solid lg:h-[196px]">
+      <div className="relative flex h-40 w-full items-center justify-center bg-ink text-on-solid sm:h-52 lg:h-[196px]">
         {showStream ? (
           <>
             <img

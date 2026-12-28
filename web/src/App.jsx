@@ -188,16 +188,19 @@ function AuthenticatedShell() {
         {IS_DEMO_MODE && (
           <div
             role="note"
-            className="border-b border-stale-border bg-stale-bg px-4 py-1.5 text-center text-xs font-bold text-stale-ink"
+            className="border-b border-stale-border bg-stale-bg px-3 py-1 text-center text-[11px] font-bold text-stale-ink sm:px-4 sm:py-1.5 sm:text-xs"
           >
-            DEMO MODE — Running in your browser with simulated data (no backend server connected).
+            <span className="sm:hidden">DEMO MODE — Simulated in browser (no server).</span>
+            <span className="hidden sm:inline">
+              DEMO MODE — Running in your browser with simulated data (no backend server connected).
+            </span>
           </div>
         )}
 
         <main
           id="main-content"
           tabIndex={-1}
-          className="flex-1 p-3 sm:p-4 lg:overflow-y-auto lg:p-4 focus:outline-none"
+          className="flex-1 p-3 pb-[max(1rem,env(safe-area-inset-bottom))] sm:p-4 lg:overflow-y-auto lg:p-4 focus:outline-none"
         >
           <Suspense fallback={<LoadingBox title="Loading page" description="Opening selected screen." />}>
           {activePage.id === 'overview' ? (

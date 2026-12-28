@@ -104,7 +104,7 @@ export const Sidebar = memo(function Sidebar({
         {/* Cream menu with #E5E0F7 active pill and purple #5E4FA3 text */}
         <nav
           aria-label="Main navigation"
-          className="flex-1 overflow-y-auto px-3 py-4 space-y-4 lg:px-2 lg:py-1.5 lg:space-y-1.5"
+          className="flex-1 overflow-y-auto overscroll-y-contain px-3 py-4 pb-[max(1rem,env(safe-area-inset-bottom))] space-y-4 lg:px-2 lg:py-1.5 lg:pb-1.5 lg:space-y-1.5"
         >
           {NAV_GROUPS.map((group) => (
             <div key={group.id} role="group" aria-labelledby={`nav-group-${group.id}`}>

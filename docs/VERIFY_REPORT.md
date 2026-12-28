@@ -346,14 +346,26 @@
 
 ---
 
+## Mobile UI/UX, Performance & Vercel Optimization
+
+| Check | Result | Proof |
+| --- | --- | --- |
+| Default and Demo Mode production builds + all 45 automated tests | PASS | `task-3495` (`ai` `8/8`, `pretend-camera` `2/2`, `pretend-rover` `3/3`, `server` `12/12`, `web` `20/20`); rebuilt after CSS tweak (`task-3526`: `BUILDS: default=0 demo=0`, `web` `20/20`; `index-DhME0P4E.js 233.44 kB / 71.32 kB gzip`, `demoRuntime-DeopaTGq.js 33.81 kB / 10.94 kB gzip`; non-demo tree-shaken to `1.46 kB`). |
+| Mobile Demo Mode Edge audit (`360×740`, `390×844`, `768×1024`): compact `147 px` sticky header, zero horizontal overflow, `>= 44 px` buttons, `0` inputs `< 16 px`, Drive hold, E-stop/Reset, Viewer safety, zero CDNs/console errors | PASS | `audit-mobile-demo.mjs` (`task-3532`): **13/13 PASS, 0 FAIL** (`TOPBAR-360` `height=147`, `DEMO-IOS-INPUT-FONT16` `count=0`, `DEMO-ALL19-BTN44-360` `count=0`, `DEMO-CONTROL-390`, `DEMO-CONTROL-768`, `DEMO-NO-CDN-ERRORS`). |
+| Local Edge regression sweep after mobile TopBar/safe-area/CSS edits (`1280×720` & `360×740`, E-stop/Reset, multi-touch two-finger stop, solo `5 s` drive holds) | PASS | `capture-all.mjs` **52/52 PASS** (`task-3538`, `UI-SIDEBAR-CLIP` `623 === 623`), `estop-verify.mjs` **6/6 PASS**, `multitouch-verify.mjs` **6/6 PASS**, `drive-diag.mjs` solo **9/9 PASS** (`task-3549`, `0` drops / `120` samples, `rem=191–299 ms`). |
+| Vercel caching & security headers configured (`immutable` `/assets/*`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`) | PASS | Configured in `vercel.json` and `web/vercel.json`. |
+| Physical iPhone Safari & Android Chrome device touch/safe-area testing | NOT TESTED | Tested in Edge device emulation (`360×740`, `390×844`, `768×1024`); no physical phone connected. |
+
+---
+
 ## Summary Totals
 
-Totals are counted strictly from every table row in **First Check**, **Phases 1–22**, **Telemetry Cadence**, and **Design System Rollout** (verified programmatically via regex; excludes *Required Documents*):
+Totals are counted strictly from every table row in **First Check**, **Phases 1–22**, **Telemetry Cadence**, **Design System Rollout**, and **Mobile UI/UX, Performance & Vercel Optimization** (verified programmatically via regex; excludes *Required Documents*):
 
-- **PASS:** 87
+- **PASS:** 91
 - **FAIL:** 3 *(0 safety/code bugs: historical pre-Git history + superseded `PROTOCOL.md`/`PARTS.md` names)*
-- **NOT TESTED:** 61 *(16 real-hardware checks + 45 UI sub-items/earlier checks not re-run)*
-- **Total checks:** 151
+- **NOT TESTED:** 62 *(16 real-hardware checks + 1 physical phone touch check + 45 UI sub-items/earlier checks not re-run)*
+- **Total checks:** 156
 
 ### Remaining 3 FAIL Rows
 
