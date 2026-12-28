@@ -1,8 +1,8 @@
 import { EmptyBox } from './StateBox';
 
 /**
- * Lightweight inline SVG sparkline chart.
- * Shows local time without milliseconds and renders only when real samples exist.
+ * White card chart (1px #E9E3D6, 16px corners, very soft shadow)
+ * with purple #5E4FA3 line (amber when stale). Local time without milliseconds.
  */
 function formatLocalTime(epochMs) {
   if (typeof epochMs !== 'number' || !Number.isFinite(epochMs)) return 'Unknown';
@@ -23,7 +23,7 @@ export function MiniChart({
   freshnessLabel = 'Unknown',
   lastUpdatedAt = null,
   stale = false,
-  strokeColor = 'var(--color-chart-1)',
+  strokeColor = 'var(--color-accent)',
   badge = null,
 }) {
   const validPoints = samples.filter(
@@ -66,7 +66,6 @@ export function MiniChart({
     return { x: Number(x.toFixed(1)), y: Number(y.toFixed(1)) };
   });
 
-  // Break polyline cleanly on null gaps (e.g. broken sensor).
   const segments = [];
   let current = [];
   for (const pt of coords) {
@@ -81,26 +80,29 @@ export function MiniChart({
   }
   if (current.length > 0) segments.push(current);
 
+  const lineColour = stale ? 'var(--color-chart-stale)' : strokeColor;
+
   return (
     <section
       aria-label={`${title} history chart`}
-      className={`rounded-xl border p-4 space-y-2.5 ${
-        stale ? 'border-stale-border bg-stale-bg text-stale-ink' : 'sx-card text-ink'
+      className={`sx-card p-4 space-y-2 ${
+        stale ? 'border-stale-border bg-stale-bg text-stale-ink' : 'text-ink'
       }`}
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h3 className="text-sm font-bold text-ink">{title}</h3>
+        <h3 className="text-[15px] font-bold text-ink">{title}</h3>
         <div className="flex items-center gap-2">
           {badge}
-          <span className="font-display text-base font-bold text-ink">
-            {latest} {unit}
+          <span className="font-display text-[22px] font-bold leading-none text-ink">
+            {latest}
+            <span className="ml-1 text-[12px] font-medium text-ink-muted">{unit}</span>
           </span>
         </div>
       </div>
 
       <svg
         viewBox={`0 0 ${width} ${height}`}
-        className="h-20 w-full overflow-visible rounded-lg border border-border/80 bg-surface-subtle"
+        className="h-20 w-full overflow-visible rounded-[12px] border border-border bg-canvas/60"
         role="img"
         aria-label={`${title}: latest ${latest} ${unit}, low ${minVal} ${unit}, high ${maxVal} ${unit}`}
       >
@@ -120,8 +122,8 @@ export function MiniChart({
           <polyline
             key={idx}
             fill="none"
-            stroke={stale ? 'var(--color-chart-stale)' : strokeColor}
-            strokeWidth="2.5"
+            stroke={lineColour}
+            strokeWidth="2.75"
             strokeLinecap="round"
             strokeLinejoin="round"
             points={seg.map((p) => `${p.x},${p.y}`).join(' ')}
@@ -130,17 +132,12 @@ export function MiniChart({
         {(() => {
           const lastPt = [...coords].reverse().find(Boolean);
           return lastPt ? (
-            <circle
-              cx={lastPt.x}
-              cy={lastPt.y}
-              r="3.5"
-              fill={stale ? 'var(--color-chart-stale)' : strokeColor}
-            />
+            <circle cx={lastPt.x} cy={lastPt.y} r="4" fill={lineColour} />
           ) : null;
         })()}
       </svg>
 
-      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-[11px] text-ink-muted">
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-[12px] text-ink-muted">
         <span>
           Low {minVal} · High {maxVal} {unit}
         </span>

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Activity,
+  ArrowRight,
   BatteryCharging,
   BatteryWarning,
   Bell,
@@ -38,7 +39,7 @@ const CONNECTION_TEXT = {
   connected: 'Connected',
   connecting: 'Connecting',
   reconnecting: 'Reconnecting',
-  disconnected: 'Disconnected',
+  disconnected: 'Offline',
   unknown: 'Unknown',
 };
 
@@ -107,7 +108,7 @@ function humanizeStatus(val) {
 function SimBadge({ label = 'Simulated' }) {
   if (!IS_SIMULATED) return null;
   return (
-    <span className="sx-badge-blush inline-flex items-center rounded-md px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide">
+    <span className="sx-badge-lavender inline-flex items-center px-2.5 py-0.5 text-[12px] font-semibold">
       {label}
     </span>
   );
@@ -117,7 +118,7 @@ function FreshnessFooter({ entry, ageMs, stale, staleAfterMs }) {
   if (!entry) return null;
   const staleText = formatStaleLabel(staleAfterMs);
   return (
-    <div className="mt-3 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-t border-current/12 pt-2 text-[11px] opacity-80">
+    <div className="mt-4 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-t border-border pt-2 text-[12px] text-ink-muted">
       <span>
         {stale ? staleText : 'Live'} · Last updated: {formatLocalTime(entry.timestamp)} ({formatAge(ageMs)})
       </span>
@@ -168,13 +169,13 @@ function MetricCard({ title, icon: CardIcon, meta, connectionState, hasError, re
   return (
     <section
       aria-label={`${title} card`}
-      className="sx-card flex flex-col justify-between p-4 text-ink"
+      className="sx-card flex flex-col justify-between p-6 text-ink"
     >
       <div>
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h3 className="flex items-center gap-2 text-sm font-bold text-ink">
+          <h3 className="flex items-center gap-2 text-[15px] font-bold text-ink">
             <span
-              className="flex h-7 w-7 items-center justify-center rounded-lg bg-soft-lavender-tint text-accent"
+              className="flex h-8 w-8 items-center justify-center rounded-full bg-soft-purple text-accent"
               aria-hidden="true"
             >
               <CardIcon className="h-4 w-4" />
@@ -183,7 +184,7 @@ function MetricCard({ title, icon: CardIcon, meta, connectionState, hasError, re
           </h3>
           <SimBadge />
         </div>
-        <div className="mt-3">{body}</div>
+        <div className="mt-4">{body}</div>
       </div>
       <FreshnessFooter entry={entry} ageMs={ageMs} stale={false} staleAfterMs={staleAfterMs} />
     </section>
@@ -192,10 +193,10 @@ function MetricCard({ title, icon: CardIcon, meta, connectionState, hasError, re
 
 function KeyValGrid({ items }) {
   return (
-    <dl className="grid grid-cols-2 gap-x-3 gap-y-2 text-xs">
+    <dl className="grid grid-cols-2 gap-x-4 gap-y-2 text-[15px]">
       {items.map(([label, value]) => (
         <div key={label} className="min-w-0">
-          <dt className="text-ink-muted">{label}</dt>
+          <dt className="text-[12px] font-medium text-ink-muted">{label}</dt>
           <dd className="truncate font-semibold text-ink">
             {value === null || value === undefined ? 'Unknown' : String(value)}
           </dd>
@@ -206,11 +207,11 @@ function KeyValGrid({ items }) {
 }
 
 const QUICK_LINKS = [
-  { id: 'robot-control', label: 'Drive Rover', icon: Gamepad2, primary: true },
-  { id: 'live-surveillance', label: 'Camera', icon: Video },
-  { id: 'sensor-monitoring', label: 'Sensors', icon: Radar },
-  { id: 'alerts', label: 'Alerts', icon: Bell },
-  { id: 'system-health', label: 'Health', icon: HeartPulse },
+  { id: 'robot-control', label: 'Drive Rover', icon: Gamepad2, variant: 'primary' },
+  { id: 'live-surveillance', label: 'Camera', icon: Video, variant: 'secondary' },
+  { id: 'sensor-monitoring', label: 'Sensors', icon: Radar, variant: 'secondary' },
+  { id: 'alerts', label: 'Alerts', icon: Bell, variant: 'secondary' },
+  { id: 'system-health', label: 'Health', icon: HeartPulse, variant: 'strong' },
 ];
 
 export function OverviewPage({ page, headingRef, onNavigate }) {
@@ -393,74 +394,73 @@ export function OverviewPage({ page, headingRef, onNavigate }) {
   const lastAi = conn.lastAiEvent;
   const lastConnTs = conn.lastRoverMessageAt || conn.roverLinkTimestamp || null;
   const lastConnAge = lastConnTs != null ? Math.max(0, conn.nowMs - lastConnTs) : null;
+  const isFresh = lastConnAge != null && lastConnAge <= conn.staleAfterMs;
 
   return (
-    <div className="mx-auto max-w-7xl space-y-5">
+    <div className="mx-auto max-w-7xl space-y-6">
       {/* Header */}
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-3.5">
-        <div className="flex items-center gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <div className="flex items-center gap-4">
           <div
-            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-soft-lavender text-ink"
+            className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-soft-purple text-accent"
             aria-hidden="true"
           >
-            <Icon className="h-5 w-5" />
+            <Icon className="h-6 w-6" />
           </div>
           <div>
+            <p className="sx-section-label">Dashboard</p>
             <div className="flex flex-wrap items-center gap-2">
               <h1
                 ref={headingRef}
                 tabIndex={-1}
-                className="text-2xl font-bold tracking-tight text-ink focus:outline-none"
+                className="text-[28px] font-bold leading-tight tracking-tight text-ink focus:outline-none"
               >
                 {page.title}
               </h1>
               <SimBadge />
             </div>
-            <p className="text-sm text-ink-muted">
-              Live rover status, quick actions, recent trends, and activity.
-            </p>
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2 text-xs text-ink-muted">
-          <span>
-            Status:{' '}
-            <strong className="text-ink">
-              {lastConnAge != null
-                ? lastConnAge > conn.staleAfterMs
-                  ? `Stale (${formatAge(lastConnAge)})`
-                  : `Fresh (${formatAge(lastConnAge)})`
-                : 'Unknown'}
-            </strong>
+        <div className="flex flex-wrap items-center gap-2 text-[12px] text-ink-muted">
+          <span
+            className={`inline-flex items-center px-3 py-1 font-semibold ${
+              lastConnAge == null
+                ? 'sx-badge-offline'
+                : isFresh
+                  ? 'sx-badge-live'
+                  : 'sx-badge-stale'
+            }`}
+          >
+            {lastConnAge == null
+              ? 'Unknown'
+              : isFresh
+                ? `Live · ${formatAge(lastConnAge)}`
+                : `Stale · ${formatAge(lastConnAge)}`}
           </span>
-          <span aria-hidden="true">·</span>
-          <span>
-            Source: <strong className="text-ink">{IS_SIMULATED ? 'Simulated rover' : 'Rover'}</strong>
-          </span>
+          <span>Source: <strong className="text-ink">{IS_SIMULATED ? 'Simulated rover' : 'Rover'}</strong></span>
         </div>
       </div>
 
-      {/* Hero Status Banner */}
+      {/* Mission / Mode Hero Panel — Soft Purple #E5E0F7 (red ONLY when Emergency active) */}
       <section
         aria-label="Robot overall status"
-        className={`rounded-xl border p-5 ${
+        className={`rounded-[16px] p-6 ${
           emergencyLatched
-            ? 'border-2 border-danger-solid-active bg-danger-solid text-on-solid'
-            : isOnline
-              ? 'border-accent bg-surface text-ink shadow-xs'
-              : 'border-error-border bg-error-bg text-error-ink'
+            ? 'border border-danger-border-strong bg-danger-solid text-on-solid shadow-sm'
+            : 'sx-card-purple'
         }`}
       >
-        <div className="flex flex-wrap items-center justify-between gap-4">
-          <div className="space-y-1.5">
-            <div className="flex flex-wrap items-center gap-2.5">
+        <div className="flex flex-wrap items-center justify-between gap-6">
+          <div className="space-y-2">
+            <div className="flex flex-wrap items-center gap-2">
               <span
-                className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-bold uppercase tracking-wide ${
+                className={`inline-flex items-center gap-1.5 px-3 py-1 text-[12px] font-semibold ${
                   emergencyLatched
-                    ? 'bg-on-solid text-danger-ink-strong'
+                    ? 'rounded-full bg-on-solid text-danger-ink-strong'
                     : isOnline
-                      ? 'sx-badge-lavender'
-                      : 'bg-error-border text-on-solid'
+                      ? 'sx-badge-live'
+                      : 'sx-badge-offline'
                 }`}
               >
                 {isOnline ? (
@@ -468,39 +468,39 @@ export function OverviewPage({ page, headingRef, onNavigate }) {
                 ) : (
                   <WifiOff className="h-3.5 w-3.5" aria-hidden="true" />
                 )}
-                {isOnline ? 'Online' : 'Offline'}
+                {isOnline ? 'Live' : 'Offline'}
               </span>
-              <h2 className="text-xl font-bold tracking-tight">Sentrix 2</h2>
-              <span className="text-xs opacity-75">ID: Unknown</span>
+              <h2 className="text-[22px] font-bold tracking-tight">Sentrix 2</h2>
+              <span className="text-[12px] opacity-80">ID: Unknown</span>
             </div>
-            <p className="text-xs opacity-85">
+            <p className="text-[15px] opacity-90">
               Browser to server: <strong>{CONNECTION_TEXT[conn.connectionState]}</strong> · Server to rover: <strong>{CONNECTION_TEXT[conn.roverLinkState]}</strong>
             </p>
           </div>
 
-          <dl className="grid grid-cols-2 gap-x-6 gap-y-2 text-xs sm:grid-cols-4">
+          <dl className="grid grid-cols-2 gap-x-8 gap-y-2 sm:grid-cols-4">
             <div>
-              <dt className="opacity-75">Mode</dt>
-              <dd className="font-display text-sm font-bold">
+              <dt className={`text-[12px] font-semibold uppercase tracking-[0.08em] ${emergencyLatched ? 'opacity-85' : 'text-ink-muted'}`}>Mode</dt>
+              <dd className="font-display text-[22px] font-bold leading-snug">
                 {formatModeLabel(sysMeta.entry?.data?.mode, emergencyLatched)}
                 {sysMeta.stale && !emergencyLatched ? ' (Stale)' : ''}
               </dd>
             </div>
             <div>
-              <dt className="opacity-75">Emergency Stop</dt>
-              <dd className="font-display text-sm font-bold">{estopStateLabel}</dd>
+              <dt className={`text-[12px] font-semibold uppercase tracking-[0.08em] ${emergencyLatched ? 'opacity-85' : 'text-ink-muted'}`}>Stop State</dt>
+              <dd className="font-display text-[22px] font-bold leading-snug">{estopStateLabel}</dd>
             </div>
             <div>
-              <dt className="opacity-75">Uptime</dt>
-              <dd className="font-display text-sm font-bold">
+              <dt className={`text-[12px] font-semibold uppercase tracking-[0.08em] ${emergencyLatched ? 'opacity-85' : 'text-ink-muted'}`}>Uptime</dt>
+              <dd className="font-display text-[22px] font-bold leading-snug">
                 {sysMeta.entry && !sysMeta.stale
                   ? formatUptime(sysMeta.entry.data.uptime_ms)
                   : 'Unknown'}
               </dd>
             </div>
             <div>
-              <dt className="opacity-75">Last Seen</dt>
-              <dd className="font-display text-sm font-bold">
+              <dt className={`text-[12px] font-semibold uppercase tracking-[0.08em] ${emergencyLatched ? 'opacity-85' : 'text-ink-muted'}`}>Last Seen</dt>
+              <dd className="font-display text-[22px] font-bold leading-snug">
                 {lastConnTs ? formatLocalTime(lastConnTs) : 'Unknown'}
               </dd>
             </div>
@@ -508,18 +508,22 @@ export function OverviewPage({ page, headingRef, onNavigate }) {
         </div>
       </section>
 
-      {/* Quick Links */}
-      <nav aria-label="Quick links" className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-5">
+      {/* Quick Actions — Pill Buttons (Main #5E4FA3, Second #F9E4EA, Strong #171310) */}
+      <nav aria-label="Quick links" className="flex flex-wrap gap-2">
         {QUICK_LINKS.map((item) => {
           const LinkIcon = item.icon;
+          const btnClass =
+            item.variant === 'primary'
+              ? 'sx-btn-primary'
+              : item.variant === 'strong'
+                ? 'sx-btn-strong'
+                : 'sx-btn-secondary';
           return (
             <button
               key={item.id}
               type="button"
               onClick={() => onNavigate(item.id)}
-              className={`flex min-h-11 items-center justify-center gap-2 rounded-lg px-3 py-2 text-sm cursor-pointer ${
-                item.primary ? 'sx-btn-primary' : 'sx-btn-secondary'
-              }`}
+              className={`${btnClass} inline-flex min-h-11 items-center justify-center gap-2 cursor-pointer`}
             >
               <LinkIcon className="h-4 w-4 shrink-0" aria-hidden="true" />
               <span>{item.label}</span>
@@ -528,12 +532,15 @@ export function OverviewPage({ page, headingRef, onNavigate }) {
         })}
       </nav>
 
-      {/* Subsystem Cards */}
-      <section aria-labelledby="subsystem-cards-heading" className="space-y-3">
+      {/* Subsystems */}
+      <section aria-labelledby="subsystem-cards-heading" className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 id="subsystem-cards-heading" className="text-lg font-bold text-ink">
-            Subsystems
-          </h2>
+          <div>
+            <p className="sx-section-label">Live Telemetry</p>
+            <h2 id="subsystem-cards-heading" className="text-[22px] font-bold text-ink">
+              Subsystems
+            </h2>
+          </div>
           <SimBadge />
         </div>
 
@@ -707,12 +714,15 @@ export function OverviewPage({ page, headingRef, onNavigate }) {
         </div>
       </section>
 
-      {/* Small History Charts */}
-      <section aria-labelledby="charts-heading" className="space-y-3">
+      {/* Purple-line Charts in White Cards */}
+      <section aria-labelledby="charts-heading" className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 id="charts-heading" className="text-lg font-bold text-ink">
-            Recent Trends
-          </h2>
+          <div>
+            <p className="sx-section-label">History</p>
+            <h2 id="charts-heading" className="text-[22px] font-bold text-ink">
+              Recent Trends
+            </h2>
+          </div>
           <SimBadge />
         </div>
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
@@ -725,7 +735,7 @@ export function OverviewPage({ page, headingRef, onNavigate }) {
             freshnessLabel={batMeta.entry ? formatAge(batMeta.ageMs) : 'Unknown'}
             lastUpdatedAt={batMeta.entry?.timestamp ?? null}
             stale={batMeta.stale}
-            strokeColor="var(--color-chart-1)"
+            strokeColor="#5e4fa3"
             badge={<SimBadge />}
           />
           <MiniChart
@@ -737,7 +747,7 @@ export function OverviewPage({ page, headingRef, onNavigate }) {
             freshnessLabel={sensorMeta.entry ? formatAge(sensorMeta.ageMs) : 'Unknown'}
             lastUpdatedAt={sensorMeta.entry?.timestamp ?? null}
             stale={sensorMeta.stale}
-            strokeColor="var(--color-chart-2)"
+            strokeColor="#5e4fa3"
             badge={<SimBadge />}
           />
           <MiniChart
@@ -749,17 +759,20 @@ export function OverviewPage({ page, headingRef, onNavigate }) {
             freshnessLabel={netMeta.entry ? formatAge(netMeta.ageMs) : 'Unknown'}
             lastUpdatedAt={netMeta.entry?.timestamp ?? null}
             stale={netMeta.stale}
-            strokeColor="var(--color-chart-3)"
+            strokeColor="#5e4fa3"
             badge={<SimBadge />}
           />
         </div>
       </section>
 
-      {/* Last Confirmed Command + Latest AI Event */}
+      {/* Last Confirmed Action + Latest AI Event */}
       <section className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-        <div className="sx-card p-4 space-y-2.5">
+        <div className="sx-card p-6 space-y-4">
           <div className="flex items-center justify-between gap-2">
-            <h2 className="text-base font-bold text-ink">Last Confirmed Action</h2>
+            <div>
+              <p className="sx-section-label">Control</p>
+              <h2 className="text-[22px] font-bold text-ink">Last Confirmed Action</h2>
+            </div>
             <SimBadge />
           </div>
           {lastConfirmed ? (
@@ -772,7 +785,7 @@ export function OverviewPage({ page, headingRef, onNavigate }) {
                   ['Reply Time', lastConfirmed.rttMs != null ? `${Math.round(lastConfirmed.rttMs)} ms` : null],
                 ]}
               />
-              <p className="border-t border-border pt-2 text-[11px] text-ink-muted">
+              <p className="border-t border-border pt-2 text-[12px] text-ink-muted">
                 Last updated: {formatLocalTime(lastConfirmed.timestamp)} ({formatAge(Math.max(0, conn.nowMs - lastConfirmed.timestamp))})
               </p>
             </>
@@ -785,9 +798,12 @@ export function OverviewPage({ page, headingRef, onNavigate }) {
           )}
         </div>
 
-        <div className="sx-card p-4 space-y-2.5">
+        <div className="sx-card p-6 space-y-4">
           <div className="flex items-center justify-between gap-2">
-            <h2 className="text-base font-bold text-ink">Latest AI Event</h2>
+            <div>
+              <p className="sx-section-label">Vision</p>
+              <h2 className="text-[22px] font-bold text-ink">Latest AI Event</h2>
+            </div>
             <SimBadge />
           </div>
           {lastAi ? (
@@ -807,7 +823,7 @@ export function OverviewPage({ page, headingRef, onNavigate }) {
                   ],
                 ]}
               />
-              <p className="border-t border-border pt-2 text-[11px] text-ink-muted">
+              <p className="border-t border-border pt-2 text-[12px] text-ink-muted">
                 Last updated: {formatLocalTime(lastAi.timestamp)} ({formatAge(Math.max(0, conn.nowMs - lastAi.receivedAt))}) · {sourceLabel(lastAi.source)}
               </p>
             </>
@@ -823,61 +839,68 @@ export function OverviewPage({ page, headingRef, onNavigate }) {
 
       {/* Latest Alerts + Recent Activity */}
       <section className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-        <div className="sx-card p-4 space-y-3">
+        <div className="sx-card p-6 space-y-4">
           <div className="flex items-center justify-between gap-2">
-            <h2 className="text-base font-bold text-ink">Latest Alerts</h2>
+            <div>
+              <p className="sx-section-label">Safety</p>
+              <h2 className="text-[22px] font-bold text-ink">Latest Alerts</h2>
+            </div>
             <button
               type="button"
               onClick={() => onNavigate('alerts')}
-              className="inline-flex min-h-11 items-center rounded-lg px-2 text-xs font-semibold text-accent hover:bg-soft-lavender-tint cursor-pointer sm:min-h-8"
+              className="sx-link min-h-11 px-2 cursor-pointer"
             >
-              View all
+              <span>View all</span>
+              <ArrowRight className="h-4 w-4" aria-hidden="true" />
             </button>
           </div>
           {conn.alerts.length === 0 ? (
             <EmptyBox compact title="No alerts" description="No alerts raised in this session." />
           ) : (
-            <ul className="space-y-2 text-xs">
+            <ul className="space-y-2 text-[15px]">
               {conn.alerts.slice(0, 5).map((al, idx) => (
                 <li
                   key={`${al.alert_id}-${al.event}-${idx}`}
-                  className={`rounded-lg border p-3 ${
+                  className={`rounded-[12px] border p-4 ${
                     al.active
                       ? 'border-error-border bg-error-bg text-error-ink'
-                      : 'border-border bg-surface-subtle text-ink'
+                      : 'border-border bg-canvas text-ink'
                   }`}
                 >
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <span className="font-bold">
                       {humanizeStatus(al.code)} · {humanizeStatus(al.event)}
                     </span>
-                    <span className="text-[11px] opacity-80">
+                    <span className="text-[12px] opacity-80">
                       {formatLocalTime(al.timestamp)}
                     </span>
                   </div>
-                  <p className="mt-1">{al.message}</p>
+                  <p className="mt-1 text-[14px]">{al.message}</p>
                 </li>
               ))}
             </ul>
           )}
         </div>
 
-        <div className="sx-card p-4 space-y-3">
+        <div className="sx-card p-6 space-y-4">
           <div className="flex items-center justify-between gap-2">
-            <h2 className="text-base font-bold text-ink">Recent Activity</h2>
+            <div>
+              <p className="sx-section-label">Timeline</p>
+              <h2 className="text-[22px] font-bold text-ink">Recent Activity</h2>
+            </div>
             <button
               type="button"
               onClick={fetchActivity}
-              className="sx-btn-secondary inline-flex min-h-11 items-center gap-1.5 px-3 py-1.5 text-xs cursor-pointer sm:min-h-8"
+              className="sx-btn-secondary sx-btn-compact inline-flex min-h-11 items-center gap-1.5 cursor-pointer"
             >
-              <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+              <RefreshCw className="h-4 w-4" aria-hidden="true" />
               Refresh
             </button>
           </div>
           {recentActivity.length === 0 ? (
             <EmptyBox compact title="No recent activity" description="Mode changes and alerts will appear here." />
           ) : (
-            <ul className="divide-y divide-border text-xs">
+            <ul className="divide-y divide-border text-[15px]">
               {recentActivity.map((item) => (
                 <li key={item.id} className="flex flex-wrap items-start justify-between gap-2 py-2.5">
                   <div className="min-w-0 flex-1">
@@ -889,10 +912,10 @@ export function OverviewPage({ page, headingRef, onNavigate }) {
                       {item.label}
                     </p>
                     {item.detail && (
-                      <p className="truncate text-ink-muted">{item.detail}</p>
+                      <p className="truncate text-[12px] text-ink-muted">{item.detail}</p>
                     )}
                   </div>
-                  <span className="shrink-0 text-[11px] text-ink-muted">
+                  <span className="shrink-0 text-[12px] text-ink-muted">
                     {formatLocalTime(item.epochMs)} · {item.source}
                   </span>
                 </li>
@@ -902,9 +925,9 @@ export function OverviewPage({ page, headingRef, onNavigate }) {
         </div>
       </section>
 
-      {/* Collapsible Admin Test Tools */}
-      <details className="sx-card p-4">
-        <summary className="flex min-h-9 cursor-pointer list-none items-center justify-between gap-2 text-sm font-bold text-ink">
+      {/* Choice Card (soft pink #F8E5E9) for collapsible test tools */}
+      <details className="sx-card-pink p-6">
+        <summary className="flex min-h-10 cursor-pointer list-none items-center justify-between gap-2 text-[15px] font-bold text-ink">
           <span className="flex items-center gap-2">
             <FlaskConical className="h-4 w-4 text-accent" aria-hidden="true" />
             Connection & Test Tools
@@ -912,8 +935,8 @@ export function OverviewPage({ page, headingRef, onNavigate }) {
           <SimBadge label="Test Tools" />
         </summary>
         <div className="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-2">
-          <div className="space-y-2.5">
-            <p className="text-xs text-ink-muted">
+          <div className="space-y-2">
+            <p className="text-[12px] text-ink-muted">
               Reconnect attempts: <strong className="text-ink">{conn.reconnectAttempt}</strong>
             </p>
             <div className="flex flex-wrap gap-2">
@@ -921,80 +944,80 @@ export function OverviewPage({ page, headingRef, onNavigate }) {
                 <button
                   type="button"
                   onClick={conn.connect}
-                  className="sx-btn-primary inline-flex min-h-11 items-center gap-1.5 px-3.5 py-2 text-xs cursor-pointer"
+                  className="sx-btn-primary sx-btn-compact inline-flex min-h-11 items-center gap-1.5 cursor-pointer"
                 >
-                  <Wifi className="h-3.5 w-3.5" aria-hidden="true" />
+                  <Wifi className="h-4 w-4" aria-hidden="true" />
                   Connect
                 </button>
               ) : (
                 <button
                   type="button"
                   onClick={conn.disconnect}
-                  className="sx-btn-secondary inline-flex min-h-11 items-center gap-1.5 px-3.5 py-2 text-xs cursor-pointer"
+                  className="sx-btn-strong sx-btn-compact inline-flex min-h-11 items-center gap-1.5 cursor-pointer"
                 >
-                  <Unplug className="h-3.5 w-3.5" aria-hidden="true" />
+                  <Unplug className="h-4 w-4" aria-hidden="true" />
                   Disconnect
                 </button>
               )}
               <button
                 type="button"
                 onClick={() => conn.sendPing('rover')}
-                className="sx-btn-secondary inline-flex min-h-11 items-center gap-1.5 px-3.5 py-2 text-xs cursor-pointer"
+                className="sx-btn-primary sx-btn-compact inline-flex min-h-11 items-center gap-1.5 cursor-pointer"
               >
-                <Send className="h-3.5 w-3.5" aria-hidden="true" />
+                <Send className="h-4 w-4" aria-hidden="true" />
                 Check link
               </button>
               <button
                 type="button"
                 onClick={() => conn.requestTelemetry(['all'], 'rover')}
-                className="sx-btn-secondary inline-flex min-h-11 items-center gap-1.5 px-3.5 py-2 text-xs cursor-pointer"
+                className="sx-btn-strong sx-btn-compact inline-flex min-h-11 items-center gap-1.5 cursor-pointer"
               >
-                <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+                <RefreshCw className="h-4 w-4" aria-hidden="true" />
                 Refresh readings
               </button>
             </div>
           </div>
 
           {IS_SIMULATED && isAdmin && simStatus?.simulated === true && (
-            <div className="space-y-2.5">
+            <div className="space-y-2">
               {simError && (
-                <p className="text-xs font-semibold text-error-ink">{simError}</p>
+                <p className="text-[12px] font-semibold text-error-ink">{simError}</p>
               )}
               <div className="flex flex-wrap gap-2">
                 <button
                   type="button"
                   disabled={actionBusy || Boolean(simError)}
                   onClick={() => toggleSimFault('lowBattery')}
-                  className="sx-btn-secondary inline-flex min-h-11 items-center gap-1.5 px-3 py-2 text-xs cursor-pointer disabled:opacity-50"
+                  className="sx-btn-strong sx-btn-compact inline-flex min-h-11 items-center gap-1.5 cursor-pointer disabled:opacity-60"
                 >
-                  <BatteryWarning className="h-3.5 w-3.5" aria-hidden="true" />
+                  <BatteryWarning className="h-4 w-4" aria-hidden="true" />
                   Low battery: {simStatus?.faults?.lowBattery ? 'ON' : 'OFF'}
                 </button>
                 <button
                   type="button"
                   disabled={actionBusy || Boolean(simError)}
                   onClick={() => toggleSimFault('brokenSensor')}
-                  className="sx-btn-secondary inline-flex min-h-11 items-center gap-1.5 px-3 py-2 text-xs cursor-pointer disabled:opacity-50"
+                  className="sx-btn-strong sx-btn-compact inline-flex min-h-11 items-center gap-1.5 cursor-pointer disabled:opacity-60"
                 >
-                  <Radar className="h-3.5 w-3.5" aria-hidden="true" />
+                  <Radar className="h-4 w-4" aria-hidden="true" />
                   Broken sensor: {simStatus?.faults?.brokenSensor ? 'ON' : 'OFF'}
                 </button>
                 <button
                   type="button"
                   disabled={actionBusy || Boolean(simError)}
                   onClick={() => toggleSimFault('lostConnection')}
-                  className="sx-btn-secondary inline-flex min-h-11 items-center gap-1.5 px-3 py-2 text-xs cursor-pointer disabled:opacity-50"
+                  className="sx-btn-strong sx-btn-compact inline-flex min-h-11 items-center gap-1.5 cursor-pointer disabled:opacity-60"
                 >
-                  <Unplug className="h-3.5 w-3.5" aria-hidden="true" />
+                  <Unplug className="h-4 w-4" aria-hidden="true" />
                   Lost link: {simStatus?.faults?.lostConnection ? 'ON' : 'OFF'}
                 </button>
                 <button
                   type="button"
                   disabled={actionBusy || Boolean(simError)}
                   onClick={triggerSimDrop}
-                  className="sx-btn-secondary inline-flex min-h-11 items-center gap-1.5 px-3 py-2 text-xs cursor-pointer disabled:opacity-50"
+                  className="sx-btn-strong sx-btn-compact inline-flex min-h-11 items-center gap-1.5 cursor-pointer disabled:opacity-60"
                 >
-                  <Activity className="h-3.5 w-3.5" aria-hidden="true" />
+                  <Activity className="h-4 w-4" aria-hidden="true" />
                   Drop 5s
                 </button>
               </div>
