@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { KeyRound, LogOut, RefreshCw, ShieldAlert, UserPlus } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
-import { IS_DEMO_MODE } from '../lib/demoRuntime';
+import { IS_DEMO_MODE } from '../lib/demoFlag';
 import { EmptyBox, ErrorBox, LoadingBox, UnavailableBox } from '../components/StateBox';
 
 const ROLES = ['Viewer', 'Operator', 'Admin'];

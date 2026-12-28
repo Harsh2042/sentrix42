@@ -1,24 +1,7 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { DEFAULT_PAGE_ID, getPageById, PAGES } from './data/pages';
 import { Sidebar } from './components/Sidebar';
 import { TopBar } from './components/TopBar';
-import { PlaceholderPage } from './pages/PlaceholderPage';
-import { OverviewPage } from './pages/OverviewPage';
-import { RobotControlPage } from './pages/RobotControlPage';
-import { LiveSurveillancePage } from './pages/LiveSurveillancePage';
-import { AiIntelligencePage } from './pages/AiIntelligencePage';
-import { OperatingModesPage } from './pages/OperatingModesPage';
-import { SensorMonitoringPage } from './pages/SensorMonitoringPage';
-import { BatteryPowerPage } from './pages/BatteryPowerPage';
-import { MotorManagementPage } from './pages/MotorManagementPage';
-import { SystemHealthPage } from './pages/SystemHealthPage';
-import { AlertsPage } from './pages/AlertsPage';
-import { LogsHistoryPage } from './pages/LogsHistoryPage';
-import { NetworkPage } from './pages/NetworkPage';
-import { SecurityPage } from './pages/SecurityPage';
-import { MissionSessionsPage } from './pages/MissionSessionsPage';
-import { AnalyticsReportsPage } from './pages/AnalyticsReportsPage';
-import { DeviceManagementPage } from './pages/DeviceManagementPage';
 import { LoginView } from './components/LoginView';
 import { ChangePasswordModal } from './components/ChangePasswordModal';
 import { EmergencyBanner } from './components/EmergencyBanner';
@@ -29,7 +12,25 @@ import {
   useRoverConnection,
 } from './context/RoverConnectionContext';
 import { AuthProvider, useAuth } from './context/AuthContext';
-import { IS_DEMO_MODE } from './lib/demoRuntime';
+import { IS_DEMO_MODE } from './lib/demoFlag';
+
+const PlaceholderPage = lazy(() => import('./pages/PlaceholderPage').then((m) => ({ default: m.PlaceholderPage })));
+const OverviewPage = lazy(() => import('./pages/OverviewPage').then((m) => ({ default: m.OverviewPage })));
+const RobotControlPage = lazy(() => import('./pages/RobotControlPage').then((m) => ({ default: m.RobotControlPage })));
+const LiveSurveillancePage = lazy(() => import('./pages/LiveSurveillancePage').then((m) => ({ default: m.LiveSurveillancePage })));
+const AiIntelligencePage = lazy(() => import('./pages/AiIntelligencePage').then((m) => ({ default: m.AiIntelligencePage })));
+const OperatingModesPage = lazy(() => import('./pages/OperatingModesPage').then((m) => ({ default: m.OperatingModesPage })));
+const SensorMonitoringPage = lazy(() => import('./pages/SensorMonitoringPage').then((m) => ({ default: m.SensorMonitoringPage })));
+const BatteryPowerPage = lazy(() => import('./pages/BatteryPowerPage').then((m) => ({ default: m.BatteryPowerPage })));
+const MotorManagementPage = lazy(() => import('./pages/MotorManagementPage').then((m) => ({ default: m.MotorManagementPage })));
+const SystemHealthPage = lazy(() => import('./pages/SystemHealthPage').then((m) => ({ default: m.SystemHealthPage })));
+const AlertsPage = lazy(() => import('./pages/AlertsPage').then((m) => ({ default: m.AlertsPage })));
+const LogsHistoryPage = lazy(() => import('./pages/LogsHistoryPage').then((m) => ({ default: m.LogsHistoryPage })));
+const NetworkPage = lazy(() => import('./pages/NetworkPage').then((m) => ({ default: m.NetworkPage })));
+const SecurityPage = lazy(() => import('./pages/SecurityPage').then((m) => ({ default: m.SecurityPage })));
+const MissionSessionsPage = lazy(() => import('./pages/MissionSessionsPage').then((m) => ({ default: m.MissionSessionsPage })));
+const AnalyticsReportsPage = lazy(() => import('./pages/AnalyticsReportsPage').then((m) => ({ default: m.AnalyticsReportsPage })));
+const DeviceManagementPage = lazy(() => import('./pages/DeviceManagementPage').then((m) => ({ default: m.DeviceManagementPage })));
 
 function readPageIdFromHash() {
   const raw = window.location.hash.replace(/^#\/?/, '').trim();
@@ -184,8 +185,9 @@ function AuthenticatedShell() {
         <main
           id="main-content"
           tabIndex={-1}
-          className="flex-1 p-4 sm:p-6 lg:overflow-y-auto lg:p-8 focus:outline-none"
+          className="flex-1 p-4 sm:p-6 lg:overflow-y-auto lg:p-6 focus:outline-none"
         >
+          <Suspense fallback={<LoadingBox title="Loading page" description="Opening selected screen." />}>
           {activePage.id === 'overview' ? (
             <OverviewPage
               page={activePage}
@@ -233,6 +235,7 @@ function AuthenticatedShell() {
           ) : (
             <PlaceholderPage page={activePage} headingRef={headingRef} />
           )}
+          </Suspense>
         </main>
       </div>
 

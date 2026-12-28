@@ -69,7 +69,7 @@ export function RoverConnectionProvider({ children }) {
   useEffect(() => {
     const timer = setInterval(() => {
       setNowMs(Date.now());
-    }, 250);
+    }, 1000);
     return () => clearInterval(timer);
   }, []);
 

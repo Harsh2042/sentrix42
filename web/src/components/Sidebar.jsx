@@ -1,8 +1,8 @@
-import { useEffect, useRef } from 'react';
+import { memo, useEffect, useRef } from 'react';
 import { X, PanelLeftClose, PanelLeftOpen, Bot } from 'lucide-react';
 import { PAGES } from '../data/pages';
 
-export function Sidebar({
+export const Sidebar = memo(function Sidebar({
   activePageId,
   onSelectPage,
   mobileOpen,
@@ -171,4 +171,4 @@ export function Sidebar({
       </aside>
     </>
   );
-}
+});

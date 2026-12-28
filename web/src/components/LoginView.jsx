@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Bot, LogIn, ShieldAlert } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
-import { IS_DEMO_MODE } from '../lib/demoRuntime';
+import { IS_DEMO_MODE } from '../lib/demoFlag';
 import { ErrorBox } from './StateBox';
 
 export function LoginView() {

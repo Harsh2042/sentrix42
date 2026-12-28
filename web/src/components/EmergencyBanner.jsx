@@ -1,3 +1,4 @@
+import { memo } from 'react';
 import { AlertOctagon, CheckCircle2, RotateCcw, ShieldAlert, X } from 'lucide-react';
 
 /**
@@ -7,7 +8,7 @@ import { AlertOctagon, CheckCircle2, RotateCcw, ShieldAlert, X } from 'lucide-re
  * - "Stopped"
  * - "Not confirmed. Use the physical stop."
  */
-export function EmergencyBanner({ emergency, userRole, onOpenReset, onDismissNotice }) {
+export const EmergencyBanner = memo(function EmergencyBanner({ emergency, userRole, onOpenReset, onDismissNotice }) {
   const canReset = userRole === 'Admin' || userRole === 'Operator';
 
   if (!emergency?.latched && emergency?.resetNotice) {
@@ -94,4 +95,4 @@ export function EmergencyBanner({ emergency, userRole, onOpenReset, onDismissNot
       </div>
     </div>
   );
-}
+});

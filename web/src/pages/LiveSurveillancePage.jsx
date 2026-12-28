@@ -9,7 +9,7 @@ import {
   Square,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
-import { drawDemoCameraFrame, IS_DEMO_MODE } from '../lib/demoRuntime';
+import { IS_DEMO_MODE } from '../lib/demoFlag';
 import {
   EmptyBox,
   ErrorBox,
@@ -377,13 +377,23 @@ export function LiveSurveillancePage({ page, headingRef }) {
     if (!IS_DEMO_MODE || !showImg || !demoCanvasRef.current) return undefined;
     setImgLoaded(true);
     setImgFailed(false);
-    const draw = () => {
-      demoFrameSeqRef.current += 1;
-      drawDemoCameraFrame(demoCanvasRef.current, demoFrameSeqRef.current, Date.now());
+    let active = true;
+    let id = null;
+    import('../lib/demoRuntime.js').then(({ drawDemoCameraFrame }) => {
+      if (!active) return;
+      const draw = () => {
+        demoFrameSeqRef.current += 1;
+        if (demoCanvasRef.current) {
+          drawDemoCameraFrame(demoCanvasRef.current, demoFrameSeqRef.current, Date.now());
+        }
+      };
+      draw();
+      id = setInterval(draw, 125); // 8 FPS animated test pattern
+    });
+    return () => {
+      active = false;
+      if (id) clearInterval(id);
     };
-    draw();
-    const id = setInterval(draw, 125); // 8 FPS animated test pattern
-    return () => clearInterval(id);
   }, [showImg, streamKey]);
 
   const resolutionLabel =

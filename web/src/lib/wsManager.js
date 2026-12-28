@@ -124,6 +124,8 @@ class RoverWsManager {
     this.url = getDefaultWsUrl();
     this.ws = null;
     this.listeners = new Set();
+    this.notifyTimer = null;
+    this.lastNotifyAt = 0;
     this.manualDisconnect = false;
     this.hasConnectedOnce = false;
     this.reconnectTimer = null;
@@ -251,10 +253,33 @@ class RoverWsManager {
     };
   }
 
-  updateState(patch) {
-    this.state = { ...this.state, ...patch };
+  emitNow() {
+    if (this.notifyTimer) {
+      clearTimeout(this.notifyTimer);
+      this.notifyTimer = null;
+    }
+    this.lastNotifyAt = Date.now();
     for (const listener of this.listeners) {
       listener(this.state);
+    }
+  }
+
+  updateState(patch, { coalesce = false } = {}) {
+    this.state = { ...this.state, ...patch };
+    if (!coalesce) {
+      this.emitNow();
+      return;
+    }
+    // Coalesce routine high-frequency telemetry (100 ms sensors, 200 ms motors)
+    // to max ~2 UI redraws/sec while keeping safety/state/command replies instant.
+    const minIntervalMs = 500;
+    const elapsed = Date.now() - this.lastNotifyAt;
+    if (elapsed >= minIntervalMs) {
+      this.emitNow();
+    } else if (!this.notifyTimer) {
+      this.notifyTimer = setTimeout(() => {
+        this.emitNow();
+      }, minIntervalMs - elapsed);
     }
   }
 
@@ -1036,23 +1061,49 @@ class RoverWsManager {
           ? { ...this.state.lastGoodAt, [streamName]: msg.timestamp }
           : this.state.lastGoodAt;
 
-        this.updateState({
-          ...basePatch,
-          ...extraPatch,
-          history: nextHistory,
-          lastGoodAt: nextLastGood,
-          batterySession: nextBatterySession,
-          streams: {
-            ...this.state.streams,
-            [streamName]: {
-              data: msg.payload,
-              timestamp: msg.timestamp,
-              receivedAt,
-              seq: msg.seq,
-              source: msg.source,
+        const prevStream = this.state.streams[streamName];
+        const prevData = prevStream?.data;
+        const safetyChanged =
+          streamName === 'system' ||
+          streamName === 'alerts' ||
+          !prevData ||
+          (streamName === 'motors' &&
+            (prevData.commanded_speed_pct !== p.commanded_speed_pct ||
+              prevData.commanded_direction !== p.commanded_direction ||
+              prevData.estop_cut !== p.estop_cut ||
+              prevData.enabled !== p.enabled ||
+              prevData.error_code !== p.error_code)) ||
+          (streamName === 'battery' &&
+            (prevData.status !== p.status ||
+              prevData.low_voltage_warning !== p.low_voltage_warning ||
+              prevData.critical_voltage_cutoff !== p.critical_voltage_cutoff)) ||
+          (streamName === 'sensors' && prevData.status !== p.status) ||
+          (streamName === 'network' && prevData.link_state !== p.link_state) ||
+          (streamName === 'camera' && prevData.status !== p.status) ||
+          (streamName === 'ai' &&
+            (prevData.status !== p.status ||
+              prevData.detections_count !== p.detections_count));
+
+        this.updateState(
+          {
+            ...basePatch,
+            ...extraPatch,
+            history: nextHistory,
+            lastGoodAt: nextLastGood,
+            batterySession: nextBatterySession,
+            streams: {
+              ...this.state.streams,
+              [streamName]: {
+                data: msg.payload,
+                timestamp: msg.timestamp,
+                receivedAt,
+                seq: msg.seq,
+                source: msg.source,
+              },
             },
           },
-        });
+          { coalesce: !safetyChanged }
+        );
       }
     }
   }

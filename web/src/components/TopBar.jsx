@@ -1,3 +1,4 @@
+import { memo } from 'react';
 import {
   Menu,
   Wifi,
@@ -42,7 +43,7 @@ function StatusChip({ icon: Icon, label, value, toneClass = 'border-border bg-su
  * - Alert bell, Change Password, Log Out
  * - Emergency stop button (turned off until Phase 6)
  */
-export function TopBar({
+export const TopBar = memo(function TopBar({
   robotName = 'Sentrix 2',
   robotId = 'Unknown',
   isSimulated = true,
@@ -189,4 +190,4 @@ export function TopBar({
       </div>
     </header>
   );
-}
+});

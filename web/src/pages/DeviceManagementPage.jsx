@@ -11,7 +11,7 @@ import {
   X,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
-import { IS_DEMO_MODE } from '../lib/demoRuntime';
+import { IS_DEMO_MODE } from '../lib/demoFlag';
 import {
   EmptyBox,
   ErrorBox,

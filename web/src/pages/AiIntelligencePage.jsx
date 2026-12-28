@@ -12,7 +12,7 @@ import {
   X,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
-import { drawDemoCameraFrame, IS_DEMO_MODE } from '../lib/demoRuntime';
+import { IS_DEMO_MODE } from '../lib/demoFlag';
 import {
   EmptyBox,
   ErrorBox,
@@ -288,18 +288,26 @@ export function AiIntelligencePage({ page, headingRef }) {
     setFrameImgError(false);
   }, [currentFrameId]);
 
-  // Demo Mode draws a clearly labelled simulated canvas frame.
+  // Demo Mode draws a clearly labelled simulated canvas frame (lazy-loaded so real builds drop demoRuntime.js).
   useEffect(() => {
     if (!IS_DEMO_MODE) return;
     if (status?.state === 'offline') return;
-    const render = () => {
-      if (demoCanvasRef.current) {
-        drawDemoCameraFrame(demoCanvasRef.current, demoFrameSeqRef.current++, Date.now());
-      }
+    let active = true;
+    let timer = null;
+    import('../lib/demoRuntime.js').then(({ drawDemoCameraFrame }) => {
+      if (!active) return;
+      const render = () => {
+        if (demoCanvasRef.current) {
+          drawDemoCameraFrame(demoCanvasRef.current, demoFrameSeqRef.current++, Date.now());
+        }
+      };
+      render();
+      timer = setInterval(render, 1000);
+    });
+    return () => {
+      active = false;
+      if (timer) clearInterval(timer);
     };
-    render();
-    const timer = setInterval(render, 1000);
-    return () => clearInterval(timer);
   }, [status?.state]);
 
   const handleCloseSnapshot = useCallback(() => {
