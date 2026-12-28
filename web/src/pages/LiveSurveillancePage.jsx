@@ -21,44 +21,48 @@ import {
 const STATUS_BADGE = {
   connecting: {
     label: 'Connecting',
-    className: 'border-loading-border bg-loading-bg text-loading-ink',
+    className: 'sx-badge-lavender',
   },
   live: {
     label: 'Live',
-    className: 'border-accent bg-surface text-accent',
+    className: 'sx-badge-live',
   },
   stale: {
     label: 'Stale',
-    className: 'border-stale-border bg-stale-bg text-stale-ink',
+    className: 'sx-badge-stale',
   },
   offline: {
     label: 'Offline',
-    className: 'border-error-border bg-error-bg text-error-ink',
+    className: 'sx-badge-offline',
   },
   error: {
     label: 'Error',
-    className: 'border-error-border bg-error-bg text-error-ink',
+    className: 'rounded-full border border-error-border bg-error-bg text-error-ink',
   },
   unavailable: {
     label: 'Unavailable',
-    className: 'border-unavailable-border bg-unavailable-bg text-unavailable-ink',
+    className: 'sx-badge-lavender',
   },
   restricted: {
     label: 'Restricted',
-    className: 'border-warning-border-strong bg-warning-bg-soft text-warning-ink-strong',
+    className: 'sx-badge-stale',
   },
 };
 
-function formatUtcTime(epochMs) {
+function formatLocalTime(epochMs) {
   if (typeof epochMs !== 'number' || !Number.isFinite(epochMs)) return 'Unavailable';
-  const d = new Date(epochMs);
-  return `${d.toISOString().slice(11, 23)} UTC`;
+  return new Date(epochMs).toLocaleTimeString([], {
+    hour12: false,
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+  });
 }
 
 function formatAge(ageMs) {
   if (typeof ageMs !== 'number' || !Number.isFinite(ageMs)) return null;
-  if (ageMs < 1000) return `${Math.round(ageMs)} ms ago`;
-  return `${(ageMs / 1000).toFixed(1)} s ago`;
+  if (ageMs < 1500) return 'Just now';
+  return `${Math.round(ageMs / 1000)} s ago`;
 }
 
 function formatUptime(ms) {
@@ -77,34 +81,32 @@ function sourceLabel(source) {
     case 'settings':
       return 'Admin settings';
     case 'env':
-      return 'Server .env (CAMERA_URL)';
+      return 'Server setup';
     case 'env_invalid':
-      return 'Invalid CAMERA_URL';
+      return 'Invalid address';
     default:
-      return 'Not configured';
+      return 'Not set up';
   }
 }
 
 function MetricCard({ label, value, subtext = null, lastUpdatedText = 'Unknown' }) {
   const isUnavail = value === 'Unavailable';
   return (
-    <div className="flex flex-col justify-between rounded-lg border border-border bg-surface p-4 space-y-2">
+    <div className="sx-card flex flex-col justify-between p-4 space-y-2">
       <div>
-        <dt className="text-xs font-medium uppercase tracking-wide text-ink-muted">
-          {label}
-        </dt>
+        <dt className="sx-section-label">{label}</dt>
         <dd
-          className={`mt-1 break-words font-mono text-sm font-bold ${
+          className={`mt-1 break-words font-display text-[15px] font-bold ${
             isUnavail ? 'text-ink-muted' : 'text-ink'
           }`}
         >
           {value}
         </dd>
         {subtext && (
-          <p className="mt-1 text-xs text-ink-muted">{subtext}</p>
+          <p className="mt-1 text-[12px] text-ink-muted">{subtext}</p>
         )}
       </div>
-      <p className="border-t border-border pt-1.5 font-mono text-[11px] text-ink-muted">
+      <p className="border-t border-border pt-2 text-[12px] text-ink-muted">
         Last updated: {lastUpdatedText}
       </p>
     </div>
@@ -412,37 +414,38 @@ export function LiveSurveillancePage({ page, headingRef }) {
 
   return (
     <div className="mx-auto max-w-6xl space-y-6">
-      <header className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex items-start gap-3">
+      <header className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex items-start gap-4">
           <div
-            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-border bg-surface text-accent"
+            className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-soft-purple text-accent"
             aria-hidden="true"
           >
             <Icon className="h-6 w-6" />
           </div>
           <div>
+            <p className="sx-section-label">Camera</p>
             <div className="flex flex-wrap items-center gap-2">
               <h1
                 ref={headingRef}
                 tabIndex={-1}
-                className="text-2xl font-bold tracking-tight text-ink focus:outline-none"
+                className="text-[28px] font-bold leading-tight tracking-tight text-ink focus:outline-none"
               >
                 {page.title}
               </h1>
               <span
                 data-testid="camera-state-badge"
-                className={`inline-flex items-center rounded border px-2 py-0.5 text-xs font-bold uppercase tracking-wide ${badge.className}`}
+                className={`inline-flex items-center px-3 py-0.5 text-[12px] font-semibold ${badge.className}`}
               >
                 {badge.label}
               </span>
               {status?.simulated === true && (
-                <span className="inline-flex items-center rounded border border-stale-border bg-stale-bg px-2 py-0.5 text-xs font-bold uppercase tracking-wide text-stale-ink">
+                <span className="sx-badge-lavender inline-flex items-center px-3 py-0.5 text-[12px] font-semibold">
                   Simulated
                 </span>
               )}
             </div>
-            <p className="mt-1 text-sm text-ink-muted">
-              Authenticated server-proxied MJPEG feed. Separate from robot driving and Emergency Stop.
+            <p className="mt-1 text-[15px] text-ink-muted">
+              Live video from the rover camera. Runs separately from driving and Emergency Stop.
             </p>
           </div>
         </div>
@@ -461,11 +464,11 @@ export function LiveSurveillancePage({ page, headingRef }) {
         <>
           <section
             aria-label="Live camera feed"
-            className="rounded-lg border border-border bg-surface p-4 space-y-4"
+            className="sx-card p-4 sm:p-6 space-y-4"
           >
             <div
               ref={viewerRef}
-              className="relative flex min-h-72 w-full items-center justify-center overflow-hidden rounded-md border border-sidebar-border bg-sidebar"
+              className="relative flex min-h-72 w-full items-center justify-center overflow-hidden rounded-[12px] bg-ink"
             >
               {showImg && IS_DEMO_MODE && (
                 <canvas
@@ -502,18 +505,18 @@ export function LiveSurveillancePage({ page, headingRef }) {
               )}
 
               {showImg && status?.simulated === true && (
-                <div className="pointer-events-none absolute top-3 right-3 rounded border border-stale-border bg-stale-bg px-2 py-0.5 text-xs font-bold uppercase tracking-wide text-stale-ink">
+                <div className="sx-badge-lavender pointer-events-none absolute top-3 right-3 px-3 py-0.5 text-[12px] font-semibold">
                   Simulated Feed
                 </div>
               )}
 
               {showImg && !imgLoaded && effectiveState === 'connecting' && (
-                <div className="absolute inset-0 flex items-center justify-center bg-sidebar/90 p-4">
+                <div className="absolute inset-0 flex items-center justify-center bg-ink/90 p-4">
                   <div className="max-w-sm">
                     <LoadingBox
                       compact
                       title="Connecting"
-                      description="Waiting for the first MJPEG frame from the server proxy."
+                      description="Waiting for the first video image."
                     />
                   </div>
                 </div>
@@ -524,8 +527,8 @@ export function LiveSurveillancePage({ page, headingRef }) {
                   <StaleBox
                     compact
                     title="Feed is stale"
-                    description="No new frame received for over 2 seconds."
-                    lastUpdated={formatUtcTime(status?.lastFrameAt)}
+                    description="No new image received for over 2 seconds."
+                    lastUpdated={formatLocalTime(status?.lastFrameAt)}
                   />
                 </div>
               )}
@@ -533,20 +536,20 @@ export function LiveSurveillancePage({ page, headingRef }) {
               {!showImg && (
                 <div className="w-full max-w-md p-4">
                   {settingsLoading ? (
-                    <LoadingBox compact title="Loading camera configuration" />
+                    <LoadingBox compact title="Loading camera settings" />
                   ) : !streamActive ? (
                     <EmptyBox
                       compact
-                      title="Stream stopped"
-                      description="Press Start to open the authenticated MJPEG stream."
-                      actionLabel="Start stream"
+                      title="Video paused"
+                      description="Press Start to open the live video."
+                      actionLabel="Start video"
                       onAction={handleStart}
                     />
                   ) : effectiveState === 'unavailable' ? (
                     <UnavailableBox
                       compact
-                      title="No camera configured"
-                      description="Set CAMERA_URL in server environment variables or configure a camera URL in Admin settings below."
+                      title="No camera set up"
+                      description="Add a camera address in the Admin settings below to view live video."
                     />
                   ) : effectiveState === 'offline' ? (
                     <ErrorBox
@@ -554,7 +557,7 @@ export function LiveSurveillancePage({ page, headingRef }) {
                       title="Camera offline"
                       description={
                         status?.error ||
-                        'The camera feed is offline or unreachable. Robot driving and Emergency Stop still work separately.'
+                        'The camera cannot be reached right now. Driving and Emergency Stop still work.'
                       }
                       actionLabel="Reconnect"
                       onAction={handleReconnect}
@@ -562,8 +565,8 @@ export function LiveSurveillancePage({ page, headingRef }) {
                   ) : effectiveState === 'error' ? (
                     <ErrorBox
                       compact
-                      title="Camera stream error"
-                      description={status?.error || 'Upstream camera returned an invalid response.'}
+                      title="Camera problem"
+                      description={status?.error || 'Could not read video from the camera.'}
                       actionLabel="Reconnect"
                       onAction={handleReconnect}
                     />
@@ -579,7 +582,7 @@ export function LiveSurveillancePage({ page, headingRef }) {
                 type="button"
                 onClick={handleStart}
                 disabled={streamActive || !configured}
-                className="inline-flex min-h-10 items-center gap-2 rounded-md bg-accent px-4 py-2 text-sm font-semibold text-on-solid hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer"
+                className="sx-btn-primary inline-flex min-h-11 items-center gap-2 cursor-pointer"
               >
                 <Play className="h-4 w-4" aria-hidden="true" />
                 Start
@@ -589,7 +592,7 @@ export function LiveSurveillancePage({ page, headingRef }) {
                 type="button"
                 onClick={handleStop}
                 disabled={!streamActive}
-                className="inline-flex min-h-10 items-center gap-2 rounded-md border border-border-strong bg-surface px-4 py-2 text-sm font-semibold text-ink hover:bg-surface-subtle disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer"
+                className="sx-btn-strong inline-flex min-h-11 items-center gap-2 cursor-pointer"
               >
                 <Square className="h-4 w-4" aria-hidden="true" />
                 Stop
@@ -599,7 +602,7 @@ export function LiveSurveillancePage({ page, headingRef }) {
                 type="button"
                 onClick={handleReconnect}
                 disabled={!configured}
-                className="inline-flex min-h-10 items-center gap-2 rounded-md border border-border-strong bg-surface px-4 py-2 text-sm font-semibold text-ink hover:bg-surface-subtle disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer"
+                className="sx-btn-secondary inline-flex min-h-11 items-center gap-2 cursor-pointer"
               >
                 <RefreshCw className="h-4 w-4" aria-hidden="true" />
                 Reconnect
@@ -608,7 +611,7 @@ export function LiveSurveillancePage({ page, headingRef }) {
               <button
                 type="button"
                 onClick={handleToggleFullscreen}
-                className="inline-flex min-h-10 items-center gap-2 rounded-md border border-border-strong bg-surface px-4 py-2 text-sm font-semibold text-ink hover:bg-surface-subtle cursor-pointer"
+                className="sx-btn-secondary inline-flex min-h-11 items-center gap-2 cursor-pointer"
               >
                 {isFullscreen ? (
                   <Minimize2 className="h-4 w-4" aria-hidden="true" />
@@ -630,7 +633,7 @@ export function LiveSurveillancePage({ page, headingRef }) {
                     effectiveState === 'unavailable' ||
                     (IS_DEMO_MODE && !streamActive)
                   }
-                  className="inline-flex min-h-10 items-center gap-2 rounded-md border border-accent bg-surface px-4 py-2 text-sm font-semibold text-accent hover:bg-info-bg-hover disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer"
+                  className="sx-btn-primary inline-flex min-h-11 items-center gap-2 cursor-pointer"
                 >
                   <Camera className="h-4 w-4" aria-hidden="true" />
                   {snapshotBusy ? 'Saving...' : 'Snapshot'}
@@ -639,17 +642,17 @@ export function LiveSurveillancePage({ page, headingRef }) {
             </div>
 
             {!canSnapshot && (
-              <p className="text-xs text-ink-muted">
-                Snapshot download is restricted to Operator and Admin roles.
+              <p className="text-[12px] text-ink-muted">
+                Saving snapshots is allowed for Operator and Admin accounts only.
               </p>
             )}
 
             {snapshotMsg && (
               <p
                 role={snapshotMsg.ok ? 'status' : 'alert'}
-                className={`rounded-md border px-3 py-2 text-sm ${
+                className={`rounded-[12px] border px-4 py-2 text-[14px] ${
                   snapshotMsg.ok
-                    ? 'border-border bg-surface-subtle text-ink'
+                    ? 'border-border bg-canvas text-ink'
                     : 'border-error-border bg-error-bg text-error-ink'
                 }`}
               >
@@ -658,55 +661,58 @@ export function LiveSurveillancePage({ page, headingRef }) {
             )}
           </section>
 
-          <section aria-label="Camera readings">
-            <h2 className="mb-3 text-base font-bold text-ink">Camera Readings</h2>
-            <dl className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <section aria-label="Camera readings" className="space-y-4">
+            <div>
+              <p className="sx-section-label">Live Readings</p>
+              <h2 className="text-[22px] font-bold text-ink">Camera Readings</h2>
+            </div>
+            <dl className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
               <MetricCard
                 label="Camera Name"
                 value={status?.name || 'Unavailable'}
-                lastUpdatedText={formatUtcTime(statusUpdatedAt)}
+                lastUpdatedText={formatLocalTime(statusUpdatedAt)}
               />
               <MetricCard
-                label="Protocol"
+                label="Format"
                 value={status?.protocol ? status.protocol.toUpperCase() : 'Unavailable'}
-                lastUpdatedText={formatUtcTime(statusUpdatedAt)}
+                lastUpdatedText={formatLocalTime(statusUpdatedAt)}
               />
               <MetricCard
                 label="Resolution"
                 value={resolutionLabel}
-                lastUpdatedText={formatUtcTime(statusUpdatedAt)}
+                lastUpdatedText={formatLocalTime(statusUpdatedAt)}
               />
               <MetricCard
                 label="FPS"
                 value={fpsLabel}
-                lastUpdatedText={formatUtcTime(statusUpdatedAt)}
+                lastUpdatedText={formatLocalTime(statusUpdatedAt)}
               />
               <MetricCard
-                label="Latency"
+                label="Delay"
                 value={latencyLabel}
-                subtext={latencyLabel === 'Unavailable' ? 'Not measured end-to-end' : null}
-                lastUpdatedText={formatUtcTime(statusUpdatedAt)}
+                subtext={latencyLabel === 'Unavailable' ? 'Not measured yet' : null}
+                lastUpdatedText={formatLocalTime(statusUpdatedAt)}
               />
               <MetricCard
-                label="Last Frame Time"
-                value={formatUtcTime(status?.lastFrameAt)}
+                label="Last Image"
+                value={formatLocalTime(status?.lastFrameAt)}
                 subtext={ageText}
-                lastUpdatedText={formatUtcTime(statusUpdatedAt)}
+                lastUpdatedText={formatLocalTime(statusUpdatedAt)}
               />
               <MetricCard
                 label="Camera Uptime"
                 value={formatUptime(status?.uptimeMs)}
-                lastUpdatedText={formatUtcTime(statusUpdatedAt)}
+                lastUpdatedText={formatLocalTime(statusUpdatedAt)}
               />
               <MetricCard
                 label="Current Error"
                 value={status?.error || 'None'}
                 subtext={
                   typeof status?.activeViewers === 'number'
-                    ? `Active viewers: ${status.activeViewers}`
-                    : 'Active viewers: Unavailable'
+                    ? `Watching now: ${status.activeViewers}`
+                    : 'Watching now: Unavailable'
                 }
-                lastUpdatedText={formatUtcTime(statusUpdatedAt)}
+                lastUpdatedText={formatLocalTime(statusUpdatedAt)}
               />
             </dl>
           </section>
@@ -714,15 +720,16 @@ export function LiveSurveillancePage({ page, headingRef }) {
           {Array.isArray(status?.errors) && status.errors.length > 0 && (
             <section
               aria-label="Recent camera errors"
-              className="rounded-lg border border-border bg-surface p-4"
+              className="sx-card p-6"
             >
-              <h2 className="text-base font-bold text-ink">Recent Errors</h2>
-              <ul className="mt-2 divide-y divide-border text-sm">
+              <p className="sx-section-label">Issues</p>
+              <h2 className="text-[22px] font-bold text-ink">Recent Errors</h2>
+              <ul className="mt-4 divide-y divide-border text-[15px]">
                 {status.errors.map((errItem, idx) => (
                   <li key={`${errItem.ts}-${idx}`} className="flex flex-wrap justify-between gap-2 py-2">
                     <span className="text-error-ink">{errItem.message}</span>
-                    <span className="font-mono text-xs text-ink-muted">
-                      {formatUtcTime(errItem.ts)}
+                    <span className="text-[12px] text-ink-muted">
+                      {formatLocalTime(errItem.ts)}
                     </span>
                   </li>
                 ))}
@@ -735,19 +742,22 @@ export function LiveSurveillancePage({ page, headingRef }) {
       {isAdmin && (
         <section
           aria-label="Admin camera settings"
-          className="rounded-lg border border-border bg-surface p-4 space-y-4"
+          className="sx-card-pink p-6 space-y-4"
         >
           <div className="flex items-center gap-2">
             <ShieldAlert className="h-5 w-5 text-accent" aria-hidden="true" />
-            <h2 className="text-base font-bold text-ink">Admin Camera Settings</h2>
+            <div>
+              <p className="sx-section-label">Admin Only</p>
+              <h2 className="text-[22px] font-bold text-ink">Camera Settings</h2>
+            </div>
           </div>
 
-          <p className="text-xs text-ink-muted">
-            Current source: <span className="font-mono font-semibold text-ink">{sourceLabel(camSettings?.source)}</span>
+          <p className="text-[12px] text-ink-muted">
+            Source: <strong className="text-ink">{sourceLabel(camSettings?.source)}</strong>
             {camSettings?.effectiveDisplayUrl ? (
               <>
-                {' · '}Active endpoint:{' '}
-                <span className="font-mono text-ink">{camSettings.effectiveDisplayUrl}</span>
+                {' · '}Address:{' '}
+                <strong className="text-ink">{camSettings.effectiveDisplayUrl}</strong>
               </>
             ) : null}
           </p>
@@ -759,19 +769,19 @@ export function LiveSurveillancePage({ page, headingRef }) {
                 type="checkbox"
                 checked={draftViewerAllowed}
                 onChange={(e) => setDraftViewerAllowed(e.target.checked)}
-                className="mt-1 h-4 w-4 accent-accent cursor-pointer"
+                className="mt-1 h-4 w-4 cursor-pointer"
               />
-              <label htmlFor="camera-viewer-allowed" className="text-sm text-ink cursor-pointer">
+              <label htmlFor="camera-viewer-allowed" className="text-[15px] text-ink cursor-pointer">
                 <span className="font-semibold">Allow Viewers to watch Live Surveillance</span>
-                <span className="block text-xs text-ink-muted">
-                  Off by default. Snapshots always remain restricted to Operator and Admin.
+                <span className="block text-[12px] text-ink-muted">
+                  Off by default. Snapshots stay restricted to Operator and Admin.
                 </span>
               </label>
             </div>
 
             <div>
-              <label htmlFor="camera-url-input" className="block text-sm font-semibold text-ink">
-                Camera Address Override (optional)
+              <label htmlFor="camera-url-input" className="block text-[15px] font-semibold text-ink">
+                Camera Address (optional)
               </label>
               <input
                 id="camera-url-input"
@@ -779,25 +789,25 @@ export function LiveSurveillancePage({ page, headingRef }) {
                 value={draftUrl}
                 onChange={(e) => setDraftUrl(e.target.value)}
                 placeholder="http://host:port"
-                className="mt-1 w-full max-w-lg rounded-md border border-border-strong bg-surface px-3 py-2 font-mono text-sm text-ink"
+                className="mt-1 min-h-11 w-full max-w-lg rounded-[12px] border border-border-strong bg-surface px-4 py-2 text-[15px] text-ink"
               />
-              <p className="mt-1 text-xs text-ink-muted">
-                Leave blank to use server environment variable <code className="font-mono">CAMERA_URL</code>. Do not include passwords in the URL.
+              <p className="mt-1 text-[12px] text-ink-muted">
+                Leave blank to use the server camera address. Never put passwords in the address.
               </p>
             </div>
 
-            <div className="flex flex-wrap items-center gap-3">
+            <div className="flex flex-wrap items-center gap-4">
               <button
                 type="submit"
                 disabled={savingSettings}
-                className="inline-flex min-h-10 items-center rounded-md bg-accent px-4 py-2 text-sm font-semibold text-on-solid hover:bg-accent-hover disabled:opacity-50 cursor-pointer"
+                className="sx-btn-primary inline-flex min-h-11 items-center cursor-pointer"
               >
                 {savingSettings ? 'Saving...' : 'Save camera settings'}
               </button>
               {saveFeedback && (
                 <span
                   role={saveFeedback.ok ? 'status' : 'alert'}
-                  className={`text-sm font-medium ${
+                  className={`text-[14px] font-medium ${
                     saveFeedback.ok ? 'text-ink' : 'text-error-ink'
                   }`}
                 >
@@ -809,10 +819,10 @@ export function LiveSurveillancePage({ page, headingRef }) {
         </section>
       )}
 
-      <aside className="rounded-lg border border-border bg-surface-subtle p-4 text-sm text-ink-muted">
-        <p className="font-semibold text-ink">Phase 17 scope</p>
+      <aside className="sx-card-purple p-4 text-[14px] text-ink">
+        <p className="sx-section-label">Note</p>
         <p className="mt-1">
-          Video recording is not built yet and waits for the final camera choice. AI object detection is not built yet.
+          Video recording is not built yet and waits for the final camera choice.
         </p>
       </aside>
     </div>

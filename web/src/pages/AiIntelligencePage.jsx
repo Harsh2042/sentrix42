@@ -23,36 +23,54 @@ import {
 
 const STATUS_META = {
   online: {
-    label: 'Online',
+    label: 'Live',
     icon: CheckCircle2,
-    className: 'border-accent bg-surface text-accent',
+    className: 'sx-badge-live',
   },
   stale: {
     label: 'Stale',
     icon: ClockAlert,
-    className: 'border-stale-border bg-stale-bg text-stale-ink',
+    className: 'sx-badge-stale',
   },
   offline: {
     label: 'Offline',
     icon: WifiOff,
-    className: 'border-error-border bg-error-bg text-error-ink',
+    className: 'sx-badge-offline',
   },
   unavailable: {
     label: 'Unavailable',
     icon: ImageOff,
-    className: 'border-unavailable-border bg-unavailable-bg text-unavailable-ink',
+    className: 'sx-badge-lavender',
   },
 };
 
-function formatUtcTime(epochMs) {
+function formatLocalDateTime(epochMs) {
   if (typeof epochMs !== 'number' || !Number.isFinite(epochMs)) return 'Unavailable';
-  return `${new Date(epochMs).toISOString().replace('T', ' ').slice(0, 23)} UTC`;
+  return new Date(epochMs).toLocaleString([], {
+    hour12: false,
+    year: 'numeric',
+    month: 'short',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+  });
+}
+
+function formatLocalTime(epochMs) {
+  if (typeof epochMs !== 'number' || !Number.isFinite(epochMs)) return 'Unavailable';
+  return new Date(epochMs).toLocaleTimeString([], {
+    hour12: false,
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+  });
 }
 
 function formatAge(ageMs) {
   if (typeof ageMs !== 'number' || !Number.isFinite(ageMs)) return null;
-  if (ageMs < 1000) return `${Math.round(ageMs)} ms ago`;
-  return `${(ageMs / 1000).toFixed(1)} s ago`;
+  if (ageMs < 1500) return 'Just now';
+  return `${Math.round(ageMs / 1000)} s ago`;
 }
 
 function formatConfidence(value) {
@@ -63,21 +81,19 @@ function formatConfidence(value) {
 function MetricCard({ label, value, subtext = null, lastUpdatedText = 'Unknown' }) {
   const mutedValue = value === 'Unavailable' || value === 'Unknown';
   return (
-    <div className="flex flex-col justify-between space-y-2 rounded-lg border border-border bg-surface p-4">
+    <div className="sx-card flex flex-col justify-between space-y-2 p-4">
       <div>
-        <dt className="text-xs font-medium uppercase tracking-wide text-ink-muted">
-          {label}
-        </dt>
+        <dt className="sx-section-label">{label}</dt>
         <dd
-          className={`mt-1 break-words font-mono text-sm font-bold ${
+          className={`mt-1 break-words font-display text-[15px] font-bold ${
             mutedValue ? 'text-ink-muted' : 'text-ink'
           }`}
         >
           {value}
         </dd>
-        {subtext && <p className="mt-1 text-xs text-ink-muted">{subtext}</p>}
+        {subtext && <p className="mt-1 text-[12px] text-ink-muted">{subtext}</p>}
       </div>
-      <p className="border-t border-border pt-1.5 font-mono text-[11px] text-ink-muted">
+      <p className="border-t border-border pt-2 text-[12px] text-ink-muted">
         Last updated: {lastUpdatedText}
       </p>
     </div>
@@ -124,14 +140,14 @@ function SnapshotModal({ event, onClose }) {
         if (e.target === e.currentTarget) onCloseRef.current?.();
       }}
     >
-      <div className="w-full max-w-2xl space-y-4 rounded-xl border border-border-strong bg-surface p-5 shadow-lg">
+      <div className="sx-card w-full max-w-2xl space-y-4 p-6">
         <div className="flex items-start justify-between gap-3">
           <div>
-            <h2 id="ai-snapshot-modal-title" className="text-base font-bold text-ink">
+            <h2 id="ai-snapshot-modal-title" className="text-[22px] font-bold text-ink">
               {event.label} detected ({formatConfidence(event.confidence)})
             </h2>
-            <p className="mt-0.5 font-mono text-xs text-ink-muted">
-              {event.timestampUtc || formatUtcTime(event.epochMs)} · Source: {event.source || 'Unknown'}
+            <p className="mt-0.5 text-[12px] text-ink-muted">
+              {formatLocalDateTime(event.epochMs)} · Source: {event.source || 'Unknown'}
             </p>
           </div>
           <button
@@ -139,14 +155,14 @@ function SnapshotModal({ event, onClose }) {
             type="button"
             onClick={onClose}
             aria-label="Close snapshot preview"
-            className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-md border border-border-strong bg-surface text-ink hover:bg-surface-subtle cursor-pointer"
+            className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-border bg-secondary-bg text-ink hover:bg-secondary-hover cursor-pointer"
           >
             <X className="h-4.5 w-4.5" aria-hidden="true" />
           </button>
         </div>
 
         {event.snapshotUrl ? (
-          <div className="relative overflow-hidden rounded-lg border border-border bg-sidebar">
+          <div className="relative overflow-hidden rounded-[12px] bg-ink">
             <img
               src={event.snapshotUrl}
               alt={`${event.label} detected snapshot`}
@@ -157,12 +173,12 @@ function SnapshotModal({ event, onClose }) {
           <UnavailableBox
             compact
             title="Snapshot unavailable"
-            description="No local snapshot file is attached to this detection event."
+            description="No saved picture is attached to this detection."
           />
         )}
 
-        <p className="text-xs text-ink-muted">
-          Saved locally on this computer only (never committed to Git). Observations only — no face recognition.
+        <p className="text-[12px] text-ink-muted">
+          Saved on this computer only. Observations only — no face recognition.
         </p>
       </div>
     </div>
@@ -369,9 +385,9 @@ export function AiIntelligencePage({ page, headingRef }) {
   const isSimulated = Boolean(status?.simulated || IS_DEMO_MODE);
   const lastUpdatedText =
     status?.lastUpdatedAt != null
-      ? `${formatUtcTime(status.lastUpdatedAt)}${formatAge(status.ageMs) ? ` (${formatAge(status.ageMs)})` : ''}`
+      ? `${formatLocalTime(status.lastUpdatedAt)}${formatAge(status.ageMs) ? ` (${formatAge(status.ageMs)})` : ''}`
       : statusPolledAt != null
-        ? 'No frame received yet'
+        ? 'No picture received yet'
         : 'Unknown';
 
   const detections = Array.isArray(status?.detections) ? status.detections : [];
@@ -410,38 +426,39 @@ export function AiIntelligencePage({ page, headingRef }) {
   const sourceText = status?.source || 'Unavailable';
 
   const frameUpdatedText =
-    status?.timestampMs != null ? formatUtcTime(status.timestampMs) : lastUpdatedText;
+    status?.timestampMs != null ? formatLocalTime(status.timestampMs) : lastUpdatedText;
 
   return (
     <div className="mx-auto max-w-6xl space-y-6">
-      <header className="flex flex-wrap items-start justify-between gap-4 border-b border-border pb-4">
-        <div className="flex items-start gap-3">
-          <div className="mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-border bg-surface text-accent">
-            <Icon className="h-5 w-5" aria-hidden="true" />
+      <header className="flex flex-wrap items-start justify-between gap-4">
+        <div className="flex items-start gap-4">
+          <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-soft-purple text-accent">
+            <Icon className="h-6 w-6" aria-hidden="true" />
           </div>
           <div>
+            <p className="sx-section-label">Vision</p>
             <div className="flex flex-wrap items-center gap-2">
               <h1
                 ref={headingRef}
                 tabIndex={-1}
-                className="text-2xl font-bold tracking-tight text-ink focus:outline-none"
+                className="text-[28px] font-bold leading-tight tracking-tight text-ink focus:outline-none"
               >
                 {page.title}
               </h1>
               <span
-                className={`inline-flex items-center gap-1 rounded border px-2 py-0.5 text-xs font-bold uppercase tracking-wide ${badge.className}`}
+                className={`inline-flex items-center gap-1 px-3 py-0.5 text-[12px] font-semibold ${badge.className}`}
               >
                 <BadgeIcon className="h-3.5 w-3.5" aria-hidden="true" />
                 {badge.label}
               </span>
               {isSimulated && (
-                <span className="rounded border border-stale-border bg-stale-bg px-2 py-0.5 text-xs font-bold uppercase tracking-wide text-stale-ink">
+                <span className="sx-badge-lavender px-3 py-0.5 text-[12px] font-semibold">
                   Simulated
                 </span>
               )}
             </div>
-            <p className="mt-1 text-sm text-ink-muted">
-              Advisory object observations synced to the exact checked frame. AI cannot move the rover or override Emergency Stop.
+            <p className="mt-1 text-[15px] text-ink-muted">
+              Objects detected on the latest checked picture. AI cannot drive the rover or block Emergency Stop.
             </p>
           </div>
         </div>
@@ -452,7 +469,7 @@ export function AiIntelligencePage({ page, headingRef }) {
             fetchStatus();
             fetchEvents();
           }}
-          className="inline-flex min-h-9 items-center gap-1.5 rounded-md border border-border-strong bg-surface px-3 py-1.5 text-sm font-semibold text-ink hover:bg-surface-subtle cursor-pointer"
+          className="sx-btn-secondary inline-flex min-h-11 items-center gap-2 cursor-pointer"
         >
           <RefreshCw className="h-4 w-4" aria-hidden="true" />
           Refresh
@@ -460,7 +477,7 @@ export function AiIntelligencePage({ page, headingRef }) {
       </header>
 
       {statusLoading && !status && (
-        <LoadingBox title="Loading AI status" description="Contacting server for AI detector status." />
+        <LoadingBox title="Loading AI status" description="Checking the AI service." />
       )}
 
       {statusError && (
@@ -470,16 +487,16 @@ export function AiIntelligencePage({ page, headingRef }) {
       {status && !status.configured && !IS_DEMO_MODE && (
         <UnavailableBox
           compact
-          title="AI ingest token not configured"
-          description="Set AI_INGEST_TOKEN in server/.env and ai/.env before starting the Python detector. Driving and Emergency Stop continue normally."
+          title="AI service not set up yet"
+          description="Set up the AI connection before starting detection. Driving and Emergency Stop still work."
         />
       )}
 
       {status && serviceState === 'offline' && (
         <UnavailableBox
           compact
-          title="AI detector is offline"
-          description="No recent detection frame has been received. Driving and Emergency Stop still work independently."
+          title="AI service is offline"
+          description="No recent picture has been checked. Driving and Emergency Stop still work."
           lastUpdated={lastUpdatedText}
         />
       )}
@@ -487,14 +504,18 @@ export function AiIntelligencePage({ page, headingRef }) {
       {status && serviceState === 'stale' && (
         <StaleBox
           compact
-          title="AI detections are stale"
-          description="No new checked frame arrived within the 3 second freshness limit."
+          title="AI readings are stale"
+          description="No new checked picture arrived in the last 3 seconds."
           lastUpdated={lastUpdatedText}
         />
       )}
 
-      <section aria-label="AI service metrics">
-        <dl className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+      <section aria-label="AI service metrics" className="space-y-4">
+        <div>
+          <p className="sx-section-label">Performance</p>
+          <h2 className="text-[22px] font-bold text-ink">AI Service Status</h2>
+        </div>
+        <dl className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
           <MetricCard
             label="Service Status"
             value={badge.label}
@@ -502,15 +523,15 @@ export function AiIntelligencePage({ page, headingRef }) {
               status?.lastError
                 ? status.lastError
                 : status?.configured
-                  ? 'Ingest token configured (isolated)'
-                  : 'Ingest token missing'
+                  ? 'Ready to receive results'
+                  : 'Not set up'
             }
             lastUpdatedText={lastUpdatedText}
           />
           <MetricCard
-            label="Compute Device"
+            label="Processor"
             value={deviceText}
-            subtext="Runs off the ESP32 control loop"
+            subtext="Runs separately from driving"
             lastUpdatedText={lastUpdatedText}
           />
           <MetricCard
@@ -520,15 +541,15 @@ export function AiIntelligencePage({ page, headingRef }) {
             lastUpdatedText={lastUpdatedText}
           />
           <MetricCard
-            label="Inference FPS"
+            label="Speed (FPS)"
             value={fpsText}
-            subtext="Measured by detector loop"
+            subtext="Pictures checked per second"
             lastUpdatedText={lastUpdatedText}
           />
           <MetricCard
-            label="Processing Delay"
+            label="Delay"
             value={latencyText}
-            subtext="Per-frame inference time"
+            subtext="Time to check one picture"
             lastUpdatedText={lastUpdatedText}
           />
           <MetricCard
@@ -540,30 +561,33 @@ export function AiIntelligencePage({ page, headingRef }) {
         </dl>
       </section>
 
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
         <section
           aria-label="Synchronized checked frame"
-          className="rounded-xl border border-border bg-surface p-4 lg:col-span-2"
+          className="sx-card p-6 lg:col-span-2"
         >
-          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-            <h2 className="flex items-center gap-2 text-base font-bold text-ink">
-              <Camera className="h-4.5 w-4.5 text-accent" aria-hidden="true" />
-              Checked Frame &amp; Synced Boxes
-            </h2>
-            <span className="font-mono text-xs text-ink-muted">
-              Frame: {currentFrameId || 'None'} · {frameUpdatedText}
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <p className="sx-section-label">Live View</p>
+              <h2 className="flex items-center gap-2 text-[22px] font-bold text-ink">
+                <Camera className="h-5 w-5 text-accent" aria-hidden="true" />
+                Checked Picture
+              </h2>
+            </div>
+            <span className="text-[12px] text-ink-muted">
+              {frameUpdatedText}
             </span>
           </div>
 
           {serviceState === 'offline' ? (
             <UnavailableBox
-              title="No live AI frame"
-              description="Waiting for the detector to submit a checked frame. Start ai/detector.py to resume observations."
+              title="No live AI picture"
+              description="Waiting for the AI service to check a picture."
               lastUpdated={lastUpdatedText}
             />
           ) : IS_DEMO_MODE ? (
-            <div className="relative overflow-hidden rounded-lg border border-border bg-sidebar">
-              <div className="border-b border-stale-border bg-stale-bg px-3 py-1.5 text-center text-xs font-extrabold uppercase tracking-wide text-stale-ink">
+            <div className="relative overflow-hidden rounded-[12px] bg-ink">
+              <div className="border-b border-badge-stale-border bg-badge-stale-bg px-3 py-1.5 text-center text-[12px] font-bold uppercase tracking-wide text-badge-stale-ink">
                 EXAMPLE ONLY - no AI is running
               </div>
               <div className="relative">
@@ -613,7 +637,6 @@ export function AiIntelligencePage({ page, headingRef }) {
                             fill="var(--color-on-solid)"
                             fontSize="9.5"
                             fontWeight="bold"
-                            fontFamily="monospace"
                           >
                             {boxLabel}
                           </text>
@@ -626,11 +649,11 @@ export function AiIntelligencePage({ page, headingRef }) {
             </div>
           ) : !status?.frameUrl || frameImgError ? (
             <EmptyBox
-              title="Waiting for checked frame"
-              description="No checked JPEG frame is currently available from the AI detector."
+              title="Waiting for picture"
+              description="No checked picture is ready yet."
             />
           ) : (
-            <div className="relative overflow-hidden rounded-lg border border-border bg-sidebar">
+            <div className="relative overflow-hidden rounded-[12px] bg-ink">
               <img
                 key={currentFrameId}
                 src={status.frameUrl}
@@ -700,53 +723,53 @@ export function AiIntelligencePage({ page, headingRef }) {
             </div>
           )}
 
-          <p className="mt-2 font-mono text-[11px] text-ink-muted">
-            Boxes render only when the displayed image frame ID matches the AI result frame ID. Last updated: {frameUpdatedText}
+          <p className="mt-2 text-[12px] text-ink-muted">
+            Boxes match the exact picture shown. Last updated: {frameUpdatedText}
           </p>
         </section>
 
         <section
           aria-label="Current detections"
-          className="flex flex-col justify-between space-y-4 rounded-xl border border-border bg-surface p-4"
+          className="sx-card flex flex-col justify-between space-y-4 p-6"
         >
           <div className="space-y-3">
-            <h2 className="flex items-center gap-2 text-base font-bold text-ink">
-              <Cpu className="h-4.5 w-4.5 text-accent" aria-hidden="true" />
-              Current Detections
-            </h2>
+            <div>
+              <p className="sx-section-label">Objects</p>
+              <h2 className="flex items-center gap-2 text-[22px] font-bold text-ink">
+                <Cpu className="h-5 w-5 text-accent" aria-hidden="true" />
+                Current Detections
+              </h2>
+            </div>
 
             {serviceState === 'offline' ? (
               <UnavailableBox
                 compact
                 title="Offline"
-                description="Live detections are cleared while the AI detector is offline."
+                description="Live detections are cleared while the AI service is offline."
               />
             ) : detections.length === 0 ? (
               <EmptyBox
                 compact
                 title="No objects detected"
-                description="No detections met the active confidence threshold on the latest checked frame."
+                description="Nothing matched the current detection level on this picture."
               />
             ) : (
               <ul className="space-y-2">
                 {detections.map((d, i) => (
                   <li
                     key={`${d.label}-${i}`}
-                    className="rounded-lg border border-border bg-surface-subtle p-3"
+                    className="sx-card-pink p-3"
                   >
                     <div className="flex items-center justify-between gap-2">
                       <span className="font-semibold text-ink">
                         {d.label} detected
                       </span>
-                      <span className="rounded border border-accent bg-surface px-1.5 py-0.5 font-mono text-xs font-bold text-accent">
+                      <span className="sx-badge-lavender px-2.5 py-0.5 text-[12px] font-semibold">
                         {formatConfidence(d.confidence)}
                       </span>
                     </div>
-                    <p className="mt-1 font-mono text-[11px] text-ink-muted">
-                      Source: {sourceText}
-                    </p>
-                    <p className="font-mono text-[11px] text-ink-muted">
-                      Time: {frameUpdatedText}
+                    <p className="mt-1 text-[12px] text-ink-muted">
+                      Source: {sourceText} · {frameUpdatedText}
                     </p>
                   </li>
                 ))}
@@ -754,7 +777,7 @@ export function AiIntelligencePage({ page, headingRef }) {
             )}
           </div>
 
-          <p className="border-t border-border pt-2 font-mono text-[11px] text-ink-muted">
+          <p className="border-t border-border pt-2 text-[12px] text-ink-muted">
             Last updated: {lastUpdatedText}
           </p>
         </section>
@@ -762,25 +785,28 @@ export function AiIntelligencePage({ page, headingRef }) {
 
       <section
         aria-label="AI settings"
-        className="rounded-xl border border-border bg-surface p-5"
+        className="sx-card-pink p-6"
       >
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="flex items-center gap-2 text-base font-bold text-ink">
-            <Lock className="h-4.5 w-4.5 text-accent" aria-hidden="true" />
-            AI Settings
-          </h2>
+          <div>
+            <p className="sx-section-label">Settings</p>
+            <h2 className="flex items-center gap-2 text-[22px] font-bold text-ink">
+              <Lock className="h-5 w-5 text-accent" aria-hidden="true" />
+              AI Settings
+            </h2>
+          </div>
           {savedSettings && (
-            <span className="font-mono text-xs text-ink-muted">
-              Active: confidence {Number(savedSettings.confidenceThreshold).toFixed(2)} · alerts {savedSettings.alertsEnabled ? 'ON' : 'OFF'}
+            <span className="text-[12px] font-medium text-ink-muted">
+              Level {Number(savedSettings.confidenceThreshold).toFixed(2)} · alerts {savedSettings.alertsEnabled ? 'ON' : 'OFF'}
             </span>
           )}
         </div>
 
         {isAdmin ? (
           <form onSubmit={handleSaveSettings} className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-3 sm:items-end">
-            <div className="space-y-1.5">
-              <label htmlFor="ai-conf-threshold" className="block text-sm font-semibold text-ink">
-                Confidence Threshold (0.10 – 0.99)
+            <div className="space-y-2">
+              <label htmlFor="ai-conf-threshold" className="block text-[14px] font-semibold text-ink">
+                Minimum Confidence (0.10 – 0.99)
               </label>
               <div className="flex items-center gap-2">
                 <input
@@ -792,7 +818,7 @@ export function AiIntelligencePage({ page, headingRef }) {
                   value={draftConfidence}
                   onChange={(e) => setDraftConfidence(e.target.value)}
                   aria-label="Confidence threshold slider"
-                  className="flex-1 accent-[var(--color-accent)]"
+                  className="flex-1 accent-[#5e4fa3]"
                 />
                 <input
                   id="ai-conf-threshold"
@@ -802,41 +828,41 @@ export function AiIntelligencePage({ page, headingRef }) {
                   step="0.01"
                   value={draftConfidence}
                   onChange={(e) => setDraftConfidence(e.target.value)}
-                  className="w-20 rounded-md border border-border-strong bg-surface px-2 py-1.5 font-mono text-sm text-ink"
+                  className="min-h-11 w-20 rounded-[12px] border border-border-strong bg-surface px-2 py-1.5 text-[14px] text-ink"
                 />
               </div>
             </div>
 
-            <label className="flex min-h-10 items-center gap-2.5 rounded-lg border border-border bg-surface-subtle px-3 py-2 text-sm font-medium text-ink cursor-pointer">
+            <label className="flex min-h-11 items-center gap-2.5 rounded-[12px] border border-border bg-surface px-3 py-2 text-[14px] font-medium text-ink cursor-pointer">
               <input
                 type="checkbox"
                 checked={draftAlertsEnabled}
                 onChange={(e) => setDraftAlertsEnabled(e.target.checked)}
-                className="h-4 w-4 accent-[var(--color-accent)]"
+                className="h-4 w-4"
               />
-              <span>Send alerts when objects are detected</span>
+              <span>Alert when objects are detected</span>
             </label>
 
             <div>
               <button
                 type="submit"
                 disabled={savingSettings}
-                className="inline-flex min-h-10 items-center justify-center rounded-md bg-accent px-4 py-2 text-sm font-bold text-on-solid hover:bg-accent-hover cursor-pointer disabled:cursor-not-allowed disabled:opacity-50"
+                className="sx-btn-primary inline-flex min-h-11 items-center justify-center cursor-pointer"
               >
                 {savingSettings ? 'Saving...' : 'Save AI Settings'}
               </button>
             </div>
           </form>
         ) : (
-          <p className="mt-2 text-sm text-ink-muted">
-            Read-only view for role <strong>{user?.role || 'Unknown'}</strong>. Only an Admin can change the confidence threshold or toggle AI detection alerts.
+          <p className="mt-2 text-[15px] text-ink-muted">
+            Read-only for role <strong>{user?.role || 'Unknown'}</strong>. Only an Admin can change AI settings.
           </p>
         )}
 
         {settingsMessage && (
           <p
             role={settingsMessage.kind === 'error' ? 'alert' : 'status'}
-            className={`mt-3 text-sm font-medium ${
+            className={`mt-3 text-[14px] font-medium ${
               settingsMessage.kind === 'error' ? 'text-error-ink' : 'text-accent'
             }`}
           >
@@ -847,42 +873,43 @@ export function AiIntelligencePage({ page, headingRef }) {
 
       <section
         aria-label="Detection history"
-        className="space-y-4 rounded-xl border border-border bg-surface p-5"
+        className="sx-card space-y-4 p-6"
       >
-        <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center justify-between gap-4">
           <div>
-            <h2 className="text-base font-bold text-ink">Detection History</h2>
-            <p className="text-xs text-ink-muted">
-              One event is saved when an object appears (not every frame). Total matching: {eventsData.total}.
+            <p className="sx-section-label">Records</p>
+            <h2 className="text-[22px] font-bold text-ink">Detection History</h2>
+            <p className="text-[12px] text-ink-muted">
+              Saved once when an object appears. Matching events: {eventsData.total}.
             </p>
           </div>
           <div className="flex flex-wrap items-end gap-2">
             <div>
-              <label htmlFor="ai-filter-from" className="block text-xs font-medium text-ink-muted">
-                From date (UTC)
+              <label htmlFor="ai-filter-from" className="sx-section-label block">
+                From date
               </label>
               <input
                 id="ai-filter-from"
                 type="date"
                 value={dateFrom}
                 onChange={(e) => setDateFrom(e.target.value)}
-                className="rounded-md border border-border-strong bg-surface px-2 py-1 text-sm text-ink"
+                className="mt-1 min-h-11 rounded-[12px] border border-border-strong bg-surface px-3 py-1.5 text-[14px] text-ink"
               />
             </div>
             <div>
-              <label htmlFor="ai-filter-to" className="block text-xs font-medium text-ink-muted">
-                To date (UTC)
+              <label htmlFor="ai-filter-to" className="sx-section-label block">
+                To date
               </label>
               <input
                 id="ai-filter-to"
                 type="date"
                 value={dateTo}
                 onChange={(e) => setDateTo(e.target.value)}
-                className="rounded-md border border-border-strong bg-surface px-2 py-1 text-sm text-ink"
+                className="mt-1 min-h-11 rounded-[12px] border border-border-strong bg-surface px-3 py-1.5 text-[14px] text-ink"
               />
             </div>
             <div>
-              <label htmlFor="ai-filter-label" className="block text-xs font-medium text-ink-muted">
+              <label htmlFor="ai-filter-label" className="sx-section-label block">
                 Object
               </label>
               <input
@@ -892,7 +919,7 @@ export function AiIntelligencePage({ page, headingRef }) {
                 value={labelFilter}
                 onChange={(e) => setLabelFilter(e.target.value)}
                 placeholder="e.g. person"
-                className="w-32 rounded-md border border-border-strong bg-surface px-2 py-1 text-sm text-ink"
+                className="mt-1 min-h-11 w-32 rounded-[12px] border border-border-strong bg-surface px-3 py-1.5 text-[14px] text-ink"
               />
               <datalist id="ai-known-labels">
                 {eventsData.labels.map((lbl) => (
@@ -907,7 +934,7 @@ export function AiIntelligencePage({ page, headingRef }) {
                 setDateTo('');
                 setLabelFilter('');
               }}
-              className="inline-flex min-h-8.5 items-center rounded-md border border-border-strong bg-surface px-3 py-1 text-xs font-semibold text-ink hover:bg-surface-subtle cursor-pointer"
+              className="sx-btn-secondary sx-btn-compact inline-flex min-h-11 items-center cursor-pointer"
             >
               Clear
             </button>
@@ -919,56 +946,56 @@ export function AiIntelligencePage({ page, headingRef }) {
         )}
 
         {eventsLoading && eventsData.entries.length === 0 ? (
-          <LoadingBox compact title="Loading history" description="Reading detection events from server." />
+          <LoadingBox compact title="Loading history" description="Reading detection events." />
         ) : eventsData.entries.length === 0 ? (
           <EmptyBox
             compact
             title="No detection events"
-            description="No saved detection events match the selected date or object filters."
+            description="No saved events match your selected filters."
           />
         ) : (
-          <div className="overflow-x-auto rounded-lg border border-border">
-            <table className="w-full min-w-[640px] border-collapse text-left text-sm">
-              <thead className="bg-surface-subtle text-xs font-semibold uppercase tracking-wide text-ink-muted">
+          <div className="overflow-x-auto rounded-[12px] border border-border">
+            <table className="w-full min-w-[640px] border-collapse text-left text-[15px]">
+              <thead className="bg-canvas text-[12px] font-semibold uppercase tracking-[0.08em] text-ink-muted">
                 <tr>
-                  <th className="border-b border-border px-3 py-2">Time (UTC)</th>
-                  <th className="border-b border-border px-3 py-2">Observation</th>
-                  <th className="border-b border-border px-3 py-2">Confidence</th>
-                  <th className="border-b border-border px-3 py-2">Source</th>
-                  <th className="border-b border-border px-3 py-2">Snapshot</th>
+                  <th className="border-b border-border px-4 py-2">Time</th>
+                  <th className="border-b border-border px-4 py-2">Observation</th>
+                  <th className="border-b border-border px-4 py-2">Confidence</th>
+                  <th className="border-b border-border px-4 py-2">Source</th>
+                  <th className="border-b border-border px-4 py-2">Snapshot</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">
                 {eventsData.entries.map((ev) => (
-                  <tr key={ev.eventId} className="hover:bg-surface-subtle">
-                    <td className="whitespace-nowrap px-3 py-2 font-mono text-xs text-ink-muted">
-                      {ev.timestampUtc || formatUtcTime(ev.epochMs)}
+                  <tr key={ev.eventId} className="hover:bg-canvas/70">
+                    <td className="whitespace-nowrap px-4 py-2 text-[12px] text-ink-muted">
+                      {formatLocalDateTime(ev.epochMs)}
                     </td>
-                    <td className="px-3 py-2 font-semibold text-ink">
+                    <td className="px-4 py-2 font-semibold text-ink">
                       {ev.label} detected
                     </td>
-                    <td className="px-3 py-2 font-mono text-xs text-ink">
+                    <td className="px-4 py-2 text-[14px] text-ink">
                       {formatConfidence(ev.confidence)}
                     </td>
-                    <td className="px-3 py-2 font-mono text-xs text-ink-muted">
+                    <td className="px-4 py-2 text-[12px] text-ink-muted">
                       {ev.source || 'Unknown'}
                     </td>
-                    <td className="px-3 py-2">
+                    <td className="px-4 py-2">
                       {ev.snapshotUrl ? (
                         <button
                           type="button"
                           onClick={() => setSelectedSnapshot(ev)}
-                          className="inline-flex items-center gap-2 rounded border border-border-strong bg-surface px-2 py-1 text-xs font-semibold text-ink hover:bg-surface-subtle cursor-pointer"
+                          className="sx-btn-secondary sx-btn-compact inline-flex min-h-11 items-center gap-2 cursor-pointer"
                         >
                           <img
                             src={ev.snapshotUrl}
                             alt={`Thumbnail: ${ev.label} detected`}
-                            className="h-8 w-12 rounded object-cover"
+                            className="h-7 w-10 rounded-[8px] object-cover"
                           />
                           View
                         </button>
                       ) : (
-                        <span className="text-xs text-ink-muted">Unavailable</span>
+                        <span className="text-[12px] text-ink-muted">Unavailable</span>
                       )}
                     </td>
                   </tr>
@@ -981,24 +1008,24 @@ export function AiIntelligencePage({ page, headingRef }) {
 
       <section
         aria-label="Safety and privacy notice"
-        className="rounded-xl border border-border bg-surface-subtle p-4 text-sm text-ink-muted"
+        className="sx-card-purple p-6 text-[14px] text-ink"
       >
-        <h2 className="flex items-center gap-2 text-sm font-bold text-ink">
+        <h2 className="flex items-center gap-2 text-[15px] font-bold text-ink">
           <ShieldCheck className="h-4.5 w-4.5 text-accent" aria-hidden="true" />
           Safety &amp; Privacy
         </h2>
-        <ul className="mt-2 list-disc space-y-1 pl-5 text-xs leading-relaxed">
+        <ul className="mt-2 list-disc space-y-1 pl-5 text-[14px] leading-relaxed">
           <li>
-            <strong>Observations only:</strong> labels state that an object was <em>detected</em>. The system does not classify intent or identity.
+            <strong>Observations only:</strong> labels state that an object was <em>detected</em>, never intent or identity.
           </li>
           <li>
-            <strong>No movement control:</strong> the AI detector uses an isolated ingest token and the server rejects any command fields. Stopping the AI service leaves driving and Emergency Stop working.
+            <strong>No movement control:</strong> stopping the AI service leaves driving and Emergency Stop working.
           </li>
           <li>
-            <strong>Privacy:</strong> no face recognition is performed. Snapshots stay on this local computer (<code>server/data/ai-snapshots/</code>) and are excluded from Git.
+            <strong>Privacy:</strong> no face recognition. Saved snapshots stay on this computer only.
           </li>
           <li>
-            <strong>Accuracy:</strong> listed as <strong>Not measured</strong> until evaluated on a real rover test dataset.
+            <strong>Accuracy:</strong> listed as <strong>Not measured</strong> until tested on real rover footage.
           </li>
         </ul>
       </section>
