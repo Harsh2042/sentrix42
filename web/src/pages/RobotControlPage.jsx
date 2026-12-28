@@ -4,31 +4,29 @@ import {
   ArrowLeft,
   ArrowRight,
   ArrowUp,
+  CameraOff,
   Cog,
   Gauge,
   Lock,
   LockOpen,
+  RefreshCw,
   Square,
   Unlock,
   UserCheck,
+  Video,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import {
   IS_SIMULATED,
   useRoverConnection,
 } from '../context/RoverConnectionContext';
+import { IS_DEMO_MODE } from '../lib/demoFlag';
 import { TAB_ID, wsManager } from '../lib/wsManager';
-import {
-  ErrorBox,
-  LoadingBox,
-  StaleBox,
-  UnavailableBox,
-} from '../components/StateBox';
+import { ErrorBox } from '../components/StateBox';
 import { formatStaleLabel } from '../lib/telemetryRates';
 
 const MOVE_RENEW_INTERVAL_MS = 100;
 const MOVE_LEASE_MS = 300;
-const MOVE_ACK_TIMEOUT_MS = 250;
 
 const CONNECTION_LABEL = {
   connected: 'Connected',
@@ -46,31 +44,210 @@ const DIRECTION_LABEL = {
   none: 'Stopped',
 };
 
-function formatTime(epochMs) {
+function formatLocalTime(epochMs) {
   if (epochMs == null) return 'Unknown';
-  const d = new Date(epochMs);
-  return (
-    d.toLocaleTimeString([], {
-      hour12: false,
-      hour: '2-digit',
-      minute: '2-digit',
-      second: '2-digit',
-    }) + `.${String(d.getMilliseconds()).padStart(3, '0')}`
-  );
+  return new Date(epochMs).toLocaleTimeString([], {
+    hour12: false,
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+  });
 }
 
 function formatAgeShort(ageMs) {
   if (ageMs == null) return 'Unknown';
-  if (ageMs < 1000) return `${ageMs} ms ago`;
-  return `${(ageMs / 1000).toFixed(1)} s ago`;
+  if (ageMs < 1500) return 'Just now';
+  return `${Math.round(ageMs / 1000)} s ago`;
 }
 
 function SimBadge() {
   if (!IS_SIMULATED) return null;
   return (
-    <span className="inline-flex items-center rounded border border-stale-border bg-stale-bg px-1.5 py-0.5 text-[11px] font-bold uppercase tracking-wide text-stale-ink">
+    <span className="sx-badge-blush inline-flex items-center rounded-md px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide">
       Simulated
     </span>
+  );
+}
+
+/**
+ * Isolated live camera preview. Camera errors or outages never block driving.
+ */
+function DriveCameraPanel({ userRole }) {
+  const [camSettings, setCamSettings] = useState(null);
+  const [camStatus, setCamStatus] = useState(null);
+  const [camUpdatedAt, setCamUpdatedAt] = useState(null);
+  const [imgFailed, setImgFailed] = useState(false);
+  const [imgLoaded, setImgLoaded] = useState(false);
+  const [streamKey, setStreamKey] = useState(1);
+  const imgFailedRef = useRef(false);
+
+  const loadCamera = useCallback(async () => {
+    if (IS_DEMO_MODE) return;
+    try {
+      const sRes = await fetch('/api/settings/camera', { cache: 'no-store', credentials: 'same-origin' });
+      if (!sRes.ok) {
+        setCamSettings({ configured: false, viewerAllowed: false });
+        return;
+      }
+      const settings = await sRes.json();
+      setCamSettings(settings);
+      if (userRole === 'Viewer' && !settings.viewerAllowed) {
+        setCamStatus({ state: 'blocked', error: 'Viewer camera access is turned off.' });
+        return;
+      }
+      if (!settings.configured) {
+        setCamStatus({ state: 'unavailable', error: 'No camera set up yet.' });
+        return;
+      }
+      const stRes = await fetch('/api/camera/status', { cache: 'no-store', credentials: 'same-origin' });
+      if (!stRes.ok) {
+        setCamStatus({ state: 'offline', error: 'Camera unavailable.' });
+        return;
+      }
+      const st = await stRes.json();
+      setCamStatus(st);
+      setCamUpdatedAt(Date.now());
+      if (st.state === 'live' && imgFailedRef.current) {
+        imgFailedRef.current = false;
+        setImgFailed(false);
+        setImgLoaded(false);
+        setStreamKey((k) => k + 1);
+      }
+    } catch {
+      setCamStatus({ state: 'offline', error: 'Camera offline. Driving still works.' });
+    }
+  }, [userRole]);
+
+  useEffect(() => {
+    if (IS_DEMO_MODE) return undefined;
+    loadCamera();
+    const id = setInterval(loadCamera, 2500);
+    return () => clearInterval(id);
+  }, [loadCamera]);
+
+  const handleRetry = () => {
+    imgFailedRef.current = false;
+    setImgFailed(false);
+    setImgLoaded(false);
+    setStreamKey((k) => k + 1);
+    loadCamera();
+  };
+
+  const blocked = Boolean(userRole === 'Viewer' && camSettings && !camSettings.viewerAllowed);
+  const configured = Boolean(camSettings?.configured);
+  const rawState = IS_DEMO_MODE
+    ? 'unavailable'
+    : blocked
+      ? 'blocked'
+      : !configured && camSettings
+        ? 'unavailable'
+        : imgFailed
+          ? 'offline'
+          : camStatus?.state || 'connecting';
+
+  const badgeText =
+    rawState === 'live'
+      ? 'Live'
+      : rawState === 'stale'
+        ? 'Stale'
+        : rawState === 'offline'
+          ? 'Offline'
+          : rawState === 'blocked'
+            ? 'Blocked'
+            : rawState === 'connecting'
+              ? 'Connecting'
+              : 'Unavailable';
+
+  const badgeClass =
+    rawState === 'live'
+      ? 'sx-badge-lavender'
+      : rawState === 'stale'
+        ? 'border border-stale-border bg-stale-bg text-stale-ink'
+        : rawState === 'offline' || rawState === 'error'
+          ? 'border border-error-border bg-error-bg text-error-ink'
+          : 'border border-border-strong bg-surface-subtle text-ink';
+
+  const showStream = !IS_DEMO_MODE && configured && !blocked && !imgFailed && rawState !== 'offline';
+
+  return (
+    <section aria-label="Live camera preview" className="sx-card flex flex-col overflow-hidden">
+      <div className="flex min-h-11 items-center justify-between gap-2 border-b border-border px-3 py-1.5">
+        <div className="flex min-w-0 items-center gap-2">
+          <Video className="h-4 w-4 shrink-0 text-accent" aria-hidden="true" />
+          <h2 className="truncate text-sm font-bold text-ink">Live Camera</h2>
+          <span className={`inline-flex shrink-0 items-center rounded-md px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide ${badgeClass}`}>
+            {badgeText}
+          </span>
+        </div>
+        <button
+          type="button"
+          onClick={handleRetry}
+          aria-label="Reconnect camera"
+          className="sx-btn-secondary inline-flex min-h-11 shrink-0 items-center gap-1.5 px-2.5 py-1 text-xs cursor-pointer lg:min-h-8"
+        >
+          <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+          <span>Retry</span>
+        </button>
+      </div>
+
+      <div className="relative flex h-56 w-full items-center justify-center bg-sidebar text-sidebar-ink lg:h-[205px]">
+        {showStream ? (
+          <>
+            <img
+              key={streamKey}
+              src={`/api/camera/stream?r=${streamKey}`}
+              alt="Live rover camera view"
+              onLoad={() => {
+                imgFailedRef.current = false;
+                setImgLoaded(true);
+                setImgFailed(false);
+              }}
+              onError={() => {
+                imgFailedRef.current = true;
+                setImgLoaded(false);
+                setImgFailed(true);
+              }}
+              className="h-full w-full object-contain"
+            />
+            {!imgLoaded && (
+              <div className="absolute inset-0 flex flex-col items-center justify-center gap-1.5 bg-sidebar/90 text-xs text-sidebar-ink">
+                <Video className="h-6 w-6 text-soft-lavender" aria-hidden="true" />
+                <span>Connecting to camera…</span>
+              </div>
+            )}
+          </>
+        ) : (
+          <div className="flex flex-col items-center justify-center gap-1.5 px-4 text-center">
+            <CameraOff className="h-7 w-7 text-sidebar-muted" aria-hidden="true" />
+            <p className="text-sm font-semibold text-sidebar-ink">
+              {IS_DEMO_MODE
+                ? 'Camera unavailable in demo'
+                : blocked
+                  ? 'Camera view disabled for your role'
+                  : rawState === 'unavailable'
+                    ? 'No camera connected'
+                    : 'Camera offline'}
+            </p>
+            <p className="text-xs text-sidebar-muted">
+              Driving controls still work normally.
+            </p>
+          </div>
+        )}
+      </div>
+
+      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border bg-surface-subtle px-3 py-1.5 text-[11px] text-ink-muted">
+        <span>
+          Last updated: {camUpdatedAt ? formatLocalTime(camUpdatedAt) : 'Unknown'}
+        </span>
+        <span>
+          {IS_DEMO_MODE
+            ? 'Demo preview'
+            : camStatus?.fps != null
+              ? `${Math.round(camStatus.fps)} fps`
+              : 'Unavailable'}
+        </span>
+      </div>
+    </section>
   );
 }
 
@@ -102,7 +279,7 @@ function VirtualJoystick({ disabled, onDirectionChange, onRelease }) {
     const rect = pad.getBoundingClientRect();
     const cx = rect.left + rect.width / 2;
     const cy = rect.top + rect.height / 2;
-    const maxRadius = rect.width / 2 - 28;
+    const maxRadius = rect.width / 2 - 26;
     let dx = event.clientX - cx;
     let dy = event.clientY - cy;
     const dist = Math.hypot(dx, dy);
@@ -153,7 +330,7 @@ function VirtualJoystick({ disabled, onDirectionChange, onRelease }) {
   }
 
   return (
-    <div className="flex flex-col items-center gap-2">
+    <div className="flex flex-col items-center gap-1.5">
       <div
         ref={padRef}
         role="application"
@@ -168,27 +345,25 @@ function VirtualJoystick({ disabled, onDirectionChange, onRelease }) {
         onPointerUp={handlePointerEnd}
         onPointerCancel={handlePointerEnd}
         onLostPointerCapture={handlePointerEnd}
-        className={`relative flex h-52 w-52 select-none touch-none items-center justify-center rounded-full border-4 ${
+        className={`relative flex h-44 w-44 select-none touch-none items-center justify-center rounded-full border-3 ${
           disabled
-            ? 'cursor-not-allowed border-border bg-canvas opacity-60'
+            ? 'cursor-not-allowed border-border bg-surface-subtle opacity-60'
             : 'cursor-grab border-border-strong bg-surface-subtle active:cursor-grabbing'
         }`}
       >
-        {/* Crosshair guides */}
         <div className="pointer-events-none absolute inset-x-4 top-1/2 h-px bg-border" aria-hidden="true" />
         <div className="pointer-events-none absolute inset-y-4 left-1/2 w-px bg-border" aria-hidden="true" />
-        <div className="pointer-events-none absolute h-12 w-12 rounded-full border border-dashed border-border-strong" aria-hidden="true" />
+        <div className="pointer-events-none absolute h-11 w-11 rounded-full border border-dashed border-border-strong" aria-hidden="true" />
         <span className="pointer-events-none absolute top-2 text-[10px] font-bold uppercase text-ink-muted" aria-hidden="true">Fwd</span>
         <span className="pointer-events-none absolute bottom-2 text-[10px] font-bold uppercase text-ink-muted" aria-hidden="true">Rev</span>
         <span className="pointer-events-none absolute left-2 text-[10px] font-bold uppercase text-ink-muted" aria-hidden="true">L</span>
         <span className="pointer-events-none absolute right-2 text-[10px] font-bold uppercase text-ink-muted" aria-hidden="true">R</span>
 
-        {/* Draggable thumb knob */}
         <div
           style={{
             transform: `translate(${knob.x}px, ${knob.y}px)`,
           }}
-          className={`pointer-events-none flex h-14 w-14 items-center justify-center rounded-full border-2 shadow-sm transition-transform duration-75 ${
+          className={`pointer-events-none flex h-12 w-12 items-center justify-center rounded-full border-2 shadow-sm transition-transform duration-75 ${
             disabled
               ? 'border-border-strong bg-border text-ink-muted'
               : activeDir
@@ -201,116 +376,53 @@ function VirtualJoystick({ disabled, onDirectionChange, onRelease }) {
         </div>
       </div>
       <p className="text-xs text-ink-muted">
-        {activeDir ? `Joystick: ${DIRECTION_LABEL[activeDir]}` : 'Drag to drive · release to stop'}
+        {activeDir ? `Moving: ${DIRECTION_LABEL[activeDir]}` : 'Drag to steer · release to stop'}
       </p>
     </div>
   );
 }
 
-function MotorCard({ label, channel, motorMeta, connectionState }) {
+function CompactMotorRow({ label, channel, motorMeta }) {
   if (!motorMeta.entry) {
-    if (connectionState === 'connecting' || connectionState === 'reconnecting') {
-      return <LoadingBox compact title={label} description="Waiting for motor reading." />;
-    }
-    return <UnavailableBox compact title={label} description="Motor status: Unknown." />;
+    return (
+      <div className="rounded-lg border border-dashed border-unavailable-border bg-unavailable-bg px-2.5 py-2 text-xs text-unavailable-ink">
+        <p className="font-bold">{label}</p>
+        <p>Unavailable</p>
+      </div>
+    );
   }
 
-  const d = motorMeta.entry.data;
-  const hasEncoders =
+  const fault = channel?.fault && channel.fault !== 'none' ? channel.fault : null;
+  const hasEnc =
     channel?.encoder_ticks !== null &&
     channel?.encoder_ticks !== undefined &&
     channel?.rpm !== null &&
     channel?.rpm !== undefined;
 
-  const content = (
-    <dl className="grid grid-cols-2 gap-x-3 gap-y-2 text-xs">
-      <div>
-        <dt className="text-ink-muted">Enabled</dt>
-        <dd className="font-mono font-bold text-ink">{d.enabled ? 'Yes' : 'No'}</dd>
-      </div>
-      <div>
-        <dt className="text-ink-muted">E-Stop Cut</dt>
-        <dd className="font-mono font-bold text-ink">{d.estop_cut ? 'Cut' : 'Clear'}</dd>
-      </div>
-      <div>
-        <dt className="text-ink-muted">Duty</dt>
-        <dd className="font-mono font-semibold text-ink">
-          {channel?.duty_pct != null ? `${channel.duty_pct}%` : 'Unknown'}
-        </dd>
-      </div>
-      <div>
-        <dt className="text-ink-muted">Current</dt>
-        <dd className="font-mono font-semibold text-ink">
-          {channel?.current_a != null ? `${channel.current_a} A` : 'Unknown'}
-        </dd>
-      </div>
-      <div>
-        <dt className="text-ink-muted">Temp</dt>
-        <dd className="font-mono font-semibold text-ink">
-          {channel?.temp_c != null ? `${channel.temp_c} °C` : 'Unknown'}
-        </dd>
-      </div>
-      <div>
-        <dt className="text-ink-muted">Fault</dt>
-        <dd className="font-mono font-semibold text-ink">{channel?.fault || 'Unknown'}</dd>
-      </div>
-      {hasEncoders ? (
-        <>
-          <div>
-            <dt className="text-ink-muted">RPM</dt>
-            <dd className="font-mono font-bold text-accent">{channel.rpm} rpm</dd>
-          </div>
-          <div>
-            <dt className="text-ink-muted">Encoder Ticks</dt>
-            <dd className="font-mono font-semibold text-ink">{channel.encoder_ticks}</dd>
-          </div>
-        </>
-      ) : (
-        <div className="col-span-2">
-          <dt className="text-ink-muted">Encoders</dt>
-          <dd className="font-medium text-ink-muted">Not fitted (RPM hidden)</dd>
-        </div>
-      )}
-    </dl>
-  );
-
-  if (motorMeta.stale) {
-    return (
-      <StaleBox
-        compact
-        title={label}
-        description={`Motor data is ${formatStaleLabel(motorMeta.staleAfterMs).toLowerCase()}.`}
-        lastUpdated={`${formatTime(motorMeta.entry.timestamp)} (${formatAgeShort(motorMeta.ageMs)})`}
-      >
-        <div className="mb-2"><SimBadge /></div>
-        {content}
-      </StaleBox>
-    );
-  }
-
-  if (channel?.fault && channel.fault !== 'none') {
-    return (
-      <ErrorBox compact title={label} description={`Motor fault: ${channel.fault}`} lastUpdated={formatTime(motorMeta.entry.timestamp)}>
-        <div className="mb-2"><SimBadge /></div>
-        {content}
-      </ErrorBox>
-    );
-  }
-
   return (
-    <section aria-label={label} className="rounded-lg border border-border bg-surface p-4 space-y-2">
+    <div
+      className={`rounded-lg border px-2.5 py-2 text-xs ${
+        fault
+          ? 'border-error-border bg-error-bg text-error-ink'
+          : motorMeta.stale
+            ? 'border-stale-border bg-stale-bg text-stale-ink'
+            : 'border-border bg-surface-subtle text-ink'
+      }`}
+    >
       <div className="flex items-center justify-between gap-2">
-        <h3 className="flex items-center gap-1.5 text-sm font-bold text-ink">
-          <Cog className="h-4 w-4 text-accent" aria-hidden="true" />
+        <span className="flex items-center gap-1 font-bold">
+          <Cog className="h-3.5 w-3.5 text-accent" aria-hidden="true" />
           {label}
-        </h3>
-        <SimBadge />
+        </span>
+        <span className="font-display text-sm font-bold">
+          {channel?.duty_pct != null ? `${channel.duty_pct}%` : 'Unknown'}
+        </span>
       </div>
-      {content}
-      <p className="border-t border-border pt-2 font-mono text-[11px] text-ink-muted">
-        Last updated: {formatTime(motorMeta.entry.timestamp)} ({formatAgeShort(motorMeta.ageMs)}) · Seq: {motorMeta.entry.seq}
-      </p>
-    </section>
+      <div className="mt-1 flex flex-wrap items-center justify-between gap-1 text-[11px] opacity-85">
+        <span>{fault ? `Fault: ${fault}` : motorMeta.stale ? formatStaleLabel(motorMeta.staleAfterMs) : 'Ready'}</span>
+        <span>{hasEnc ? `${channel.rpm} rpm` : 'No encoder'}</span>
+      </div>
+    </div>
   );
 }
 
@@ -333,11 +445,10 @@ export function RobotControlPage({ page, headingRef }) {
   const [activeDirection, setActiveDirection] = useState(null);
   const [activeSpeedApplied, setActiveSpeedApplied] = useState(0);
   const [lastMoveInfo, setLastMoveInfo] = useState(null);
-  const [timeoutCount, setTimeoutCount] = useState(0);
   const [simEncoders, setSimEncoders] = useState(null);
 
   const holdTimerRef = useRef(null);
-  const activeHoldRef = useRef(null); // { direction, speedPct }
+  const activeHoldRef = useRef(null);
   const activeKeyRef = useRef(null);
 
   const maxSpeedPct = controlStatus.maxSpeedPct || 80;
@@ -408,30 +519,30 @@ export function RobotControlPage({ page, headingRef }) {
   if (!fullyConnected) {
     lockReasons.push(
       conn.connectionState !== 'connected'
-        ? `Web app is ${CONNECTION_LABEL[conn.connectionState] || 'Disconnected'}`
-        : `Rover link is ${CONNECTION_LABEL[conn.roverLinkState] || 'Unknown'}`
+        ? `Link ${CONNECTION_LABEL[conn.connectionState] || 'Disconnected'}`
+        : `Rover link ${CONNECTION_LABEL[conn.roverLinkState] || 'Unknown'}`
     );
   }
-  if (!canRoleControl) lockReasons.push(`Role ${user?.role || 'Unknown'} cannot drive`);
-  if (emergencyLatched) lockReasons.push('Emergency is active');
+  if (!canRoleControl) lockReasons.push(`Role ${user?.role || 'Unknown'} is view-only`);
+  if (emergencyLatched) lockReasons.push('Emergency stop is active');
   if (canRoleControl && !controlStatus.isOwner) {
     lockReasons.push(
       controlStatus.owner
         ? controlStatus.sameUserOtherTab
-          ? `Movement locked by ${controlStatus.owner.username} (another tab)`
-          : `Movement locked by ${controlStatus.owner.username}`
+          ? `Controlled in another tab by ${controlStatus.owner.username}`
+          : `Controlled by ${controlStatus.owner.username}`
         : 'Take control first'
     );
   }
   if (canRoleControl && controlStatus.isOwner && !emergencyLatched && !canDriveInMode) {
     lockReasons.push(
       rawMode === 'standby'
-        ? 'Mode is Standby — switch to Manual or Assisted to drive'
+        ? 'Switch to Manual to drive'
         : rawMode === 'monitoring'
-          ? 'Mode is Monitoring (no movement)'
+          ? 'Monitoring mode (no driving)'
           : rawMode
-            ? `Mode is ${rawMode} (must be Manual or Assisted)`
-            : 'Rover mode is Unknown'
+            ? `Current mode (${rawMode}) cannot drive`
+            : 'Mode unknown'
     );
   }
 
@@ -445,30 +556,24 @@ export function RobotControlPage({ page, headingRef }) {
       const clamped = Math.max(0, Math.min(maxSpeedPct, Math.round(pct)));
       const reply = await wsManager.sendTestMove(direction, clamped, MOVE_LEASE_MS);
       setLastMoveInfo(reply);
-      if (reply.status === 'timeout') {
-        setTimeoutCount((c) => c + 1);
-      }
     },
     [maxSpeedPct]
   );
 
-  const stopHold = useCallback(
-    (sendStopCmd = true, reason = 'operator_release') => {
-      if (holdTimerRef.current) {
-        clearInterval(holdTimerRef.current);
-        holdTimerRef.current = null;
-      }
-      const wasHolding = Boolean(activeHoldRef.current);
-      activeHoldRef.current = null;
-      activeKeyRef.current = null;
-      setActiveDirection(null);
-      setActiveSpeedApplied(0);
-      if (sendStopCmd && wasHolding) {
-        wsManager.sendStop(reason).then((reply) => setLastMoveInfo(reply));
-      }
-    },
-    []
-  );
+  const stopHold = useCallback((sendStopCmd = true, reason = 'operator_release') => {
+    if (holdTimerRef.current) {
+      clearInterval(holdTimerRef.current);
+      holdTimerRef.current = null;
+    }
+    const wasHolding = Boolean(activeHoldRef.current);
+    activeHoldRef.current = null;
+    activeKeyRef.current = null;
+    setActiveDirection(null);
+    setActiveSpeedApplied(0);
+    if (sendStopCmd && wasHolding) {
+      wsManager.sendStop(reason).then((reply) => setLastMoveInfo(reply));
+    }
+  }, []);
 
   const startHold = useCallback(
     (direction, customSpeedPct = null) => {
@@ -590,11 +695,8 @@ export function RobotControlPage({ page, headingRef }) {
         headers: { 'X-Sentrix-Tab-Id': TAB_ID },
       });
       const data = await res.json().catch(() => ({}));
-      if (!res.ok) {
-        setControlError(data.error || `HTTP ${res.status}`);
-      } else {
-        setControlStatus(data);
-      }
+      if (!res.ok) setControlError(data.error || 'Could not take control.');
+      else setControlStatus(data);
     } catch {
       setControlError('Could not reach server.');
     } finally {
@@ -613,11 +715,8 @@ export function RobotControlPage({ page, headingRef }) {
         headers: { 'X-Sentrix-Tab-Id': TAB_ID },
       });
       const data = await res.json().catch(() => ({}));
-      if (!res.ok) {
-        setControlError(data.error || `HTTP ${res.status}`);
-      } else {
-        setControlStatus(data);
-      }
+      if (!res.ok) setControlError(data.error || 'Could not release control.');
+      else setControlStatus(data);
     } catch {
       setControlError('Could not reach server.');
     } finally {
@@ -670,7 +769,7 @@ export function RobotControlPage({ page, headingRef }) {
       ? DIRECTION_LABEL[motorData?.commanded_direction] || 'Stopped'
       : 'Unknown';
 
-  function renderDirButton(direction, label, ButtonIcon, extraClass = '') {
+  function renderDirButton(direction, label, ButtonIcon) {
     const pressed = activeDirection === direction;
     return (
       <button
@@ -687,141 +786,102 @@ export function RobotControlPage({ page, headingRef }) {
         onPointerUp={() => stopHold(true, 'operator_release')}
         onPointerCancel={() => stopHold(true, 'operator_release')}
         onLostPointerCapture={() => stopHold(true, 'operator_release')}
-        className={`flex min-h-16 select-none touch-none flex-col items-center justify-center gap-1 rounded-lg border-2 px-3 py-2 text-xs font-bold uppercase tracking-wide transition-colors ${
+        className={`flex min-h-14 select-none touch-none flex-col items-center justify-center gap-0.5 rounded-xl border-2 px-2 py-2 text-xs font-bold transition-colors ${
           driveDisabled
-            ? 'cursor-not-allowed border-border bg-canvas text-ink-muted opacity-60'
+            ? 'cursor-not-allowed border-border bg-surface-subtle text-ink-muted opacity-60'
             : pressed
-              ? 'border-accent bg-accent text-on-solid'
-              : 'cursor-pointer border-border-strong bg-surface text-ink hover:bg-surface-subtle'
-        } ${extraClass}`}
+              ? 'border-accent bg-accent text-on-solid shadow-sm'
+              : 'cursor-pointer border-border-strong bg-surface text-ink hover:bg-soft-lavender-tint'
+        }`}
       >
-        <ButtonIcon className="h-6 w-6" aria-hidden="true" />
+        <ButtonIcon className="h-5 w-5" aria-hidden="true" />
         <span>{label}</span>
       </button>
     );
   }
 
   return (
-    <div className="mx-auto max-w-7xl space-y-6">
-      {/* Header */}
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-4">
-        <div className="flex items-center gap-3">
+    <div className="mx-auto max-w-7xl space-y-3">
+      {/* Compact Header + Ownership + Standby/Manual bar */}
+      <div className="sx-card flex flex-wrap items-center justify-between gap-2.5 px-3.5 py-2.5">
+        <div className="flex min-w-0 items-center gap-2.5">
           <div
-            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-border bg-surface text-accent"
+            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-soft-lavender text-ink"
             aria-hidden="true"
           >
-            <Icon className="h-5 w-5" />
+            <Icon className="h-4.5 w-4.5" />
           </div>
-          <div>
+          <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
               <h1
                 ref={headingRef}
                 tabIndex={-1}
-                className="text-2xl font-bold tracking-tight text-ink focus:outline-none"
+                className="text-lg font-bold leading-tight tracking-tight text-ink focus:outline-none sm:text-xl"
               >
                 {page.title}
               </h1>
               <SimBadge />
+              <span
+                className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide ${
+                  controlStatus.isOwner
+                    ? 'sx-badge-lavender'
+                    : controlStatus.movementLocked
+                      ? 'border border-error-border bg-error-bg text-error-ink'
+                      : 'border border-border bg-surface-subtle text-ink'
+                }`}
+              >
+                {controlStatus.isOwner ? (
+                  <LockOpen className="h-3 w-3" aria-hidden="true" />
+                ) : (
+                  <Lock className="h-3 w-3" aria-hidden="true" />
+                )}
+                {controlStatus.isOwner
+                  ? 'You have control'
+                  : controlStatus.owner
+                    ? `${controlStatus.owner.username} driving`
+                    : 'Not claimed'}
+              </span>
             </div>
-            <p className="text-sm text-ink-muted">
-              Hold to move (300 ms lease renewed every 100 ms). Release means stop.
+            <p className="text-xs text-ink-muted">
+              Hold to move. Release to stop.
             </p>
           </div>
         </div>
-      </div>
 
-      {/* Ownership Lock + Mode Switch */}
-      <section className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-        <div className="rounded-lg border border-border bg-surface p-4 space-y-3">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 className="flex items-center gap-2 text-base font-bold text-ink">
-              {controlStatus.isOwner ? (
-                <LockOpen className="h-4.5 w-4.5 text-accent" aria-hidden="true" />
-              ) : (
-                <Lock className="h-4.5 w-4.5 text-ink-muted" aria-hidden="true" />
-              )}
-              Control Ownership & Movement Lock
-            </h2>
-            <span
-              className={`inline-flex items-center gap-1 rounded border px-2 py-0.5 text-xs font-bold uppercase ${
-                controlStatus.isOwner
-                  ? 'border-accent bg-loading-bg text-loading-ink'
-                  : controlStatus.movementLocked
-                    ? 'border-error-border bg-error-bg text-error-ink'
-                    : 'border-border-strong bg-canvas text-ink'
-              }`}
-            >
-              {controlStatus.isOwner
-                ? 'You Have Control'
-                : controlStatus.movementLocked
-                  ? 'Locked'
-                  : 'Unclaimed'}
-            </span>
-          </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            disabled={controlBusy || !canRoleControl || controlStatus.isOwner || controlStatus.movementLocked}
+            onClick={handleTakeControl}
+            className="sx-btn-primary inline-flex min-h-11 items-center gap-1.5 px-3.5 py-2 text-xs cursor-pointer disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            <UserCheck className="h-4 w-4" aria-hidden="true" />
+            Take Control
+          </button>
+          <button
+            type="button"
+            disabled={controlBusy || !controlStatus.isOwner}
+            onClick={handleReleaseControl}
+            className="sx-btn-secondary inline-flex min-h-11 items-center gap-1.5 px-3 py-2 text-xs cursor-pointer disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            <Unlock className="h-4 w-4" aria-hidden="true" />
+            Release
+          </button>
 
-          <p className="text-sm text-ink">
-            Owner:{' '}
-            <strong className="font-mono">
-              {controlStatus.owner
-                ? `${controlStatus.owner.username} (${controlStatus.owner.role})`
-                : 'None'}
-            </strong>
-          </p>
-
-          {controlError && <ErrorBox compact title="Control error" description={controlError} />}
-
-          <div className="flex flex-wrap gap-2">
-            <button
-              type="button"
-              disabled={controlBusy || !canRoleControl || controlStatus.isOwner || controlStatus.movementLocked}
-              onClick={handleTakeControl}
-              className="inline-flex min-h-10 items-center gap-2 rounded-md bg-accent px-4 py-2 text-sm font-semibold text-on-solid hover:bg-accent-hover cursor-pointer disabled:cursor-not-allowed disabled:opacity-50"
-            >
-              <UserCheck className="h-4 w-4" aria-hidden="true" />
-              Take Control
-            </button>
-            <button
-              type="button"
-              disabled={controlBusy || !controlStatus.isOwner}
-              onClick={handleReleaseControl}
-              className="inline-flex min-h-10 items-center gap-2 rounded-md border border-border-strong bg-surface px-4 py-2 text-sm font-semibold text-ink hover:bg-surface-subtle cursor-pointer disabled:cursor-not-allowed disabled:opacity-50"
-            >
-              <Unlock className="h-4 w-4" aria-hidden="true" />
-              Release Control
-            </button>
-          </div>
-        </div>
-
-        {/* Standby / Manual Switch */}
-        <div className="rounded-lg border border-border bg-surface p-4 space-y-3">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 className="text-base font-bold text-ink">Operating Mode</h2>
-            <span className="font-mono text-xs font-semibold text-ink-muted">
-              Current:{' '}
-              <strong className="text-ink">
-                {emergencyLatched
-                  ? 'Emergency'
-                  : rawMode === 'standby'
-                    ? 'Standby'
-                    : rawMode || 'Unknown'}
-              </strong>
-            </span>
-          </div>
-
-          <p className="text-xs text-ink-muted">
-            Starts in <strong>Standby</strong>. Switch to <strong>Manual</strong> to unlock driving controls.
-          </p>
-
-          <div role="group" aria-label="Operating mode switch" className="grid grid-cols-2 gap-2">
+          <div
+            role="group"
+            aria-label="Operating mode switch"
+            className="inline-flex rounded-lg border border-border-strong bg-surface-subtle p-0.5"
+          >
             <button
               type="button"
               disabled={modeSwitchDisabled}
               aria-pressed={!emergencyLatched && rawMode === 'standby'}
               onClick={() => handleSwitchMode('standby')}
-              className={`min-h-11 rounded-md border-2 px-4 py-2 text-sm font-bold cursor-pointer disabled:cursor-not-allowed disabled:opacity-50 ${
+              className={`min-h-11 rounded-md px-3.5 py-1.5 text-xs font-bold cursor-pointer disabled:cursor-not-allowed disabled:opacity-50 lg:min-h-9 ${
                 !emergencyLatched && rawMode === 'standby'
-                  ? 'border-accent bg-accent text-on-solid'
-                  : 'border-border-strong bg-surface text-ink hover:bg-surface-subtle'
+                  ? 'bg-accent text-on-solid shadow-xs'
+                  : 'text-ink hover:bg-surface'
               }`}
             >
               Standby
@@ -831,115 +891,178 @@ export function RobotControlPage({ page, headingRef }) {
               disabled={modeSwitchDisabled}
               aria-pressed={!emergencyLatched && rawMode === 'manual'}
               onClick={() => handleSwitchMode('manual')}
-              className={`min-h-11 rounded-md border-2 px-4 py-2 text-sm font-bold cursor-pointer disabled:cursor-not-allowed disabled:opacity-50 ${
+              className={`min-h-11 rounded-md px-3.5 py-1.5 text-xs font-bold cursor-pointer disabled:cursor-not-allowed disabled:opacity-50 lg:min-h-9 ${
                 !emergencyLatched && rawMode === 'manual'
-                  ? 'border-accent bg-accent text-on-solid'
-                  : 'border-border-strong bg-surface text-ink hover:bg-surface-subtle'
+                  ? 'bg-accent text-on-solid shadow-xs'
+                  : 'text-ink hover:bg-surface'
               }`}
             >
               Manual
             </button>
           </div>
         </div>
-      </section>
+      </div>
 
-      {/* Assisted Mode live Sensor & AI strip */}
-      {rawMode === 'assisted' && !emergencyLatched && (
-        <section
-          aria-label="Assisted mode sensor and AI information"
-          className="grid grid-cols-1 gap-3 rounded-lg border-2 border-accent bg-loading-bg p-4 text-sm text-loading-ink sm:grid-cols-2"
-        >
-          <div>
-            <p className="text-xs font-bold uppercase tracking-wide">Assisted Sensor Info</p>
-            <p className="mt-0.5 font-mono font-semibold">
-              {sensorMeta.entry && !sensorMeta.stale
-                ? `Status: ${sensorMeta.entry.data.status} · Range: ${sensorMeta.entry.data.range_sensors?.[0]?.distance_m != null ? `${sensorMeta.entry.data.range_sensors[0].distance_m} m` : 'Unknown'}`
-                : 'Unknown / Stale'}
-            </p>
-          </div>
-          <div>
-            <p className="text-xs font-bold uppercase tracking-wide">Assisted AI Info (Operator drives)</p>
-            <p className="mt-0.5 font-mono font-semibold">
-              {aiMeta.entry && !aiMeta.stale
-                ? `${aiMeta.entry.data.model_name} · Detections: ${aiMeta.entry.data.detections_count} (${aiMeta.entry.data.detections?.[0]?.label ?? 'None'})`
-                : 'Unknown / Stale'}
-            </p>
-          </div>
-        </section>
-      )}
+      {controlError && <ErrorBox compact title="Control error" description={controlError} />}
 
-      {/* Disabled Controls Reason Banner */}
+      {/* Compact single-line disabled reason notice */}
       {driveDisabled && (
         <div
           role="status"
-          className="rounded-lg border-2 border-stale-border bg-stale-bg px-4 py-3 text-sm text-stale-ink"
+          className="rounded-lg border border-stale-border bg-stale-bg px-3.5 py-2 text-xs text-stale-ink"
         >
-          <strong>Driving controls turned off:</strong> {lockReasons.join(' · ')}.
+          <strong>Controls paused:</strong> {lockReasons.join(' · ')}.
         </div>
       )}
 
-      {/* Main Drive Controls + Virtual Joystick + Speed Slider */}
-      <section className="grid grid-cols-1 gap-4 lg:grid-cols-3">
-        {/* Directional Buttons */}
-        <div className="rounded-lg border border-border bg-surface p-5 space-y-4">
-          <div className="flex items-center justify-between">
-            <h2 className="text-base font-bold text-ink">Directional Pad</h2>
-            <span className="text-xs text-ink-muted">Arrow keys + Space</span>
-          </div>
-
-          <div className="mx-auto grid max-w-xs grid-cols-3 gap-2">
-            <div />
-            {renderDirButton('forward', 'Forward', ArrowUp)}
-            <div />
-            {renderDirButton('left', 'Left', ArrowLeft)}
-            <button
-              type="button"
-              disabled={stopDisabled}
-              onClick={handleManualStop}
-              aria-label="Stop robot immediately"
-              className={`flex min-h-16 flex-col items-center justify-center gap-1 rounded-lg border-2 px-3 py-2 text-xs font-extrabold uppercase tracking-wide ${
-                stopDisabled
-                  ? 'cursor-not-allowed border-border bg-canvas text-ink-muted opacity-60'
-                  : 'cursor-pointer border-warning-border-strong bg-warning-bg-soft text-warning-ink-strong hover:bg-warning-bg-hover'
-              }`}
-            >
-              <Square className="h-5 w-5" aria-hidden="true" />
-              <span>Stop</span>
-            </button>
-            {renderDirButton('right', 'Right', ArrowRight)}
-            <div />
-            {renderDirButton('backward', 'Reverse', ArrowDown)}
-            <div />
-          </div>
-          <p className="text-center text-xs text-ink-muted">
-            Hold button or Arrow key to move. Release to stop.
+      {/* Assisted Mode info strip (only shown when in Assisted mode) */}
+      {rawMode === 'assisted' && !emergencyLatched && (
+        <section
+          aria-label="Assisted mode sensor and AI info"
+          className="grid grid-cols-1 gap-2 rounded-lg border border-accent bg-soft-lavender-tint px-3.5 py-2 text-xs text-ink sm:grid-cols-2"
+        >
+          <p>
+            <strong>Front sensor:</strong>{' '}
+            {sensorMeta.entry && !sensorMeta.stale
+              ? sensorMeta.entry.data.range_sensors?.[0]?.distance_m != null
+                ? `${sensorMeta.entry.data.range_sensors[0].distance_m} m`
+                : 'Unknown'
+              : 'Unavailable'}
           </p>
+          <p>
+            <strong>AI:</strong>{' '}
+            {aiMeta.entry && !aiMeta.stale
+              ? `${aiMeta.entry.data.detections_count} detected (${aiMeta.entry.data.detections?.[0]?.label ?? 'None'})`
+              : 'Unavailable'}
+          </p>
+        </section>
+      )}
+
+      {/* Main 1280×720 one-screen workspace: Camera + Status on left, Controls on right */}
+      <div className="grid grid-cols-1 gap-3 lg:grid-cols-12 lg:items-start">
+        {/* Left column: Live Camera + Compact Drive & Motor status */}
+        <div className="space-y-3 lg:col-span-5">
+          <DriveCameraPanel userRole={user?.role} />
+
+          <section aria-label="Status and motors" className="sx-card p-3 space-y-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="text-sm font-bold text-ink">Rover & Motors</h2>
+              <div className="flex items-center gap-2">
+                {IS_SIMULATED && isAdmin && simEncoders !== null && (
+                  <button
+                    type="button"
+                    onClick={toggleSimEncoders}
+                    className="sx-btn-secondary min-h-11 px-2.5 py-1 text-[11px] cursor-pointer lg:min-h-7"
+                  >
+                    Encoders: {simEncoders ? 'On' : 'Off'}
+                  </button>
+                )}
+                <SimBadge />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-2">
+              <CompactMotorRow label="Left Motor" channel={leftChannel} motorMeta={motorMeta} />
+              <CompactMotorRow label="Right Motor" channel={rightChannel} motorMeta={motorMeta} />
+            </div>
+
+            <dl className="grid grid-cols-3 gap-2 border-t border-border pt-2 text-[11px]">
+              <div>
+                <dt className="text-ink-muted">Direction</dt>
+                <dd className="font-bold text-ink">{currentDirectionText}</dd>
+              </div>
+              <div>
+                <dt className="text-ink-muted">Speed</dt>
+                <dd className="font-bold text-ink">
+                  {activeDirection ? `${activeSpeedApplied}%` : `${speedPct}%`}
+                  {' / '}
+                  {motorMeta.entry && !motorMeta.stale && typeof motorData?.commanded_speed_pct === 'number'
+                    ? `${motorData.commanded_speed_pct}%`
+                    : 'Unknown'}
+                </dd>
+              </div>
+              <div>
+                <dt className="text-ink-muted">Last Reply</dt>
+                <dd className="truncate font-bold text-ink">
+                  {latestReply
+                    ? `${latestReply.status === 'accepted' ? 'Accepted' : latestReply.status === 'rejected' ? 'Rejected' : latestReply.status}`
+                    : 'None yet'}
+                </dd>
+              </div>
+            </dl>
+
+            <p className="text-[11px] text-ink-muted">
+              Last updated:{' '}
+              {motorMeta.entry
+                ? `${formatLocalTime(motorMeta.entry.timestamp)} (${formatAgeShort(motorMeta.ageMs)})`
+                : 'Unknown'}
+              {latestReply?.timestamp ? ` · Reply at ${formatLocalTime(latestReply.timestamp)}` : ''}
+            </p>
+          </section>
         </div>
 
-        {/* Virtual Joystick */}
-        <div className="flex flex-col items-center justify-between rounded-lg border border-border bg-surface p-5 gap-3">
-          <h2 className="self-start text-base font-bold text-ink">Virtual Joystick</h2>
-          <VirtualJoystick
-            disabled={driveDisabled}
-            onDirectionChange={updateJoystick}
-            onRelease={() => stopHold(true, 'operator_release')}
-          />
-          <div />
-        </div>
-
-        {/* Speed Slider & Presets */}
-        <div className="rounded-lg border border-border bg-surface p-5 space-y-4">
-          <div className="flex items-center justify-between">
-            <h2 className="text-base font-bold text-ink">Speed Limit</h2>
-            <span className="font-mono text-sm font-bold text-accent">
-              {speedPct}%
+        {/* Right column: D-Pad + Virtual Joystick + Speed slider & presets */}
+        <section aria-label="Driving controls" className="sx-card p-4 space-y-4 lg:col-span-7">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 className="text-base font-bold text-ink">Drive Controls</h2>
+              <p className="text-xs text-ink-muted">
+                Use buttons, joystick, or arrow keys. Press Space to stop.
+              </p>
+            </div>
+            <span className="sx-badge-lavender inline-flex items-center rounded-md px-2 py-0.5 text-xs font-bold">
+              {currentDirectionText}
             </span>
           </div>
 
-          <div className="space-y-2">
-            <label htmlFor="speed-slider" className="block text-xs font-semibold text-ink-muted">
-              Target speed (Rover max limit: {maxSpeedPct}%)
-            </label>
+          <div className="grid grid-cols-1 items-center gap-4 sm:grid-cols-2">
+            {/* Directional Pad */}
+            <div className="mx-auto grid w-full max-w-[260px] grid-cols-3 gap-2">
+              <div />
+              {renderDirButton('forward', 'Forward', ArrowUp)}
+              <div />
+              {renderDirButton('left', 'Left', ArrowLeft)}
+              <button
+                type="button"
+                disabled={stopDisabled}
+                onClick={handleManualStop}
+                aria-label="Stop robot immediately"
+                className={`flex min-h-14 flex-col items-center justify-center gap-0.5 rounded-xl border-2 px-2 py-2 text-xs font-extrabold uppercase tracking-wide ${
+                  stopDisabled
+                    ? 'cursor-not-allowed border-border bg-surface-subtle text-ink-muted opacity-60'
+                    : 'cursor-pointer border-warning-border-strong bg-warning-bg-soft text-warning-ink-strong hover:bg-warning-bg-hover'
+                }`}
+              >
+                <Square className="h-4.5 w-4.5" aria-hidden="true" />
+                <span>Stop</span>
+              </button>
+              {renderDirButton('right', 'Right', ArrowRight)}
+              <div />
+              {renderDirButton('backward', 'Reverse', ArrowDown)}
+              <div />
+            </div>
+
+            {/* Virtual Joystick */}
+            <div className="flex justify-center">
+              <VirtualJoystick
+                disabled={driveDisabled}
+                onDirectionChange={updateJoystick}
+                onRelease={() => stopHold(true, 'operator_release')}
+              />
+            </div>
+          </div>
+
+          {/* Speed Slider & Presets */}
+          <div className="rounded-xl border border-border bg-surface-subtle p-3.5 space-y-2.5">
+            <div className="flex items-center justify-between">
+              <label htmlFor="speed-slider" className="text-sm font-bold text-ink">
+                Speed
+              </label>
+              <span className="font-display text-lg font-bold text-accent">
+                {speedPct}%
+              </span>
+            </div>
+
             <input
               id="speed-slider"
               type="range"
@@ -949,144 +1072,35 @@ export function RobotControlPage({ page, headingRef }) {
               value={speedPct}
               disabled={driveDisabled}
               onChange={(e) => setSpeedPct(Number(e.target.value))}
-              className="w-full accent-accent disabled:cursor-not-allowed disabled:opacity-50"
+              className="w-full min-h-8 accent-accent disabled:cursor-not-allowed disabled:opacity-50"
             />
-            <div className="flex justify-between font-mono text-[11px] text-ink-muted">
+
+            <div className="flex items-center justify-between text-[11px] text-ink-muted">
               <span>10%</span>
-              <span>{maxSpeedPct}%</span>
+              <span>Limit: {maxSpeedPct}%</span>
+            </div>
+
+            <div role="group" aria-label="Speed presets" className="grid grid-cols-3 gap-2 pt-0.5">
+              {presets.map((preset) => (
+                <button
+                  key={preset.label}
+                  type="button"
+                  disabled={driveDisabled}
+                  aria-pressed={speedPct === preset.value}
+                  onClick={() => setSpeedPct(preset.value)}
+                  className={`min-h-11 rounded-lg border px-2 py-2 text-xs font-bold cursor-pointer disabled:cursor-not-allowed disabled:opacity-50 ${
+                    speedPct === preset.value
+                      ? 'border-accent bg-accent text-on-solid'
+                      : 'border-border-strong bg-surface text-ink hover:bg-soft-lavender-tint'
+                  }`}
+                >
+                  {preset.label} ({preset.value}%)
+                </button>
+              ))}
             </div>
           </div>
-
-          <div role="group" aria-label="Speed presets" className="grid grid-cols-3 gap-2">
-            {presets.map((preset) => (
-              <button
-                key={preset.label}
-                type="button"
-                disabled={driveDisabled}
-                aria-pressed={speedPct === preset.value}
-                onClick={() => setSpeedPct(preset.value)}
-                className={`min-h-10 rounded-md border px-2 py-1.5 text-xs font-bold cursor-pointer disabled:cursor-not-allowed disabled:opacity-50 ${
-                  speedPct === preset.value
-                    ? 'border-accent bg-accent text-on-solid'
-                    : 'border-border-strong bg-surface text-ink hover:bg-surface-subtle'
-                }`}
-              >
-                {preset.label} ({preset.value}%)
-              </button>
-            ))}
-          </div>
-
-          <p className="text-xs text-ink-muted">
-            All presets stay strictly inside the rover&apos;s {maxSpeedPct}% limit. Server and rover both enforce this cap.
-          </p>
-        </div>
-      </section>
-
-      {/* Live Control Telemetry Readouts + Left/Right Motor Status */}
-      <section className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-        <div className="rounded-lg border border-border bg-surface p-4 space-y-3">
-          <div className="flex items-center justify-between gap-2">
-            <h2 className="text-base font-bold text-ink">Command & Connection Status</h2>
-            <SimBadge />
-          </div>
-
-          <dl className="grid grid-cols-2 gap-x-4 gap-y-2 text-xs sm:grid-cols-3">
-            <div>
-              <dt className="text-ink-muted">Direction</dt>
-              <dd className="font-mono font-bold text-ink">{currentDirectionText}</dd>
-            </div>
-            <div>
-              <dt className="text-ink-muted">Speed (Target / Applied)</dt>
-              <dd className="font-mono font-bold text-ink">
-                {activeSpeedApplied || speedPct}% /{' '}
-                {motorMeta.entry && !motorMeta.stale && typeof motorData?.commanded_speed_pct === 'number'
-                  ? `${motorData.commanded_speed_pct}%`
-                  : 'Unknown'}
-              </dd>
-            </div>
-            <div>
-              <dt className="text-ink-muted">Connection</dt>
-              <dd className="font-mono font-bold text-ink">
-                {CONNECTION_LABEL[conn.connectionState]} / {CONNECTION_LABEL[conn.roverLinkState]}
-              </dd>
-            </div>
-            <div>
-              <dt className="text-ink-muted">Command Timeout</dt>
-              <dd className="font-mono font-semibold text-ink">
-                {MOVE_LEASE_MS} ms lease · {MOVE_ACK_TIMEOUT_MS} ms ack
-              </dd>
-            </div>
-            <div>
-              <dt className="text-ink-muted">Timeouts Seen</dt>
-              <dd className="font-mono font-semibold text-ink">{timeoutCount}</dd>
-            </div>
-            <div>
-              <dt className="text-ink-muted">Lease Remaining</dt>
-              <dd className="font-mono font-semibold text-ink">
-                {sysMeta.entry && !sysMeta.stale
-                  ? `${sysMeta.entry.data.active_lease_remaining_ms} ms`
-                  : 'Unknown'}
-              </dd>
-            </div>
-            <div className="col-span-2 sm:col-span-3 border-t border-border pt-2">
-              <dt className="text-ink-muted">Last Command & Reply</dt>
-              <dd className="mt-0.5 font-mono text-ink">
-                {latestReply ? (
-                  <>
-                    <strong>{latestReply.type}</strong> →{' '}
-                    <span
-                      className={`inline-flex rounded border px-1.5 py-0.5 font-bold uppercase ${
-                        latestReply.status === 'accepted'
-                          ? 'border-accent bg-loading-bg text-loading-ink'
-                          : latestReply.status === 'timeout'
-                            ? 'border-stale-border bg-stale-bg text-stale-ink'
-                            : 'border-error-border bg-error-bg text-error-ink'
-                      }`}
-                    >
-                      {latestReply.status}
-                    </span>
-                    {latestReply.errorCode ? ` (${latestReply.errorCode})` : ''}
-                    {latestReply.rttMs != null ? ` · ${latestReply.rttMs} ms` : ''}
-                    {' · '}
-                    {formatTime(latestReply.timestamp)}
-                  </>
-                ) : (
-                  'Unknown (no commands sent yet)'
-                )}
-              </dd>
-            </div>
-          </dl>
-        </div>
-
-        <div className="space-y-3">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 className="text-base font-bold text-ink">Motor Status</h2>
-            {IS_SIMULATED && isAdmin && simEncoders !== null && (
-              <button
-                type="button"
-                onClick={toggleSimEncoders}
-                className="rounded border border-stale-border bg-stale-bg px-2 py-1 text-[11px] font-bold text-stale-ink hover:bg-warning-bg-hover cursor-pointer"
-              >
-                Sim Encoders: {simEncoders ? 'Fitted' : 'Removed'}
-              </button>
-            )}
-          </div>
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <MotorCard
-              label="Left Motor"
-              channel={leftChannel}
-              motorMeta={motorMeta}
-              connectionState={conn.connectionState}
-            />
-            <MotorCard
-              label="Right Motor"
-              channel={rightChannel}
-              motorMeta={motorMeta}
-              connectionState={conn.connectionState}
-            />
-          </div>
-        </div>
-      </section>
+        </section>
+      </div>
     </div>
   );
 }

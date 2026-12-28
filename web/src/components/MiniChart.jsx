@@ -1,20 +1,17 @@
 import { EmptyBox } from './StateBox';
 
 /**
- * Lightweight accessible inline SVG sparkline chart for Overview.
- * Renders only when real history samples exist (never invents placeholder data).
+ * Lightweight inline SVG sparkline chart.
+ * Shows local time without milliseconds and renders only when real samples exist.
  */
-function formatChartTime(epochMs) {
+function formatLocalTime(epochMs) {
   if (typeof epochMs !== 'number' || !Number.isFinite(epochMs)) return 'Unknown';
-  const d = new Date(epochMs);
-  return (
-    d.toLocaleTimeString([], {
-      hour12: false,
-      hour: '2-digit',
-      minute: '2-digit',
-      second: '2-digit',
-    }) + `.${String(d.getMilliseconds()).padStart(3, '0')}`
-  );
+  return new Date(epochMs).toLocaleTimeString([], {
+    hour12: false,
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+  });
 }
 
 export function MiniChart({
@@ -37,18 +34,18 @@ export function MiniChart({
     return (
       <EmptyBox
         compact
-        title={`${title} Chart`}
+        title={title}
         description={
           samples.length === 0
-            ? 'No history yet. Waiting for telemetry samples.'
-            : 'Collecting history (need at least 2 valid samples).'
+            ? 'Waiting for readings.'
+            : 'Collecting readings.'
         }
       />
     );
   }
 
   const width = 320;
-  const height = 88;
+  const height = 84;
   const padX = 6;
   const padY = 10;
 
@@ -69,7 +66,7 @@ export function MiniChart({
     return { x: Number(x.toFixed(1)), y: Number(y.toFixed(1)) };
   });
 
-  // Build polyline segments, breaking cleanly on null gaps (e.g. broken sensor).
+  // Break polyline cleanly on null gaps (e.g. broken sensor).
   const segments = [];
   let current = [];
   for (const pt of coords) {
@@ -87,15 +84,15 @@ export function MiniChart({
   return (
     <section
       aria-label={`${title} history chart`}
-      className={`rounded-lg border p-4 space-y-2 ${
-        stale ? 'border-stale-border bg-stale-bg text-stale-ink' : 'border-border bg-surface text-ink'
+      className={`rounded-xl border p-4 space-y-2.5 ${
+        stale ? 'border-stale-border bg-stale-bg text-stale-ink' : 'sx-card text-ink'
       }`}
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h3 className="text-sm font-bold text-ink">{title}</h3>
-        <div className="flex items-center gap-1.5">
+        <div className="flex items-center gap-2">
           {badge}
-          <span className="font-mono text-sm font-bold text-ink">
+          <span className="font-display text-base font-bold text-ink">
             {latest} {unit}
           </span>
         </div>
@@ -103,14 +100,13 @@ export function MiniChart({
 
       <svg
         viewBox={`0 0 ${width} ${height}`}
-        className="h-22 w-full overflow-visible rounded border border-border/70 bg-surface-subtle"
+        className="h-20 w-full overflow-visible rounded-lg border border-border/80 bg-surface-subtle"
         role="img"
-        aria-label={`${title}: latest ${latest} ${unit}, min ${minVal} ${unit}, max ${maxVal} ${unit} over ${validPoints.length} samples`}
+        aria-label={`${title}: latest ${latest} ${unit}, low ${minVal} ${unit}, high ${maxVal} ${unit}`}
       >
         <title>
-          {title}: latest {latest} {unit} (min {minVal}, max {maxVal})
+          {title}: latest {latest} {unit} (low {minVal}, high {maxVal})
         </title>
-        {/* Subtle horizontal midline */}
         <line
           x1={padX}
           y1={height / 2}
@@ -144,12 +140,12 @@ export function MiniChart({
         })()}
       </svg>
 
-      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-[11px] font-mono text-ink-muted">
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-[11px] text-ink-muted">
         <span>
-          Min: {minVal} · Max: {maxVal} {unit} ({validPoints.length} pts)
+          Low {minVal} · High {maxVal} {unit}
         </span>
         <span>
-          Last updated: {formatChartTime(lastUpdatedAt ?? validPoints[validPoints.length - 1]?.t)} ({freshnessLabel}) · Src: {source}
+          Last updated: {formatLocalTime(lastUpdatedAt ?? validPoints[validPoints.length - 1]?.t)} ({freshnessLabel}) · {source}
         </span>
       </div>
     </section>

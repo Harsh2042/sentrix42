@@ -114,7 +114,7 @@ function AuthenticatedShell() {
       ? 'Unknown'
       : sysMeta.stale
         ? `${displayMode} (Stale)`
-        : `${displayMode} (Sim)`;
+        : displayMode;
 
   const batData = batMeta.entry?.data;
   const batteryLabel = !batMeta.entry
@@ -185,7 +185,7 @@ function AuthenticatedShell() {
         <main
           id="main-content"
           tabIndex={-1}
-          className="flex-1 p-4 sm:p-6 lg:overflow-y-auto lg:p-6 focus:outline-none"
+          className="flex-1 p-3 sm:p-4 lg:overflow-y-auto lg:p-4 focus:outline-none"
         >
           <Suspense fallback={<LoadingBox title="Loading page" description="Opening selected screen." />}>
           {activePage.id === 'overview' ? (

@@ -42,28 +42,35 @@ const CONNECTION_TEXT = {
   unknown: 'Unknown',
 };
 
+const COMMAND_NAMES = {
+  'control.move': 'Move',
+  'control.stop': 'Stop',
+  'control.estop': 'Emergency Stop',
+  'control.estop_reset': 'Reset Emergency',
+  'mode.set': 'Change Mode',
+  'system.ping': 'Check Link',
+  'telemetry.request': 'Refresh Readings',
+};
+
 function formatModeLabel(rawMode, emergencyLatched) {
   if (emergencyLatched) return 'Emergency';
   return formatModeName(rawMode);
 }
 
-function formatTime(epochMs) {
+function formatLocalTime(epochMs) {
   if (epochMs == null) return 'Unknown';
-  const d = new Date(epochMs);
-  return (
-    d.toLocaleTimeString([], {
-      hour12: false,
-      hour: '2-digit',
-      minute: '2-digit',
-      second: '2-digit',
-    }) + `.${String(d.getMilliseconds()).padStart(3, '0')}`
-  );
+  return new Date(epochMs).toLocaleTimeString([], {
+    hour12: false,
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+  });
 }
 
 function formatAge(ageMs) {
   if (ageMs == null) return 'Unknown';
-  if (ageMs < 1000) return `${ageMs} ms ago`;
-  return `${(ageMs / 1000).toFixed(1)} s ago`;
+  if (ageMs < 1500) return 'Just now';
+  return `${Math.round(ageMs / 1000)} s ago`;
 }
 
 function formatUptime(ms) {
@@ -79,21 +86,28 @@ function formatUptime(ms) {
 
 function formatBytes(bytes) {
   if (bytes == null) return 'Unknown';
-  if (bytes >= 1024 * 1024) return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+  if (bytes >= 1024 * 1024) return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
   if (bytes >= 1024) return `${Math.round(bytes / 1024)} KB`;
   return `${bytes} B`;
 }
 
 function sourceLabel(source) {
   if (!source) return 'Unknown';
-  if (source === 'rover') return IS_SIMULATED ? 'rover (Simulated)' : 'rover';
+  if (source === 'rover') return IS_SIMULATED ? 'Simulated rover' : 'Rover';
+  if (source === 'server') return 'Server';
   return source;
+}
+
+function humanizeStatus(val) {
+  if (val == null || val === '') return 'Unknown';
+  const text = String(val).replaceAll('_', ' ');
+  return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
 function SimBadge({ label = 'Simulated' }) {
   if (!IS_SIMULATED) return null;
   return (
-    <span className="inline-flex items-center rounded border border-stale-border bg-stale-bg px-1.5 py-0.5 text-[11px] font-bold uppercase tracking-wide text-stale-ink">
+    <span className="sx-badge-blush inline-flex items-center rounded-md px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide">
       {label}
     </span>
   );
@@ -103,11 +117,11 @@ function FreshnessFooter({ entry, ageMs, stale, staleAfterMs }) {
   if (!entry) return null;
   const staleText = formatStaleLabel(staleAfterMs);
   return (
-    <div className="mt-3 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-t border-current/15 pt-2 font-mono text-[11px] opacity-85">
-      <span title={new Date(entry.timestamp).toISOString()}>
-        {stale ? staleText : 'Fresh'} · Last updated: {formatTime(entry.timestamp)} ({formatAge(ageMs)})
+    <div className="mt-3 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-t border-current/12 pt-2 text-[11px] opacity-80">
+      <span>
+        {stale ? staleText : 'Live'} · Last updated: {formatLocalTime(entry.timestamp)} ({formatAge(ageMs)})
       </span>
-      <span>Source: {sourceLabel(entry.source)}</span>
+      <span>{sourceLabel(entry.source)}</span>
     </div>
   );
 }
@@ -119,7 +133,7 @@ function MetricCard({ title, icon: CardIcon, meta, connectionState, hasError, re
     if (connectionState === 'connecting' || connectionState === 'reconnecting') {
       return <LoadingBox compact title={title} description="Waiting for first reading." />;
     }
-    return <EmptyBox compact title={title} description="Status: Unknown (no reading received yet)." />;
+    return <EmptyBox compact title={title} description="No reading yet." />;
   }
 
   const errMsg = hasError ? hasError(entry.data) : null;
@@ -131,8 +145,8 @@ function MetricCard({ title, icon: CardIcon, meta, connectionState, hasError, re
       <StaleBox
         compact
         title={title}
-        description={errMsg ? `${staleText} · ${errMsg}` : `Reading has not refreshed within ${(staleAfterMs ?? 2000) / 1000} seconds.`}
-        lastUpdated={`${formatTime(entry.timestamp)} (${formatAge(ageMs)})`}
+        description={errMsg ? `${staleText} · ${errMsg}` : 'No new update recently.'}
+        lastUpdated={`${formatLocalTime(entry.timestamp)} (${formatAge(ageMs)})`}
       >
         <div className="mb-2 flex items-center gap-2"><SimBadge /></div>
         {body}
@@ -154,17 +168,22 @@ function MetricCard({ title, icon: CardIcon, meta, connectionState, hasError, re
   return (
     <section
       aria-label={`${title} card`}
-      className="flex flex-col justify-between rounded-lg border border-border bg-surface p-4 text-ink"
+      className="sx-card flex flex-col justify-between p-4 text-ink"
     >
       <div>
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h3 className="flex items-center gap-1.5 text-sm font-bold text-ink">
-            <CardIcon className="h-4 w-4 text-accent" aria-hidden="true" />
+          <h3 className="flex items-center gap-2 text-sm font-bold text-ink">
+            <span
+              className="flex h-7 w-7 items-center justify-center rounded-lg bg-soft-lavender-tint text-accent"
+              aria-hidden="true"
+            >
+              <CardIcon className="h-4 w-4" />
+            </span>
             {title}
           </h3>
           <SimBadge />
         </div>
-        <div className="mt-2.5">{body}</div>
+        <div className="mt-3">{body}</div>
       </div>
       <FreshnessFooter entry={entry} ageMs={ageMs} stale={false} staleAfterMs={staleAfterMs} />
     </section>
@@ -173,11 +192,11 @@ function MetricCard({ title, icon: CardIcon, meta, connectionState, hasError, re
 
 function KeyValGrid({ items }) {
   return (
-    <dl className="grid grid-cols-2 gap-x-3 gap-y-1.5 text-xs">
+    <dl className="grid grid-cols-2 gap-x-3 gap-y-2 text-xs">
       {items.map(([label, value]) => (
         <div key={label} className="min-w-0">
           <dt className="text-ink-muted">{label}</dt>
-          <dd className="truncate font-mono font-semibold text-ink">
+          <dd className="truncate font-semibold text-ink">
             {value === null || value === undefined ? 'Unknown' : String(value)}
           </dd>
         </div>
@@ -187,8 +206,8 @@ function KeyValGrid({ items }) {
 }
 
 const QUICK_LINKS = [
-  { id: 'robot-control', label: 'Control', icon: Gamepad2 },
-  { id: 'live-surveillance', label: 'Surveillance', icon: Video },
+  { id: 'robot-control', label: 'Drive Rover', icon: Gamepad2, primary: true },
+  { id: 'live-surveillance', label: 'Camera', icon: Video },
   { id: 'sensor-monitoring', label: 'Sensors', icon: Radar },
   { id: 'alerts', label: 'Alerts', icon: Bell },
   { id: 'system-health', label: 'Health', icon: HeartPulse },
@@ -209,8 +228,7 @@ export function OverviewPage({ page, headingRef, onNavigate }) {
   const fetchActivity = useCallback(async () => {
     try {
       const reqs = [fetch('/api/modes/history', { credentials: 'same-origin' })];
-      const isAdmin = user?.role === 'Admin';
-      if (isAdmin) {
+      if (user?.role === 'Admin') {
         reqs.push(fetch('/api/audit?limit=8', { credentials: 'same-origin' }));
       }
       const results = await Promise.all(reqs);
@@ -222,7 +240,7 @@ export function OverviewPage({ page, headingRef, onNavigate }) {
         const mh = await results[0].json();
         setModeHistory((mh.entries || []).slice(0, 6));
       }
-      if (isAdmin && results[1]?.ok) {
+      if (user?.role === 'Admin' && results[1]?.ok) {
         const aud = await results[1].json();
         setAuditRecent((aud.entries || []).slice(0, 6));
       }
@@ -250,7 +268,7 @@ export function OverviewPage({ page, headingRef, onNavigate }) {
       setSimStatus(d?.simulated ? d : null);
       setSimError(null);
     } catch {
-      setSimError('Server simulator fault API unreachable.');
+      setSimError('Test controls unavailable right now.');
     }
   }, [isAdmin]);
 
@@ -276,7 +294,7 @@ export function OverviewPage({ page, headingRef, onNavigate }) {
         setSimError(null);
       }
     } catch {
-      setSimError(`Could not update ${key}.`);
+      setSimError('Could not update test fault.');
     } finally {
       setActionBusy(false);
     }
@@ -297,7 +315,7 @@ export function OverviewPage({ page, headingRef, onNavigate }) {
         setSimError(null);
       }
     } catch {
-      setSimError('Could not trigger 5s drop.');
+      setSimError('Could not run link drop test.');
     } finally {
       setActionBusy(false);
     }
@@ -320,8 +338,8 @@ export function OverviewPage({ page, headingRef, onNavigate }) {
     ? conn.emergency?.status === 'stop_sent'
       ? 'Stop sent'
       : conn.emergency?.status === 'unconfirmed'
-        ? 'Not confirmed (use physical stop)'
-        : 'Stopped (Latched)'
+        ? 'Not confirmed'
+        : 'Stopped'
     : sysMeta.entry && !sysMeta.stale
       ? 'Clear'
       : 'Unknown';
@@ -339,9 +357,9 @@ export function OverviewPage({ page, headingRef, onNavigate }) {
       items.push({
         id: `mh-${mh.id}`,
         epochMs: mh.epochMs,
-        source: mh.source,
-        label: `Mode ${formatModeLabel(mh.fromMode, false)} → ${formatModeLabel(mh.toMode, false)} (${mh.status})`,
-        detail: mh.reason || mh.errorCode || '',
+        source: mh.source === 'rover' ? sourceLabel('rover') : mh.source,
+        label: `Mode changed from ${formatModeLabel(mh.fromMode, false)} to ${formatModeLabel(mh.toMode, false)}`,
+        detail: mh.status === 'rejected' ? (mh.reason || 'Change refused') : '',
         tone: mh.status === 'rejected' ? 'error' : 'info',
       });
     }
@@ -349,8 +367,8 @@ export function OverviewPage({ page, headingRef, onNavigate }) {
       items.push({
         id: `aud-${aud.epochMs}-${aud.event}-${aud.action || ''}`,
         epochMs: aud.epochMs,
-        source: `audit/${aud.channel}`,
-        label: `${aud.event}${aud.username ? ` · ${aud.username}` : ''}`,
+        source: 'Account log',
+        label: `${humanizeStatus(aud.event)}${aud.username ? ` · ${aud.username}` : ''}`,
         detail: aud.reason || aud.action || '',
         tone:
           aud.event === 'login_failed' || aud.event === 'rejected_action'
@@ -362,9 +380,9 @@ export function OverviewPage({ page, headingRef, onNavigate }) {
       items.push({
         id: `al-${al.alert_id}-${al.event}-${al.timestamp}`,
         epochMs: al.timestamp,
-        source: al.source || 'rover',
-        label: `Alert ${al.event}: ${al.code}`,
-        detail: al.message,
+        source: sourceLabel(al.source || 'rover'),
+        label: al.message || humanizeStatus(al.code),
+        detail: humanizeStatus(al.event),
         tone: al.active ? 'error' : 'info',
       });
     }
@@ -377,12 +395,12 @@ export function OverviewPage({ page, headingRef, onNavigate }) {
   const lastConnAge = lastConnTs != null ? Math.max(0, conn.nowMs - lastConnTs) : null;
 
   return (
-    <div className="mx-auto max-w-7xl space-y-6">
+    <div className="mx-auto max-w-7xl space-y-5">
       {/* Header */}
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-4">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-3.5">
         <div className="flex items-center gap-3">
           <div
-            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-border bg-surface text-accent"
+            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-soft-lavender text-ink"
             aria-hidden="true"
           >
             <Icon className="h-5 w-5" />
@@ -399,18 +417,25 @@ export function OverviewPage({ page, headingRef, onNavigate }) {
               <SimBadge />
             </div>
             <p className="text-sm text-ink-muted">
-              Home status summary, live subsystem health, quick links, charts, and recent activity.
+              Live rover status, quick actions, recent trends, and activity.
             </p>
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2 text-xs font-mono text-ink-muted">
+        <div className="flex flex-wrap items-center gap-2 text-xs text-ink-muted">
           <span>
-            Freshness: <strong className="text-ink">{lastConnAge != null ? (lastConnAge > conn.staleAfterMs ? `Stale (${formatAge(lastConnAge)})` : `Fresh (${formatAge(lastConnAge)})`) : 'Unknown'}</strong>
+            Status:{' '}
+            <strong className="text-ink">
+              {lastConnAge != null
+                ? lastConnAge > conn.staleAfterMs
+                  ? `Stale (${formatAge(lastConnAge)})`
+                  : `Fresh (${formatAge(lastConnAge)})`
+                : 'Unknown'}
+            </strong>
           </span>
-          <span>·</span>
+          <span aria-hidden="true">·</span>
           <span>
-            Source: <strong className="text-ink">{IS_SIMULATED ? 'pretend-rover (Simulated)' : 'rover'}</strong>
+            Source: <strong className="text-ink">{IS_SIMULATED ? 'Simulated rover' : 'Rover'}</strong>
           </span>
         </div>
       </div>
@@ -418,23 +443,23 @@ export function OverviewPage({ page, headingRef, onNavigate }) {
       {/* Hero Status Banner */}
       <section
         aria-label="Robot overall status"
-        className={`rounded-xl border-2 p-5 ${
+        className={`rounded-xl border p-5 ${
           emergencyLatched
-            ? 'border-danger-solid-active bg-danger-solid text-on-solid'
+            ? 'border-2 border-danger-solid-active bg-danger-solid text-on-solid'
             : isOnline
-              ? 'border-accent bg-surface text-ink'
+              ? 'border-accent bg-surface text-ink shadow-xs'
               : 'border-error-border bg-error-bg text-error-ink'
         }`}
       >
         <div className="flex flex-wrap items-center justify-between gap-4">
-          <div className="space-y-1">
+          <div className="space-y-1.5">
             <div className="flex flex-wrap items-center gap-2.5">
               <span
-                className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-extrabold uppercase tracking-wide ${
+                className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-bold uppercase tracking-wide ${
                   emergencyLatched
                     ? 'bg-on-solid text-danger-ink-strong'
                     : isOnline
-                      ? 'bg-accent text-on-solid'
+                      ? 'sx-badge-lavender'
                       : 'bg-error-border text-on-solid'
                 }`}
               >
@@ -445,40 +470,38 @@ export function OverviewPage({ page, headingRef, onNavigate }) {
                 )}
                 {isOnline ? 'Online' : 'Offline'}
               </span>
-              <h2 className="text-xl font-extrabold tracking-tight">
-                Sentrix 2
-              </h2>
-              <span className="font-mono text-xs opacity-85">ID: Unknown</span>
+              <h2 className="text-xl font-bold tracking-tight">Sentrix 2</h2>
+              <span className="text-xs opacity-75">ID: Unknown</span>
             </div>
-            <p className="text-xs opacity-90">
-              Web App → Server: <strong>{CONNECTION_TEXT[conn.connectionState]}</strong> · Server → Rover: <strong>{CONNECTION_TEXT[conn.roverLinkState]}</strong>
+            <p className="text-xs opacity-85">
+              Browser to server: <strong>{CONNECTION_TEXT[conn.connectionState]}</strong> · Server to rover: <strong>{CONNECTION_TEXT[conn.roverLinkState]}</strong>
             </p>
           </div>
 
           <dl className="grid grid-cols-2 gap-x-6 gap-y-2 text-xs sm:grid-cols-4">
             <div>
               <dt className="opacity-75">Mode</dt>
-              <dd className="font-mono text-sm font-bold">
+              <dd className="font-display text-sm font-bold">
                 {formatModeLabel(sysMeta.entry?.data?.mode, emergencyLatched)}
                 {sysMeta.stale && !emergencyLatched ? ' (Stale)' : ''}
               </dd>
             </div>
             <div>
               <dt className="opacity-75">Emergency Stop</dt>
-              <dd className="font-mono text-sm font-bold">{estopStateLabel}</dd>
+              <dd className="font-display text-sm font-bold">{estopStateLabel}</dd>
             </div>
             <div>
               <dt className="opacity-75">Uptime</dt>
-              <dd className="font-mono text-sm font-bold">
+              <dd className="font-display text-sm font-bold">
                 {sysMeta.entry && !sysMeta.stale
                   ? formatUptime(sysMeta.entry.data.uptime_ms)
                   : 'Unknown'}
               </dd>
             </div>
             <div>
-              <dt className="opacity-75">Last Connection</dt>
-              <dd className="font-mono text-sm font-bold">
-                {lastConnTs ? formatTime(lastConnTs) : 'Unknown'}
+              <dt className="opacity-75">Last Seen</dt>
+              <dd className="font-display text-sm font-bold">
+                {lastConnTs ? formatLocalTime(lastConnTs) : 'Unknown'}
               </dd>
             </div>
           </dl>
@@ -494,9 +517,11 @@ export function OverviewPage({ page, headingRef, onNavigate }) {
               key={item.id}
               type="button"
               onClick={() => onNavigate(item.id)}
-              className="flex min-h-12 items-center justify-center gap-2 rounded-lg border border-border-strong bg-surface px-3 py-2 text-sm font-bold text-ink transition-colors hover:border-accent hover:bg-loading-bg hover:text-accent cursor-pointer"
+              className={`flex min-h-11 items-center justify-center gap-2 rounded-lg px-3 py-2 text-sm cursor-pointer ${
+                item.primary ? 'sx-btn-primary' : 'sx-btn-secondary'
+              }`}
             >
-              <LinkIcon className="h-4.5 w-4.5 shrink-0" aria-hidden="true" />
+              <LinkIcon className="h-4 w-4 shrink-0" aria-hidden="true" />
               <span>{item.label}</span>
             </button>
           );
@@ -506,7 +531,7 @@ export function OverviewPage({ page, headingRef, onNavigate }) {
       {/* Subsystem Cards */}
       <section aria-labelledby="subsystem-cards-heading" className="space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 id="subsystem-cards-heading" className="text-lg font-semibold text-ink">
+          <h2 id="subsystem-cards-heading" className="text-lg font-bold text-ink">
             Subsystems
           </h2>
           <SimBadge />
@@ -520,18 +545,18 @@ export function OverviewPage({ page, headingRef, onNavigate }) {
             connectionState={conn.connectionState}
             hasError={(d) =>
               d.low_voltage_warning || d.error_code
-                ? `${d.error_code || d.status} (${d.voltage_v} V, ${d.soc_pct}%)`
+                ? `Low battery warning (${d.voltage_v} V, ${d.soc_pct}%)`
                 : null
             }
             renderBody={(d) => (
               <KeyValGrid
                 items={[
-                  ['Status', d.status],
+                  ['Status', humanizeStatus(d.status)],
                   ['Charge', d.soc_pct != null ? `${d.soc_pct}%` : null],
                   ['Voltage', d.voltage_v != null ? `${d.voltage_v} V` : null],
                   ['Current', d.current_a != null ? `${d.current_a} A` : null],
                   ['Power', d.power_w != null ? `${d.power_w} W` : null],
-                  ['Temp', d.temp_c != null ? `${d.temp_c} °C` : null],
+                  ['Temperature', d.temp_c != null ? `${d.temp_c} °C` : null],
                 ]}
               />
             )}
@@ -542,15 +567,15 @@ export function OverviewPage({ page, headingRef, onNavigate }) {
             icon={Wifi}
             meta={netMeta}
             connectionState={conn.connectionState}
-            hasError={(d) => (d.error_code ? `Network error: ${d.error_code}` : null)}
+            hasError={(d) => (d.error_code ? `Connection issue: ${humanizeStatus(d.error_code)}` : null)}
             renderBody={(d) => (
               <KeyValGrid
                 items={[
                   ['Signal', d.rssi_dbm != null ? `${d.rssi_dbm} dBm` : null],
-                  ['RTT', d.rtt_ms != null ? `${d.rtt_ms} ms` : null],
-                  ['Link State', d.link_state],
-                  ['Transport', d.transport],
-                  ['Packet Loss', d.packet_loss_pct != null ? `${d.packet_loss_pct}%` : null],
+                  ['Delay', d.rtt_ms != null ? `${Math.round(d.rtt_ms)} ms` : null],
+                  ['Link', humanizeStatus(d.link_state)],
+                  ['Network', humanizeStatus(d.transport)],
+                  ['Dropped', d.packet_loss_pct != null ? `${d.packet_loss_pct}%` : null],
                   ['Reconnects', d.reconnect_count],
                 ]}
               />
@@ -558,11 +583,11 @@ export function OverviewPage({ page, headingRef, onNavigate }) {
           />
 
           <MetricCard
-            title="Motor"
+            title="Motors"
             icon={Cog}
             meta={motorMeta}
             connectionState={conn.connectionState}
-            hasError={(d) => (d.error_code ? `Motor state: ${d.error_code}` : null)}
+            hasError={(d) => (d.error_code ? `Motor issue: ${humanizeStatus(d.error_code)}` : null)}
             renderBody={(d) => {
               const left = d.channels?.[0];
               const right = d.channels?.[1];
@@ -570,12 +595,12 @@ export function OverviewPage({ page, headingRef, onNavigate }) {
               return (
                 <KeyValGrid
                   items={[
-                    ['Enabled', d.enabled ? 'Yes' : 'No'],
-                    ['E-Stop Cut', d.estop_cut ? 'Cut' : 'Clear'],
-                    ['Direction', d.commanded_direction],
-                    ['Speed', `${d.commanded_speed_pct}%`],
-                    ['Left Duty', left?.duty_pct != null ? `${left.duty_pct}%` : null],
-                    ['Right Duty', right?.duty_pct != null ? `${right.duty_pct}%` : null],
+                    ['Power', d.enabled ? 'On' : 'Off'],
+                    ['Emergency Cut', d.estop_cut ? 'Cut' : 'Clear'],
+                    ['Direction', humanizeStatus(d.commanded_direction)],
+                    ['Requested', d.commanded_speed_pct != null ? `${d.commanded_speed_pct}%` : null],
+                    ['Left Output', left?.duty_pct != null ? `${left.duty_pct}%` : null],
+                    ['Right Output', right?.duty_pct != null ? `${right.duty_pct}%` : null],
                     ...(hasEnc
                       ? [
                           ['Left RPM', `${left.rpm} rpm`],
@@ -589,29 +614,29 @@ export function OverviewPage({ page, headingRef, onNavigate }) {
           />
 
           <MetricCard
-            title="Sensor"
+            title="Sensors"
             icon={Radar}
             meta={sensorMeta}
             connectionState={conn.connectionState}
             hasError={(d) =>
               d.status === 'fault' || d.error_code
-                ? `Sensor fault: ${d.error_code || d.status}`
+                ? `Sensor problem: ${humanizeStatus(d.error_code || d.status)}`
                 : null
             }
             renderBody={(d) => (
               <KeyValGrid
                 items={[
-                  ['Status', d.status],
+                  ['Status', humanizeStatus(d.status)],
                   [
-                    'Front Range',
+                    'Front Distance',
                     d.range_sensors?.[0]?.distance_m != null
                       ? `${d.range_sensors[0].distance_m} m`
-                      : d.range_sensors?.[0]?.status || 'Unknown',
+                      : humanizeStatus(d.range_sensors?.[0]?.status),
                   ],
-                  ['IMU Calibrated', d.imu?.calibrated ? 'Yes' : 'No'],
-                  ['GPS Fix', d.gps?.fix_type ?? null],
+                  ['Tilt Sensor', d.imu?.calibrated ? 'Ready' : 'Not ready'],
+                  ['GPS Fix', humanizeStatus(d.gps?.fix_type)],
                   ['Satellites', d.gps?.satellites ?? null],
-                  ['Env Temp', d.environment?.temp_c != null ? `${d.environment.temp_c} °C` : null],
+                  ['Air Temp', d.environment?.temp_c != null ? `${d.environment.temp_c} °C` : null],
                 ]}
               />
             )}
@@ -622,16 +647,14 @@ export function OverviewPage({ page, headingRef, onNavigate }) {
             icon={Camera}
             meta={camMeta}
             connectionState={conn.connectionState}
-            hasError={(d) => (d.error_code ? `Camera error: ${d.error_code}` : null)}
+            hasError={(d) => (d.error_code ? `Camera issue: ${humanizeStatus(d.error_code)}` : null)}
             renderBody={(d) => (
               <KeyValGrid
                 items={[
-                  ['Status', d.status],
-                  ['Protocol', d.stream_protocol],
+                  ['Status', humanizeStatus(d.status)],
                   ['Resolution', d.width_px && d.height_px ? `${d.width_px}×${d.height_px}` : null],
-                  ['FPS', d.fps],
-                  ['Bitrate', d.bitrate_kbps != null ? `${d.bitrate_kbps} kbit/s` : null],
-                  ['Stream Ref', d.stream_ref],
+                  ['Speed', d.fps != null ? `${d.fps} fps` : null],
+                  ['Quality', d.bitrate_kbps != null ? `${d.bitrate_kbps} kbps` : null],
                 ]}
               />
             )}
@@ -642,22 +665,21 @@ export function OverviewPage({ page, headingRef, onNavigate }) {
             icon={BrainCircuit}
             meta={aiMeta}
             connectionState={conn.connectionState}
-            hasError={(d) => (d.error_code ? `AI error: ${d.error_code}` : null)}
+            hasError={(d) => (d.error_code ? `AI issue: ${humanizeStatus(d.error_code)}` : null)}
             renderBody={(d) => (
               <KeyValGrid
                 items={[
-                  ['Status', d.status],
+                  ['Status', humanizeStatus(d.status)],
                   ['Model', d.model_name],
-                  ['FPS', d.inference_fps],
-                  ['Latency', d.latency_ms != null ? `${d.latency_ms} ms` : null],
-                  ['Detections', d.detections_count],
-                  ['Top Label', d.detections?.[0]?.label ?? 'None'],
+                  ['Speed', d.inference_fps != null ? `${d.inference_fps} fps` : null],
+                  ['Delay', d.latency_ms != null ? `${Math.round(d.latency_ms)} ms` : null],
+                  ['Detected', d.detections_count],
+                  ['Latest Object', d.detections?.[0]?.label ?? 'None'],
                 ]}
               />
             )}
           />
 
-          {/* Show CPU and Memory card ONLY when reported */}
           {(cpuReported || memReported) && (
             <MetricCard
               title="CPU & Memory"
@@ -668,15 +690,15 @@ export function OverviewPage({ page, headingRef, onNavigate }) {
               renderBody={(d) => (
                 <KeyValGrid
                   items={[
-                    ['CPU Usage', d.cpu_pct != null ? `${d.cpu_pct}%` : 'Not reported'],
+                    ['CPU Usage', d.cpu_pct != null ? `${d.cpu_pct}%` : 'Unavailable'],
                     [
                       'Free Memory',
                       d.memory_free_bytes != null
                         ? formatBytes(d.memory_free_bytes)
-                        : 'Not reported',
+                        : 'Unavailable',
                     ],
-                    ['Controller Temp', d.temperature_c != null ? `${d.temperature_c} °C` : null],
-                    ['Firmware', d.fw_version],
+                    ['Board Temp', d.temperature_c != null ? `${d.temperature_c} °C` : null],
+                    ['Software', d.fw_version],
                   ]}
                 />
               )}
@@ -685,10 +707,10 @@ export function OverviewPage({ page, headingRef, onNavigate }) {
         </div>
       </section>
 
-      {/* Small History Charts (only rendered with data when history exists) */}
+      {/* Small History Charts */}
       <section aria-labelledby="charts-heading" className="space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 id="charts-heading" className="text-lg font-semibold text-ink">
+          <h2 id="charts-heading" className="text-lg font-bold text-ink">
             Recent Trends
           </h2>
           <SimBadge />
@@ -707,7 +729,7 @@ export function OverviewPage({ page, headingRef, onNavigate }) {
             badge={<SimBadge />}
           />
           <MiniChart
-            title="Front Range Sensor"
+            title="Front Distance"
             samples={conn.history.sensor}
             valueKey="value"
             unit="m"
@@ -719,7 +741,7 @@ export function OverviewPage({ page, headingRef, onNavigate }) {
             badge={<SimBadge />}
           />
           <MiniChart
-            title="Connection Quality (RSSI)"
+            title="Wi-Fi Signal"
             samples={conn.history.connection}
             valueKey="rssi"
             unit="dBm"
@@ -735,37 +757,35 @@ export function OverviewPage({ page, headingRef, onNavigate }) {
 
       {/* Last Confirmed Command + Latest AI Event */}
       <section className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-        <div className="rounded-lg border border-border bg-surface p-4 space-y-2">
+        <div className="sx-card p-4 space-y-2.5">
           <div className="flex items-center justify-between gap-2">
-            <h2 className="text-base font-bold text-ink">Last Confirmed Command</h2>
+            <h2 className="text-base font-bold text-ink">Last Confirmed Action</h2>
             <SimBadge />
           </div>
           {lastConfirmed ? (
             <>
               <KeyValGrid
                 items={[
-                  ['Command', lastConfirmed.type],
-                  ['Status', lastConfirmed.status],
-                  ['Source', lastConfirmed.source],
-                  ['RTT', lastConfirmed.rttMs != null ? `${lastConfirmed.rttMs} ms` : null],
-                  ['Timestamp', formatTime(lastConfirmed.timestamp)],
-                  ['Seq', lastConfirmed.seq],
+                  ['Action', COMMAND_NAMES[lastConfirmed.type] || humanizeStatus(lastConfirmed.type)],
+                  ['Result', humanizeStatus(lastConfirmed.status)],
+                  ['Sent From', humanizeStatus(lastConfirmed.source)],
+                  ['Reply Time', lastConfirmed.rttMs != null ? `${Math.round(lastConfirmed.rttMs)} ms` : null],
                 ]}
               />
-              <p className="border-t border-border pt-2 font-mono text-[11px] text-ink-muted">
-                Last updated: {formatTime(lastConfirmed.timestamp)} ({formatAge(Math.max(0, conn.nowMs - lastConfirmed.timestamp))}) · Source: {lastConfirmed.source}
+              <p className="border-t border-border pt-2 text-[11px] text-ink-muted">
+                Last updated: {formatLocalTime(lastConfirmed.timestamp)} ({formatAge(Math.max(0, conn.nowMs - lastConfirmed.timestamp))})
               </p>
             </>
           ) : (
             <EmptyBox
               compact
-              title="No confirmed command yet"
-              description="Waiting for an accepted command.ack reply."
+              title="No confirmed action yet"
+              description="Actions sent to the rover will appear here once confirmed."
             />
           )}
         </div>
 
-        <div className="rounded-lg border border-border bg-surface p-4 space-y-2">
+        <div className="sx-card p-4 space-y-2.5">
           <div className="flex items-center justify-between gap-2">
             <h2 className="text-base font-bold text-ink">Latest AI Event</h2>
             <SimBadge />
@@ -775,29 +795,27 @@ export function OverviewPage({ page, headingRef, onNavigate }) {
               <KeyValGrid
                 items={[
                   ['Model', lastAi.modelName],
-                  ['Status', lastAi.status],
-                  ['Detections', lastAi.detectionsCount],
+                  ['Status', humanizeStatus(lastAi.status)],
+                  ['Detected', lastAi.detectionsCount],
                   [
-                    'Top Detection',
+                    'Object Detected',
                     lastAi.topLabel
                       ? typeof lastAi.topConfidence === 'number'
                         ? `${lastAi.topLabel} (${Math.round(lastAi.topConfidence * 100)}%)`
-                        : `${lastAi.topLabel} (confidence Unknown)`
+                        : lastAi.topLabel
                       : 'None',
                   ],
-                  ['Distance', lastAi.topDistanceM != null ? `${lastAi.topDistanceM} m` : null],
-                  ['Error', lastAi.errorCode ?? 'None'],
                 ]}
               />
-              <p className="border-t border-border pt-2 font-mono text-[11px] text-ink-muted">
-                Last updated: {formatTime(lastAi.timestamp)} ({formatAge(Math.max(0, conn.nowMs - lastAi.receivedAt))}) · Source: {sourceLabel(lastAi.source)}
+              <p className="border-t border-border pt-2 text-[11px] text-ink-muted">
+                Last updated: {formatLocalTime(lastAi.timestamp)} ({formatAge(Math.max(0, conn.nowMs - lastAi.receivedAt))}) · {sourceLabel(lastAi.source)}
               </p>
             </>
           ) : (
             <EmptyBox
               compact
               title="No AI event yet"
-              description="Waiting for AI telemetry from the rover."
+              description="Detections from the AI service will appear here."
             />
           )}
         </div>
@@ -805,63 +823,63 @@ export function OverviewPage({ page, headingRef, onNavigate }) {
 
       {/* Latest Alerts + Recent Activity */}
       <section className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-        <div className="rounded-lg border border-border bg-surface p-4 space-y-3">
+        <div className="sx-card p-4 space-y-3">
           <div className="flex items-center justify-between gap-2">
             <h2 className="text-base font-bold text-ink">Latest Alerts</h2>
             <button
               type="button"
               onClick={() => onNavigate('alerts')}
-              className="text-xs font-semibold text-accent hover:underline cursor-pointer"
+              className="inline-flex min-h-11 items-center rounded-lg px-2 text-xs font-semibold text-accent hover:bg-soft-lavender-tint cursor-pointer sm:min-h-8"
             >
-              View Alerts
+              View all
             </button>
           </div>
           {conn.alerts.length === 0 ? (
-            <EmptyBox compact title="No alerts" description="No alerts have been raised in this session." />
+            <EmptyBox compact title="No alerts" description="No alerts raised in this session." />
           ) : (
             <ul className="space-y-2 text-xs">
               {conn.alerts.slice(0, 5).map((al, idx) => (
                 <li
                   key={`${al.alert_id}-${al.event}-${idx}`}
-                  className={`rounded border p-2.5 ${
+                  className={`rounded-lg border p-3 ${
                     al.active
                       ? 'border-error-border bg-error-bg text-error-ink'
                       : 'border-border bg-surface-subtle text-ink'
                   }`}
                 >
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="font-mono font-bold">
-                      {al.code} ({al.event})
+                    <span className="font-bold">
+                      {humanizeStatus(al.code)} · {humanizeStatus(al.event)}
                     </span>
-                    <span className="font-mono opacity-80">
-                      {formatTime(al.timestamp)} · {sourceLabel(al.source)}
+                    <span className="text-[11px] opacity-80">
+                      {formatLocalTime(al.timestamp)}
                     </span>
                   </div>
-                  <p className="mt-0.5">{al.message}</p>
+                  <p className="mt-1">{al.message}</p>
                 </li>
               ))}
             </ul>
           )}
         </div>
 
-        <div className="rounded-lg border border-border bg-surface p-4 space-y-3">
+        <div className="sx-card p-4 space-y-3">
           <div className="flex items-center justify-between gap-2">
             <h2 className="text-base font-bold text-ink">Recent Activity</h2>
             <button
               type="button"
               onClick={fetchActivity}
-              className="inline-flex items-center gap-1 rounded border border-border-strong bg-surface px-2 py-1 text-xs font-semibold text-ink hover:bg-surface-subtle cursor-pointer"
+              className="sx-btn-secondary inline-flex min-h-11 items-center gap-1.5 px-3 py-1.5 text-xs cursor-pointer sm:min-h-8"
             >
-              <RefreshCw className="h-3 w-3" aria-hidden="true" />
+              <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
               Refresh
             </button>
           </div>
           {recentActivity.length === 0 ? (
-            <EmptyBox compact title="No recent activity" description="Mode changes, alerts, and security events will appear here." />
+            <EmptyBox compact title="No recent activity" description="Mode changes and alerts will appear here." />
           ) : (
             <ul className="divide-y divide-border text-xs">
               {recentActivity.map((item) => (
-                <li key={item.id} className="flex flex-wrap items-start justify-between gap-2 py-2">
+                <li key={item.id} className="flex flex-wrap items-start justify-between gap-2 py-2.5">
                   <div className="min-w-0 flex-1">
                     <p
                       className={`font-semibold ${
@@ -874,8 +892,8 @@ export function OverviewPage({ page, headingRef, onNavigate }) {
                       <p className="truncate text-ink-muted">{item.detail}</p>
                     )}
                   </div>
-                  <span className="shrink-0 font-mono text-[11px] text-ink-muted">
-                    {formatTime(item.epochMs)} · {item.source}
+                  <span className="shrink-0 text-[11px] text-ink-muted">
+                    {formatLocalTime(item.epochMs)} · {item.source}
                   </span>
                 </li>
               ))}
@@ -884,26 +902,26 @@ export function OverviewPage({ page, headingRef, onNavigate }) {
         </div>
       </section>
 
-      {/* Collapsible Connection & Pretend-Rover Test Tools */}
-      <details className="rounded-lg border border-border bg-surface p-4">
-        <summary className="flex cursor-pointer list-none items-center justify-between gap-2 text-sm font-bold text-ink">
+      {/* Collapsible Admin Test Tools */}
+      <details className="sx-card p-4">
+        <summary className="flex min-h-9 cursor-pointer list-none items-center justify-between gap-2 text-sm font-bold text-ink">
           <span className="flex items-center gap-2">
-            <FlaskConical className="h-4 w-4 text-stale-ink" aria-hidden="true" />
-            Connection & Simulated Fault Testing Tools
+            <FlaskConical className="h-4 w-4 text-accent" aria-hidden="true" />
+            Connection & Test Tools
           </span>
           <SimBadge label="Test Tools" />
         </summary>
         <div className="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-2">
-          <div className="space-y-2">
+          <div className="space-y-2.5">
             <p className="text-xs text-ink-muted">
-              Shared WebSocket ({conn.wsUrl}) · Out seq: <strong className="font-mono">{conn.outSeq}</strong> · In seq: <strong className="font-mono">{conn.inSeq}</strong> · Reconnects: <strong className="font-mono">{conn.reconnectAttempt}</strong>
+              Reconnect attempts: <strong className="text-ink">{conn.reconnectAttempt}</strong>
             </p>
             <div className="flex flex-wrap gap-2">
               {conn.connectionState === 'disconnected' ? (
                 <button
                   type="button"
                   onClick={conn.connect}
-                  className="inline-flex min-h-9 items-center gap-1.5 rounded-md bg-accent px-3 py-1.5 text-xs font-semibold text-on-solid hover:bg-accent-hover cursor-pointer"
+                  className="sx-btn-primary inline-flex min-h-11 items-center gap-1.5 px-3.5 py-2 text-xs cursor-pointer"
                 >
                   <Wifi className="h-3.5 w-3.5" aria-hidden="true" />
                   Connect
@@ -912,7 +930,7 @@ export function OverviewPage({ page, headingRef, onNavigate }) {
                 <button
                   type="button"
                   onClick={conn.disconnect}
-                  className="inline-flex min-h-9 items-center gap-1.5 rounded-md border border-border-strong bg-surface px-3 py-1.5 text-xs font-semibold text-ink hover:bg-surface-subtle cursor-pointer"
+                  className="sx-btn-secondary inline-flex min-h-11 items-center gap-1.5 px-3.5 py-2 text-xs cursor-pointer"
                 >
                   <Unplug className="h-3.5 w-3.5" aria-hidden="true" />
                   Disconnect
@@ -921,24 +939,24 @@ export function OverviewPage({ page, headingRef, onNavigate }) {
               <button
                 type="button"
                 onClick={() => conn.sendPing('rover')}
-                className="inline-flex min-h-9 items-center gap-1.5 rounded-md border border-accent bg-surface px-3 py-1.5 text-xs font-semibold text-accent hover:bg-loading-bg cursor-pointer"
+                className="sx-btn-secondary inline-flex min-h-11 items-center gap-1.5 px-3.5 py-2 text-xs cursor-pointer"
               >
                 <Send className="h-3.5 w-3.5" aria-hidden="true" />
-                Send Ping
+                Check link
               </button>
               <button
                 type="button"
                 onClick={() => conn.requestTelemetry(['all'], 'rover')}
-                className="inline-flex min-h-9 items-center gap-1.5 rounded-md border border-border-strong bg-surface px-3 py-1.5 text-xs font-semibold text-ink hover:bg-surface-subtle cursor-pointer"
+                className="sx-btn-secondary inline-flex min-h-11 items-center gap-1.5 px-3.5 py-2 text-xs cursor-pointer"
               >
                 <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
-                Request Snapshot
+                Refresh readings
               </button>
             </div>
           </div>
 
           {IS_SIMULATED && isAdmin && simStatus?.simulated === true && (
-            <div className="space-y-2">
+            <div className="space-y-2.5">
               {simError && (
                 <p className="text-xs font-semibold text-error-ink">{simError}</p>
               )}
@@ -947,34 +965,34 @@ export function OverviewPage({ page, headingRef, onNavigate }) {
                   type="button"
                   disabled={actionBusy || Boolean(simError)}
                   onClick={() => toggleSimFault('lowBattery')}
-                  className="inline-flex min-h-9 items-center gap-1.5 rounded-md border border-border-strong bg-surface px-3 py-1.5 text-xs font-semibold text-ink hover:bg-surface-subtle cursor-pointer disabled:opacity-50"
+                  className="sx-btn-secondary inline-flex min-h-11 items-center gap-1.5 px-3 py-2 text-xs cursor-pointer disabled:opacity-50"
                 >
                   <BatteryWarning className="h-3.5 w-3.5" aria-hidden="true" />
-                  Low Battery: {simStatus?.faults?.lowBattery ? 'ON' : 'OFF'}
+                  Low battery: {simStatus?.faults?.lowBattery ? 'ON' : 'OFF'}
                 </button>
                 <button
                   type="button"
                   disabled={actionBusy || Boolean(simError)}
                   onClick={() => toggleSimFault('brokenSensor')}
-                  className="inline-flex min-h-9 items-center gap-1.5 rounded-md border border-border-strong bg-surface px-3 py-1.5 text-xs font-semibold text-ink hover:bg-surface-subtle cursor-pointer disabled:opacity-50"
+                  className="sx-btn-secondary inline-flex min-h-11 items-center gap-1.5 px-3 py-2 text-xs cursor-pointer disabled:opacity-50"
                 >
                   <Radar className="h-3.5 w-3.5" aria-hidden="true" />
-                  Broken Sensor: {simStatus?.faults?.brokenSensor ? 'ON' : 'OFF'}
+                  Broken sensor: {simStatus?.faults?.brokenSensor ? 'ON' : 'OFF'}
                 </button>
                 <button
                   type="button"
                   disabled={actionBusy || Boolean(simError)}
                   onClick={() => toggleSimFault('lostConnection')}
-                  className="inline-flex min-h-9 items-center gap-1.5 rounded-md border border-border-strong bg-surface px-3 py-1.5 text-xs font-semibold text-ink hover:bg-surface-subtle cursor-pointer disabled:opacity-50"
+                  className="sx-btn-secondary inline-flex min-h-11 items-center gap-1.5 px-3 py-2 text-xs cursor-pointer disabled:opacity-50"
                 >
                   <Unplug className="h-3.5 w-3.5" aria-hidden="true" />
-                  Lost Link: {simStatus?.faults?.lostConnection ? 'ON' : 'OFF'}
+                  Lost link: {simStatus?.faults?.lostConnection ? 'ON' : 'OFF'}
                 </button>
                 <button
                   type="button"
                   disabled={actionBusy || Boolean(simError)}
                   onClick={triggerSimDrop}
-                  className="inline-flex min-h-9 items-center gap-1.5 rounded-md border border-border-strong bg-surface px-3 py-1.5 text-xs font-semibold text-ink hover:bg-surface-subtle cursor-pointer disabled:opacity-50"
+                  className="sx-btn-secondary inline-flex min-h-11 items-center gap-1.5 px-3 py-2 text-xs cursor-pointer disabled:opacity-50"
                 >
                   <Activity className="h-3.5 w-3.5" aria-hidden="true" />
                   Drop 5s

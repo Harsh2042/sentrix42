@@ -26,7 +26,7 @@ export const EmergencyBanner = memo(function EmergencyBanner({ emergency, userRo
           type="button"
           onClick={onDismissNotice}
           aria-label="Dismiss reset notice"
-          className="inline-flex h-8 w-8 items-center justify-center rounded border border-accent bg-surface text-loading-ink hover:bg-surface-subtle cursor-pointer"
+          className="inline-flex h-11 w-11 items-center justify-center rounded-lg border border-accent bg-surface text-loading-ink hover:bg-surface-subtle cursor-pointer"
         >
           <X className="h-4 w-4" aria-hidden="true" />
         </button>
@@ -82,7 +82,7 @@ export const EmergencyBanner = memo(function EmergencyBanner({ emergency, userRo
           <button
             type="button"
             onClick={onOpenReset}
-            className="inline-flex min-h-10 shrink-0 items-center gap-2 rounded-md border-2 border-on-solid bg-on-solid px-4 py-2 text-sm font-bold text-danger-ink-strong hover:bg-danger-bg-soft cursor-pointer"
+            className="inline-flex min-h-11 shrink-0 items-center gap-2 rounded-lg border-2 border-on-solid bg-on-solid px-4 py-2 text-sm font-bold text-danger-ink-strong hover:bg-danger-bg-soft cursor-pointer"
           >
             <RotateCcw className="h-4 w-4" aria-hidden="true" />
             Reset Emergency
