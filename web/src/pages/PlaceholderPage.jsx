@@ -100,12 +100,12 @@ export function PlaceholderPage({ page, headingRef, onNavigate }) {
               {SUMMARY_FIELDS.map((field) => (
                 <div
                   key={field.label}
-                  className="rounded-lg border border-border bg-surface p-4"
+                  className="sx-card p-4"
                 >
-                  <dt className="text-xs font-semibold uppercase tracking-wide text-ink-muted">
+                  <dt className="sx-section-label">
                     {field.label}
                   </dt>
-                  <dd className="mt-1 font-mono text-lg font-bold text-ink">
+                  <dd className="mt-1 font-display text-lg font-bold text-ink">
                     {field.value}
                   </dd>
                 </div>

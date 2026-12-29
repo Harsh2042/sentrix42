@@ -29,7 +29,7 @@ export function LoginView() {
   }
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-canvas px-4 py-10 text-ink">
+    <div className="flex min-h-screen items-center justify-center bg-canvas px-4 py-10 pt-[max(2.5rem,env(safe-area-inset-top))] pb-[max(2.5rem,env(safe-area-inset-bottom))] pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] text-ink">
       <main className="sx-card w-full max-w-md space-y-5 p-6 sm:p-8">
         <div className="flex items-center gap-3">
           <div

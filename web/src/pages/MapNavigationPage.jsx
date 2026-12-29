@@ -847,36 +847,51 @@ export function MapNavigationPage({ page, headingRef }) {
               description="Valid GPS readings will appear here as they arrive."
             />
           ) : (
-            <div className="overflow-x-auto rounded-xl border border-border">
-              <table className="w-full min-w-[460px] border-collapse text-left text-[13px]">
-                <thead className="bg-surface-subtle text-[12px] font-semibold uppercase tracking-[0.06em] text-ink-muted">
-                  <tr>
-                    <th className="border-b border-border px-3 py-2">Time</th>
-                    <th className="border-b border-border px-3 py-2">Coordinates</th>
-                    <th className="border-b border-border px-3 py-2">Fix</th>
-                    <th className="border-b border-border px-3 py-2">Sats</th>
-                    <th className="border-b border-border px-3 py-2">Speed</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-border tabular-nums">
-                  {[...trail].reverse().map((pt, idx) => (
-                    <tr key={`${pt.t}-${idx}`}>
-                      <td className="whitespace-nowrap px-3 py-2 text-ink-muted">
-                        {formatLocalTime(pt.t)}
-                      </td>
-                      <td className="whitespace-nowrap px-3 py-2 text-ink">
-                        {pt.lat.toFixed(5)}°, {pt.lon.toFixed(5)}°
-                      </td>
-                      <td className="px-3 py-2 text-ink">{formatFixType(pt.fixType)}</td>
-                      <td className="px-3 py-2 text-ink">{pt.satellites ?? 'Unknown'}</td>
-                      <td className="px-3 py-2 text-ink">
-                        {pt.speed !== null ? `${pt.speed} m/s` : 'Unknown'}
-                      </td>
+            <>
+              <div className="space-y-2.5 md:hidden" aria-label="Position history cards">
+                {[...trail].reverse().map((pt, idx) => (
+                  <article key={`${pt.t}-${idx}`} className="rounded-xl border border-border bg-surface-subtle p-3 text-[12px] tabular-nums space-y-1">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-semibold text-ink">{pt.lat.toFixed(5)}°, {pt.lon.toFixed(5)}°</span>
+                      <span className="text-ink-muted">{formatLocalTime(pt.t)}</span>
+                    </div>
+                    <p className="text-ink-muted">
+                      {formatFixType(pt.fixType)} · {pt.satellites ?? 'Unknown'} sats · {pt.speed !== null ? `${pt.speed} m/s` : 'Unknown'}
+                    </p>
+                  </article>
+                ))}
+              </div>
+              <div className="hidden overflow-x-auto rounded-xl border border-border md:block">
+                <table className="w-full min-w-[460px] border-collapse text-left text-[13px]">
+                  <thead className="bg-surface-subtle text-[12px] font-semibold uppercase tracking-[0.06em] text-ink-muted">
+                    <tr>
+                      <th className="border-b border-border px-3 py-2">Time</th>
+                      <th className="border-b border-border px-3 py-2">Coordinates</th>
+                      <th className="border-b border-border px-3 py-2">Fix</th>
+                      <th className="border-b border-border px-3 py-2">Sats</th>
+                      <th className="border-b border-border px-3 py-2">Speed</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+                  </thead>
+                  <tbody className="divide-y divide-border tabular-nums">
+                    {[...trail].reverse().map((pt, idx) => (
+                      <tr key={`${pt.t}-${idx}`}>
+                        <td className="whitespace-nowrap px-3 py-2 text-ink-muted">
+                          {formatLocalTime(pt.t)}
+                        </td>
+                        <td className="whitespace-nowrap px-3 py-2 text-ink">
+                          {pt.lat.toFixed(5)}°, {pt.lon.toFixed(5)}°
+                        </td>
+                        <td className="px-3 py-2 text-ink">{formatFixType(pt.fixType)}</td>
+                        <td className="px-3 py-2 text-ink">{pt.satellites ?? 'Unknown'}</td>
+                        <td className="px-3 py-2 text-ink">
+                          {pt.speed !== null ? `${pt.speed} m/s` : 'Unknown'}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </>
           )}
         </section>
       </div>

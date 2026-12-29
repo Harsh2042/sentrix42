@@ -612,40 +612,64 @@ export function SystemHealthPage({ page, headingRef }) {
         </div>
 
         {diagResults && (
-          <div className="overflow-x-auto rounded-[12px] border border-border">
-            <table className="w-full min-w-[540px] border-collapse text-left text-[14px]">
-              <thead className="bg-canvas text-[12px] font-semibold uppercase tracking-[0.08em] text-ink-muted">
-                <tr>
-                  <th className="border-b border-border px-4 py-2">Test</th>
-                  <th className="border-b border-border px-4 py-2">Result</th>
-                  <th className="border-b border-border px-4 py-2">Time</th>
-                  <th className="border-b border-border px-4 py-2">Detail</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-border">
-                {diagResults.map((row) => (
-                  <tr key={row.name}>
-                    <td className="px-4 py-2 font-semibold text-ink">{row.name}</td>
-                    <td className="px-4 py-2">
-                      <span
-                        className={`inline-flex px-2.5 py-0.5 text-[12px] font-semibold uppercase ${
-                          row.status === 'pass'
-                            ? 'sx-badge-live'
-                            : row.status === 'fail'
-                              ? 'rounded-full border border-error-border bg-error-bg text-error-ink'
-                              : 'sx-badge-stale'
-                        }`}
-                      >
-                        {row.status}
-                      </span>
-                    </td>
-                    <td className="px-4 py-2 text-[12px] text-ink-muted">{formatLocalTime(row.time)}</td>
-                    <td className="px-4 py-2 text-ink">{row.detail}</td>
+          <>
+            <div className="space-y-2.5 md:hidden" aria-label="Diagnostic result cards">
+              {diagResults.map((row) => (
+                <article key={row.name} className="rounded-[12px] border border-border bg-canvas/50 p-3.5 space-y-1 text-[13px]">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-semibold text-ink">{row.name}</span>
+                    <span
+                      className={`inline-flex px-2.5 py-0.5 text-[11px] font-semibold uppercase ${
+                        row.status === 'pass'
+                          ? 'sx-badge-live'
+                          : row.status === 'fail'
+                            ? 'rounded-full border border-error-border bg-error-bg text-error-ink'
+                            : 'sx-badge-stale'
+                      }`}
+                    >
+                      {row.status}
+                    </span>
+                  </div>
+                  <p className="text-[12px] text-ink-muted tabular-nums">{formatLocalTime(row.time)}</p>
+                  <p className="text-[12px] text-ink break-words">{row.detail}</p>
+                </article>
+              ))}
+            </div>
+            <div className="hidden overflow-x-auto rounded-[12px] border border-border md:block">
+              <table className="w-full min-w-[540px] border-collapse text-left text-[14px]">
+                <thead className="bg-canvas text-[12px] font-semibold uppercase tracking-[0.08em] text-ink-muted">
+                  <tr>
+                    <th className="border-b border-border px-4 py-2">Test</th>
+                    <th className="border-b border-border px-4 py-2">Result</th>
+                    <th className="border-b border-border px-4 py-2">Time</th>
+                    <th className="border-b border-border px-4 py-2">Detail</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                </thead>
+                <tbody className="divide-y divide-border">
+                  {diagResults.map((row) => (
+                    <tr key={row.name}>
+                      <td className="px-4 py-2 font-semibold text-ink">{row.name}</td>
+                      <td className="px-4 py-2">
+                        <span
+                          className={`inline-flex px-2.5 py-0.5 text-[12px] font-semibold uppercase ${
+                            row.status === 'pass'
+                              ? 'sx-badge-live'
+                              : row.status === 'fail'
+                                ? 'rounded-full border border-error-border bg-error-bg text-error-ink'
+                                : 'sx-badge-stale'
+                          }`}
+                        >
+                          {row.status}
+                        </span>
+                      </td>
+                      <td className="px-4 py-2 text-[12px] text-ink-muted">{formatLocalTime(row.time)}</td>
+                      <td className="px-4 py-2 text-ink">{row.detail}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </>
         )}
       </section>
 

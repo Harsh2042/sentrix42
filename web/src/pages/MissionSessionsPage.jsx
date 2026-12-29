@@ -521,44 +521,64 @@ export function MissionSessionsPage({ page, headingRef }) {
                 {detail.events.length === 0 ? (
                   <EmptyBox compact title="No events recorded" description="No mission events were recorded." />
                 ) : (
-                  <div className="overflow-x-auto rounded-xl border border-border">
-                    <table className="w-full min-w-[640px] border-collapse text-left text-[13px]">
-                      <thead className="bg-surface-subtle text-[12px] font-semibold uppercase tracking-[0.06em] text-ink-muted">
-                        <tr>
-                          <th className="border-b border-border px-3 py-2.5">Time</th>
-                          <th className="border-b border-border px-3 py-2.5">Type</th>
-                          <th className="border-b border-border px-3 py-2.5">Actor</th>
-                          <th className="border-b border-border px-3 py-2.5">Summary</th>
-                          <th className="border-b border-border px-3 py-2.5">Source</th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-border">
-                        {detail.events.map((ev) => (
-                          <tr key={ev.id}>
-                            <td className="whitespace-nowrap px-3 py-2.5 text-ink-muted tabular-nums">
-                              {formatLocalDateTime(ev.timestampUtc)}
-                            </td>
-                            <td className="px-3 py-2.5 font-semibold text-ink">
-                              {ev.eventType}
-                            </td>
-                            <td className="px-3 py-2.5 text-ink-muted">
-                              {ev.actor || 'Unknown'}
-                            </td>
-                            <td className="px-3 py-2.5 text-ink">{ev.summary}</td>
-                            <td className="px-3 py-2.5">
-                              {ev.simulated ? (
-                                <span className="sx-badge-lavender px-2 py-0.5 text-[12px] font-semibold">
-                                  Simulated
-                                </span>
-                              ) : (
-                                <span className="sx-badge-live px-2 py-0.5 text-[12px] font-semibold">Live</span>
-                              )}
-                            </td>
+                  <>
+                    <div className="space-y-2.5 md:hidden" aria-label="Mission event cards">
+                      {detail.events.map((ev) => (
+                        <article key={ev.id} className="rounded-xl border border-border bg-surface-subtle p-3.5 text-[13px] space-y-1">
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <span className="font-semibold text-ink">{ev.eventType}</span>
+                            {ev.simulated ? (
+                              <span className="sx-badge-lavender px-2 py-0.5 text-[11px] font-semibold">Simulated</span>
+                            ) : (
+                              <span className="sx-badge-live px-2 py-0.5 text-[11px] font-semibold">Live</span>
+                            )}
+                          </div>
+                          <p className="text-ink break-words">{ev.summary}</p>
+                          <p className="text-[12px] text-ink-muted tabular-nums">
+                            {formatLocalDateTime(ev.timestampUtc)} · {ev.actor || 'Unknown'}
+                          </p>
+                        </article>
+                      ))}
+                    </div>
+                    <div className="hidden overflow-x-auto rounded-xl border border-border md:block">
+                      <table className="w-full min-w-[640px] border-collapse text-left text-[13px]">
+                        <thead className="bg-surface-subtle text-[12px] font-semibold uppercase tracking-[0.06em] text-ink-muted">
+                          <tr>
+                            <th className="border-b border-border px-3 py-2.5">Time</th>
+                            <th className="border-b border-border px-3 py-2.5">Type</th>
+                            <th className="border-b border-border px-3 py-2.5">Actor</th>
+                            <th className="border-b border-border px-3 py-2.5">Summary</th>
+                            <th className="border-b border-border px-3 py-2.5">Source</th>
                           </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
+                        </thead>
+                        <tbody className="divide-y divide-border">
+                          {detail.events.map((ev) => (
+                            <tr key={ev.id}>
+                              <td className="whitespace-nowrap px-3 py-2.5 text-ink-muted tabular-nums">
+                                {formatLocalDateTime(ev.timestampUtc)}
+                              </td>
+                              <td className="px-3 py-2.5 font-semibold text-ink">
+                                {ev.eventType}
+                              </td>
+                              <td className="px-3 py-2.5 text-ink-muted">
+                                {ev.actor || 'Unknown'}
+                              </td>
+                              <td className="px-3 py-2.5 text-ink">{ev.summary}</td>
+                              <td className="px-3 py-2.5">
+                                {ev.simulated ? (
+                                  <span className="sx-badge-lavender px-2 py-0.5 text-[12px] font-semibold">
+                                    Simulated
+                                  </span>
+                                ) : (
+                                  <span className="sx-badge-live px-2 py-0.5 text-[12px] font-semibold">Live</span>
+                                )}
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  </>
                 )}
               </div>
 
@@ -569,58 +589,87 @@ export function MissionSessionsPage({ page, headingRef }) {
                 {detail.readings.length === 0 ? (
                   <EmptyBox compact title="No readings recorded" description="No 5-second rover snapshots recorded for this mission." />
                 ) : (
-                  <div className="overflow-x-auto rounded-xl border border-border">
-                    <table className="w-full min-w-[900px] border-collapse text-left text-[13px]">
-                      <thead className="bg-surface-subtle text-[12px] font-semibold uppercase tracking-[0.06em] text-ink-muted">
-                        <tr>
-                          <th className="border-b border-border px-2.5 py-2.5">Time</th>
-                          <th className="border-b border-border px-2.5 py-2.5">Mode</th>
-                          <th className="border-b border-border px-2.5 py-2.5">E-Stop</th>
-                          <th className="border-b border-border px-2.5 py-2.5">Battery</th>
-                          <th className="border-b border-border px-2.5 py-2.5">Current</th>
-                          <th className="border-b border-border px-2.5 py-2.5">L/R Out %</th>
-                          <th className="border-b border-border px-2.5 py-2.5">L/R RPM</th>
-                          <th className="border-b border-border px-2.5 py-2.5">Ultrasonic</th>
-                          <th className="border-b border-border px-2.5 py-2.5">Temp</th>
-                          <th className="border-b border-border px-2.5 py-2.5">Signal</th>
-                          <th className="border-b border-border px-2.5 py-2.5">Data</th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-border tabular-nums">
-                        {detail.readings.map((r) => (
-                          <tr key={r.id}>
-                            <td className="whitespace-nowrap px-2.5 py-2.5 text-ink-muted">{formatLocalDateTime(r.timestampUtc)}</td>
-                            <td className="px-2.5 py-2.5 text-ink capitalize">{r.mode || 'Unknown'}</td>
-                            <td className="px-2.5 py-2.5 text-ink">
-                              {r.estopLatched === true ? 'Latched' : r.estopLatched === false ? 'Clear' : 'Unknown'}
-                            </td>
-                            <td className="px-2.5 py-2.5 text-ink">
-                              {valOrUnavail(r.batteryVoltageV, ' V')} · {valOrUnavail(r.batterySocPct, '%')}
-                            </td>
-                            <td className="px-2.5 py-2.5 text-ink">{valOrUnavail(r.batteryCurrentA, ' A')}</td>
-                            <td className="px-2.5 py-2.5 text-ink">
-                              {valOrUnavail(r.motorLeftDutyPct, '%')} / {valOrUnavail(r.motorRightDutyPct, '%')}
-                            </td>
-                            <td className="px-2.5 py-2.5 text-ink">
-                              {valOrUnavail(r.motorLeftRpm)} / {valOrUnavail(r.motorRightRpm)}
-                            </td>
-                            <td className="px-2.5 py-2.5 text-ink">{valOrUnavail(r.ultrasonicCm, ' cm')}</td>
-                            <td className="px-2.5 py-2.5 text-ink">{valOrUnavail(r.temperatureC, ' °C')}</td>
-                            <td className="px-2.5 py-2.5 text-ink">{valOrUnavail(r.rssiDbm, ' dBm')}</td>
-                            <td className="px-2.5 py-2.5">
+                  <>
+                    <div className="space-y-2.5 md:hidden" aria-label="Mission reading cards">
+                      {detail.readings.map((r) => (
+                        <article key={r.id} className="rounded-xl border border-border bg-surface-subtle p-3.5 text-[12px] tabular-nums space-y-2">
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <span className="font-semibold text-ink">{formatLocalDateTime(r.timestampUtc)}</span>
+                            <div className="flex items-center gap-1.5">
+                              <span className="capitalize text-ink-muted">{r.mode || 'Unknown'}</span>
                               {r.simulated ? (
-                                <span className="sx-badge-lavender px-2 py-0.5 text-[12px] font-semibold">
-                                  Simulated
-                                </span>
+                                <span className="sx-badge-lavender px-2 py-0.5 text-[11px] font-semibold">Simulated</span>
                               ) : (
-                                <span className="sx-badge-live px-2 py-0.5 text-[12px] font-semibold">Live</span>
+                                <span className="sx-badge-live px-2 py-0.5 text-[11px] font-semibold">Live</span>
                               )}
-                            </td>
+                            </div>
+                          </div>
+                          <dl className="grid grid-cols-2 gap-x-3 gap-y-1">
+                            <div><dt className="text-ink-muted">E-Stop</dt><dd className="font-semibold text-ink">{r.estopLatched === true ? 'Latched' : r.estopLatched === false ? 'Clear' : 'Unknown'}</dd></div>
+                            <div><dt className="text-ink-muted">Battery</dt><dd className="font-semibold text-ink">{valOrUnavail(r.batteryVoltageV, ' V')} · {valOrUnavail(r.batterySocPct, '%')}</dd></div>
+                            <div><dt className="text-ink-muted">Current</dt><dd className="font-semibold text-ink">{valOrUnavail(r.batteryCurrentA, ' A')}</dd></div>
+                            <div><dt className="text-ink-muted">L/R Out</dt><dd className="font-semibold text-ink">{valOrUnavail(r.motorLeftDutyPct, '%')} / {valOrUnavail(r.motorRightDutyPct, '%')}</dd></div>
+                            <div><dt className="text-ink-muted">L/R RPM</dt><dd className="font-semibold text-ink">{valOrUnavail(r.motorLeftRpm)} / {valOrUnavail(r.motorRightRpm)}</dd></div>
+                            <div><dt className="text-ink-muted">Ultrasonic</dt><dd className="font-semibold text-ink">{valOrUnavail(r.ultrasonicCm, ' cm')}</dd></div>
+                            <div><dt className="text-ink-muted">Temp</dt><dd className="font-semibold text-ink">{valOrUnavail(r.temperatureC, ' °C')}</dd></div>
+                            <div><dt className="text-ink-muted">Signal</dt><dd className="font-semibold text-ink">{valOrUnavail(r.rssiDbm, ' dBm')}</dd></div>
+                          </dl>
+                        </article>
+                      ))}
+                    </div>
+                    <div className="hidden overflow-x-auto rounded-xl border border-border md:block">
+                      <table className="w-full min-w-[900px] border-collapse text-left text-[13px]">
+                        <thead className="bg-surface-subtle text-[12px] font-semibold uppercase tracking-[0.06em] text-ink-muted">
+                          <tr>
+                            <th className="border-b border-border px-2.5 py-2.5">Time</th>
+                            <th className="border-b border-border px-2.5 py-2.5">Mode</th>
+                            <th className="border-b border-border px-2.5 py-2.5">E-Stop</th>
+                            <th className="border-b border-border px-2.5 py-2.5">Battery</th>
+                            <th className="border-b border-border px-2.5 py-2.5">Current</th>
+                            <th className="border-b border-border px-2.5 py-2.5">L/R Out %</th>
+                            <th className="border-b border-border px-2.5 py-2.5">L/R RPM</th>
+                            <th className="border-b border-border px-2.5 py-2.5">Ultrasonic</th>
+                            <th className="border-b border-border px-2.5 py-2.5">Temp</th>
+                            <th className="border-b border-border px-2.5 py-2.5">Signal</th>
+                            <th className="border-b border-border px-2.5 py-2.5">Data</th>
                           </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
+                        </thead>
+                        <tbody className="divide-y divide-border tabular-nums">
+                          {detail.readings.map((r) => (
+                            <tr key={r.id}>
+                              <td className="whitespace-nowrap px-2.5 py-2.5 text-ink-muted">{formatLocalDateTime(r.timestampUtc)}</td>
+                              <td className="px-2.5 py-2.5 text-ink capitalize">{r.mode || 'Unknown'}</td>
+                              <td className="px-2.5 py-2.5 text-ink">
+                                {r.estopLatched === true ? 'Latched' : r.estopLatched === false ? 'Clear' : 'Unknown'}
+                              </td>
+                              <td className="px-2.5 py-2.5 text-ink">
+                                {valOrUnavail(r.batteryVoltageV, ' V')} · {valOrUnavail(r.batterySocPct, '%')}
+                              </td>
+                              <td className="px-2.5 py-2.5 text-ink">{valOrUnavail(r.batteryCurrentA, ' A')}</td>
+                              <td className="px-2.5 py-2.5 text-ink">
+                                {valOrUnavail(r.motorLeftDutyPct, '%')} / {valOrUnavail(r.motorRightDutyPct, '%')}
+                              </td>
+                              <td className="px-2.5 py-2.5 text-ink">
+                                {valOrUnavail(r.motorLeftRpm)} / {valOrUnavail(r.motorRightRpm)}
+                              </td>
+                              <td className="px-2.5 py-2.5 text-ink">{valOrUnavail(r.ultrasonicCm, ' cm')}</td>
+                              <td className="px-2.5 py-2.5 text-ink">{valOrUnavail(r.temperatureC, ' °C')}</td>
+                              <td className="px-2.5 py-2.5 text-ink">{valOrUnavail(r.rssiDbm, ' dBm')}</td>
+                              <td className="px-2.5 py-2.5">
+                                {r.simulated ? (
+                                  <span className="sx-badge-lavender px-2 py-0.5 text-[12px] font-semibold">
+                                    Simulated
+                                  </span>
+                                ) : (
+                                  <span className="sx-badge-live px-2 py-0.5 text-[12px] font-semibold">Live</span>
+                                )}
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  </>
                 )}
               </div>
             </>
@@ -742,71 +791,111 @@ export function MissionSessionsPage({ page, headingRef }) {
                 description="Start a mission session above to record events, safety stops, detections, and 5 s rover readings."
               />
             ) : (
-              <div className="overflow-x-auto rounded-xl border border-border">
-                <table className="w-full min-w-[780px] border-collapse text-left text-[13px]">
-                  <thead className="bg-surface-subtle text-[12px] font-semibold uppercase tracking-[0.06em] text-ink-muted">
-                    <tr>
-                      <th className="border-b border-border px-3 py-2.5">Mission</th>
-                      <th className="border-b border-border px-3 py-2.5">Status</th>
-                      <th className="border-b border-border px-3 py-2.5">Operator</th>
-                      <th className="border-b border-border px-3 py-2.5">Start</th>
-                      <th className="border-b border-border px-3 py-2.5">Duration</th>
-                      <th className="border-b border-border px-3 py-2.5">Counts</th>
-                      <th className="border-b border-border px-3 py-2.5">Actions</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-border">
-                    {listData.entries.map((m) => (
-                      <tr key={m.missionId} className="hover:bg-surface-subtle">
-                        <td className="px-3 py-2.5 font-semibold text-ink">
-                          <div className="flex flex-wrap items-center gap-2">
-                            <span>{m.title}</span>
-                            {m.simulated && (
-                              <span className="sx-badge-lavender px-2 py-0.5 text-[12px] font-semibold">
-                                Simulated
-                              </span>
-                            )}
-                          </div>
-                        </td>
-                        <td className="px-3 py-2.5">
-                          <StatusBadge status={m.status} />
-                        </td>
-                        <td className="px-3 py-2.5 text-ink-muted">
-                          {m.operatorUsername} ({m.operatorRole})
-                        </td>
-                        <td className="whitespace-nowrap px-3 py-2.5 text-ink-muted tabular-nums">
-                          {formatLocalDateTime(m.startedAtUtc)}
-                        </td>
-                        <td className="whitespace-nowrap px-3 py-2.5 text-ink tabular-nums">
-                          {formatDuration(m.durationMs)}
-                        </td>
-                        <td className="px-3 py-2.5 text-ink-muted tabular-nums">
-                          M:{m.counts?.moveStarts ?? 0} E:{m.counts?.estops ?? 0} A:{m.counts?.alerts ?? 0} D:{m.counts?.detections ?? 0} R:{m.counts?.readings ?? 0}
-                        </td>
-                        <td className="whitespace-nowrap px-3 py-2.5">
-                          <div className="flex items-center gap-2">
-                            <button
-                              type="button"
-                              onClick={() => setSelectedId(m.missionId)}
-                              className="sx-btn-secondary sx-btn-compact min-h-11 px-4 text-[13px]"
-                            >
-                              Summary
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => handleExportCsv(m.missionId)}
-                              className="sx-btn-secondary sx-btn-compact min-h-11 gap-1.5 px-4 text-[13px]"
-                            >
-                              <Download className="h-3.5 w-3.5" aria-hidden="true" />
-                              CSV
-                            </button>
-                          </div>
-                        </td>
+              <>
+                <div className="space-y-3 md:hidden" aria-label="Mission session cards">
+                  {listData.entries.map((m) => (
+                    <article key={m.missionId} className="rounded-xl border border-border bg-surface-subtle p-3.5 space-y-2 text-[13px]">
+                      <div className="flex flex-wrap items-start justify-between gap-2">
+                        <div className="min-w-0 flex flex-wrap items-center gap-1.5 font-semibold text-ink">
+                          <span className="break-words">{m.title}</span>
+                          {m.simulated && (
+                            <span className="sx-badge-lavender px-2 py-0.5 text-[11px] font-semibold">Simulated</span>
+                          )}
+                        </div>
+                        <StatusBadge status={m.status} />
+                      </div>
+                      <p className="text-[12px] text-ink-muted tabular-nums">
+                        {m.operatorUsername} ({m.operatorRole}) · {formatLocalDateTime(m.startedAtUtc)} · {formatDuration(m.durationMs)}
+                      </p>
+                      <p className="text-[12px] text-ink-muted tabular-nums">
+                        Moves: {m.counts?.moveStarts ?? 0} · E-Stop: {m.counts?.estops ?? 0} · Alerts: {m.counts?.alerts ?? 0} · Detections: {m.counts?.detections ?? 0} · Readings: {m.counts?.readings ?? 0}
+                      </p>
+                      <div className="flex flex-wrap items-center gap-2 pt-1">
+                        <button
+                          type="button"
+                          onClick={() => setSelectedId(m.missionId)}
+                          className="sx-btn-secondary sx-btn-compact min-h-11 px-4 text-[13px]"
+                        >
+                          Summary
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleExportCsv(m.missionId)}
+                          className="sx-btn-secondary sx-btn-compact min-h-11 gap-1.5 px-4 text-[13px]"
+                        >
+                          <Download className="h-3.5 w-3.5" aria-hidden="true" />
+                          CSV
+                        </button>
+                      </div>
+                    </article>
+                  ))}
+                </div>
+                <div className="hidden overflow-x-auto rounded-xl border border-border md:block">
+                  <table className="w-full min-w-[780px] border-collapse text-left text-[13px]">
+                    <thead className="bg-surface-subtle text-[12px] font-semibold uppercase tracking-[0.06em] text-ink-muted">
+                      <tr>
+                        <th className="border-b border-border px-3 py-2.5">Mission</th>
+                        <th className="border-b border-border px-3 py-2.5">Status</th>
+                        <th className="border-b border-border px-3 py-2.5">Operator</th>
+                        <th className="border-b border-border px-3 py-2.5">Start</th>
+                        <th className="border-b border-border px-3 py-2.5">Duration</th>
+                        <th className="border-b border-border px-3 py-2.5">Counts</th>
+                        <th className="border-b border-border px-3 py-2.5">Actions</th>
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+                    </thead>
+                    <tbody className="divide-y divide-border">
+                      {listData.entries.map((m) => (
+                        <tr key={m.missionId} className="hover:bg-surface-subtle">
+                          <td className="px-3 py-2.5 font-semibold text-ink">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <span>{m.title}</span>
+                              {m.simulated && (
+                                <span className="sx-badge-lavender px-2 py-0.5 text-[12px] font-semibold">
+                                  Simulated
+                                </span>
+                              )}
+                            </div>
+                          </td>
+                          <td className="px-3 py-2.5">
+                            <StatusBadge status={m.status} />
+                          </td>
+                          <td className="px-3 py-2.5 text-ink-muted">
+                            {m.operatorUsername} ({m.operatorRole})
+                          </td>
+                          <td className="whitespace-nowrap px-3 py-2.5 text-ink-muted tabular-nums">
+                            {formatLocalDateTime(m.startedAtUtc)}
+                          </td>
+                          <td className="whitespace-nowrap px-3 py-2.5 text-ink tabular-nums">
+                            {formatDuration(m.durationMs)}
+                          </td>
+                          <td className="px-3 py-2.5 text-ink-muted tabular-nums">
+                            M:{m.counts?.moveStarts ?? 0} E:{m.counts?.estops ?? 0} A:{m.counts?.alerts ?? 0} D:{m.counts?.detections ?? 0} R:{m.counts?.readings ?? 0}
+                          </td>
+                          <td className="whitespace-nowrap px-3 py-2.5">
+                            <div className="flex items-center gap-2">
+                              <button
+                                type="button"
+                                onClick={() => setSelectedId(m.missionId)}
+                                className="sx-btn-secondary sx-btn-compact min-h-11 px-4 text-[13px]"
+                              >
+                                Summary
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => handleExportCsv(m.missionId)}
+                                className="sx-btn-secondary sx-btn-compact min-h-11 gap-1.5 px-4 text-[13px]"
+                              >
+                                <Download className="h-3.5 w-3.5" aria-hidden="true" />
+                                CSV
+                              </button>
+                            </div>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </>
             )}
           </section>
         </>

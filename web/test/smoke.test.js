@@ -451,3 +451,37 @@ test('MapNavigationPage is wired in App.jsx, validates GPS strictly, uses no ext
   assert.match(mp, /Last updated/i);
   assert.doesNotMatch(mp, /https?:\/\//);
 });
+
+test('Mobile safety: commit SHA shown in sidebar, long-press blocked, lock/app-switch stop wired, tables become cards', () => {
+  const viteCfg = fs.readFileSync(new URL('../vite.config.js', import.meta.url), 'utf8');
+  const sidebar = fs.readFileSync(new URL('../src/components/Sidebar.jsx', import.meta.url), 'utf8');
+  const rc = fs.readFileSync(new URL('../src/pages/RobotControlPage.jsx', import.meta.url), 'utf8');
+  const css = fs.readFileSync(new URL('../src/index.css', import.meta.url), 'utf8');
+
+  assert.match(viteCfg, /VERCEL_GIT_COMMIT_SHA/);
+  assert.match(viteCfg, /__APP_COMMIT__/);
+  assert.match(sidebar, /data-testid="sidebar-commit"/);
+  assert.match(rc, /addEventListener\('pagehide'/);
+  assert.match(rc, /addEventListener\('beforeunload'/);
+  assert.match(rc, /addEventListener\('visibilitychange'/);
+  assert.match(rc, /addEventListener\('freeze'/);
+  assert.match(rc, /addEventListener\('blur'/);
+  assert.match(rc, /addEventListener\('touchcancel'/);
+  assert.match(rc, /onContextMenu=\{\(e\) => e\.preventDefault\(\)\}/);
+  assert.match(css, /\.drive-hold-control/);
+  assert.match(css, /-webkit-touch-callout:\s*none/);
+  assert.match(css, /user-select:\s*none/);
+  assert.match(css, /@media \(max-height: 500px\) and \(orientation: landscape\)/);
+
+  // Every page containing a <table> must provide a mobile card container (md:hidden)
+  const pagesDir = new URL('../src/pages/', import.meta.url);
+  for (const name of fs.readdirSync(pagesDir)) {
+    if (!name.endsWith('.jsx')) continue;
+    const src = fs.readFileSync(new URL(name, pagesDir), 'utf8');
+    const tableCount = (src.match(/<table\b/g) || []).length;
+    if (tableCount > 0) {
+      const mobileCardCount = (src.match(/md:hidden/g) || []).length;
+      assert.ok(mobileCardCount >= tableCount, `${name} has ${tableCount} tables but only ${mobileCardCount} md:hidden card views`);
+    }
+  }
+});

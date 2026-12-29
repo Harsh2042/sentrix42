@@ -16,7 +16,7 @@ export const EmergencyBanner = memo(function EmergencyBanner({ emergency, userRo
       <div
         role="status"
         aria-live="polite"
-        className="flex items-center justify-between gap-2 border-b border-accent bg-soft-purple px-3 py-2 text-[13px] text-ink sm:px-6 sm:py-2.5 sm:text-[14px]"
+        className="flex items-center justify-between gap-2 border-b border-accent bg-soft-purple px-3 py-2 pl-[max(0.75rem,env(safe-area-inset-left))] pr-[max(0.75rem,env(safe-area-inset-right))] text-[13px] text-ink sm:px-6 sm:py-2.5 sm:text-[14px]"
       >
         <div className="flex min-w-0 flex-1 items-center gap-2 font-semibold">
           <CheckCircle2 className="h-5 w-5 shrink-0 text-accent" aria-hidden="true" />
@@ -55,7 +55,7 @@ export const EmergencyBanner = memo(function EmergencyBanner({ emergency, userRo
     <div
       role="alert"
       aria-live="assertive"
-      className={`border-b-2 px-4 py-3 sm:px-6 ${
+      className={`border-b-2 px-4 py-3 pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] sm:px-6 ${
         isUnconfirmed
           ? 'border-danger-border-strong bg-danger-solid-hover text-on-solid'
           : isStopSent

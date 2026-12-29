@@ -509,69 +509,116 @@ export function DeviceManagementPage({ page, headingRef }) {
         ) : data.devices.length === 0 ? (
           <EmptyBox compact title="No devices registered" description="Add device records below as Admin." />
         ) : (
-          <div className="overflow-x-auto rounded-xl border border-border">
-            <table className="w-full min-w-[780px] border-collapse text-left text-[13px]">
-              <thead className="bg-surface-subtle text-[12px] font-semibold uppercase tracking-[0.06em] text-ink-muted">
-                <tr>
-                  <th className="border-b border-border px-3 py-2.5">Name</th>
-                  <th className="border-b border-border px-3 py-2.5">Type</th>
-                  <th className="border-b border-border px-3 py-2.5">ID</th>
-                  <th className="border-b border-border px-3 py-2.5">Version</th>
-                  <th className="border-b border-border px-3 py-2.5">State</th>
-                  <th className="border-b border-border px-3 py-2.5">Last Contact</th>
-                  {isAdmin && <th className="border-b border-border px-3 py-2.5">Actions</th>}
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-border">
-                {data.devices.map((d) => (
-                  <tr key={d.deviceId} className="hover:bg-surface-subtle">
-                    <td className="px-3 py-2.5">
-                      <div className="flex flex-wrap items-center gap-2 font-semibold text-ink">
-                        <span>{d.name}</span>
+          <>
+            <div className="space-y-3 md:hidden" aria-label="Device cards">
+              {data.devices.map((d) => (
+                <article key={d.deviceId} className="rounded-xl border border-border bg-surface-subtle p-3.5 space-y-2 text-[13px]">
+                  <div className="flex flex-wrap items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <div className="flex flex-wrap items-center gap-1.5 font-semibold text-ink">
+                        <span className="break-words">{d.name}</span>
                         {d.simulated && (
-                          <span className="sx-badge-lavender px-2 py-0.5 text-[12px] font-semibold">
+                          <span className="sx-badge-lavender px-2 py-0.5 text-[11px] font-semibold">
                             Simulated
                           </span>
                         )}
                       </div>
-                      <p className="text-[12px] text-ink-muted">Model: {d.model}</p>
-                    </td>
-                    <td className="px-3 py-2.5 text-ink">{TYPE_LABELS[d.type] || d.type}</td>
-                    <td className="px-3 py-2.5 text-ink-muted">{d.deviceId}</td>
-                    <td className="px-3 py-2.5 text-ink tabular-nums">{d.version}</td>
-                    <td className="px-3 py-2.5">
-                      <DeviceStateBadge state={d.state} />
-                    </td>
-                    <td className="whitespace-nowrap px-3 py-2.5 text-ink-muted tabular-nums">
-                      {formatLocalDateTime(d.lastContactAt)}
-                    </td>
-                    {isAdmin && (
-                      <td className="whitespace-nowrap px-3 py-2.5">
-                        <div className="flex items-center gap-2">
-                          <button
-                            type="button"
-                            onClick={() => setEditingDevice(d)}
-                            className="sx-btn-secondary sx-btn-compact min-h-11 gap-1.5 px-4 text-[13px]"
-                          >
-                            <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
-                            Edit
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => setDeleteTarget({ kind: 'device', id: d.deviceId, label: d.name })}
-                            className="inline-flex min-h-11 items-center gap-1.5 rounded-full border border-danger-solid bg-error-bg px-4 py-1.5 text-[13px] font-semibold text-danger-ink-strong cursor-pointer"
-                          >
-                            <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-                            Remove
-                          </button>
-                        </div>
-                      </td>
-                    )}
+                      <p className="text-[12px] text-ink-muted">{TYPE_LABELS[d.type] || d.type} · Model: {d.model}</p>
+                    </div>
+                    <DeviceStateBadge state={d.state} />
+                  </div>
+                  <dl className="grid grid-cols-2 gap-x-3 gap-y-1 text-[12px]">
+                    <div className="min-w-0"><dt className="text-ink-muted">ID</dt><dd className="truncate text-ink">{d.deviceId}</dd></div>
+                    <div><dt className="text-ink-muted">Version</dt><dd className="text-ink tabular-nums">{d.version}</dd></div>
+                    <div className="col-span-2"><dt className="text-ink-muted">Last Contact</dt><dd className="text-ink tabular-nums">{formatLocalDateTime(d.lastContactAt)}</dd></div>
+                  </dl>
+                  {isAdmin && (
+                    <div className="flex flex-wrap items-center gap-2 pt-1">
+                      <button
+                        type="button"
+                        onClick={() => setEditingDevice(d)}
+                        className="sx-btn-secondary sx-btn-compact min-h-11 gap-1.5 px-4 text-[13px]"
+                      >
+                        <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+                        Edit
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setDeleteTarget({ kind: 'device', id: d.deviceId, label: d.name })}
+                        className="inline-flex min-h-11 items-center gap-1.5 rounded-full border border-danger-solid bg-error-bg px-4 py-1.5 text-[13px] font-semibold text-danger-ink-strong cursor-pointer"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                        Remove
+                      </button>
+                    </div>
+                  )}
+                </article>
+              ))}
+            </div>
+            <div className="hidden overflow-x-auto rounded-xl border border-border md:block">
+              <table className="w-full min-w-[780px] border-collapse text-left text-[13px]">
+                <thead className="bg-surface-subtle text-[12px] font-semibold uppercase tracking-[0.06em] text-ink-muted">
+                  <tr>
+                    <th className="border-b border-border px-3 py-2.5">Name</th>
+                    <th className="border-b border-border px-3 py-2.5">Type</th>
+                    <th className="border-b border-border px-3 py-2.5">ID</th>
+                    <th className="border-b border-border px-3 py-2.5">Version</th>
+                    <th className="border-b border-border px-3 py-2.5">State</th>
+                    <th className="border-b border-border px-3 py-2.5">Last Contact</th>
+                    {isAdmin && <th className="border-b border-border px-3 py-2.5">Actions</th>}
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                </thead>
+                <tbody className="divide-y divide-border">
+                  {data.devices.map((d) => (
+                    <tr key={d.deviceId} className="hover:bg-surface-subtle">
+                      <td className="px-3 py-2.5">
+                        <div className="flex flex-wrap items-center gap-2 font-semibold text-ink">
+                          <span>{d.name}</span>
+                          {d.simulated && (
+                            <span className="sx-badge-lavender px-2 py-0.5 text-[12px] font-semibold">
+                              Simulated
+                            </span>
+                          )}
+                        </div>
+                        <p className="text-[12px] text-ink-muted">Model: {d.model}</p>
+                      </td>
+                      <td className="px-3 py-2.5 text-ink">{TYPE_LABELS[d.type] || d.type}</td>
+                      <td className="px-3 py-2.5 text-ink-muted">{d.deviceId}</td>
+                      <td className="px-3 py-2.5 text-ink tabular-nums">{d.version}</td>
+                      <td className="px-3 py-2.5">
+                        <DeviceStateBadge state={d.state} />
+                      </td>
+                      <td className="whitespace-nowrap px-3 py-2.5 text-ink-muted tabular-nums">
+                        {formatLocalDateTime(d.lastContactAt)}
+                      </td>
+                      {isAdmin && (
+                        <td className="whitespace-nowrap px-3 py-2.5">
+                          <div className="flex items-center gap-2">
+                            <button
+                              type="button"
+                              onClick={() => setEditingDevice(d)}
+                              className="sx-btn-secondary sx-btn-compact min-h-11 gap-1.5 px-4 text-[13px]"
+                            >
+                              <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+                              Edit
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setDeleteTarget({ kind: 'device', id: d.deviceId, label: d.name })}
+                              className="inline-flex min-h-11 items-center gap-1.5 rounded-full border border-danger-solid bg-error-bg px-4 py-1.5 text-[13px] font-semibold text-danger-ink-strong cursor-pointer"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                              Remove
+                            </button>
+                          </div>
+                        </td>
+                      )}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </>
         )}
       </section>
 
@@ -669,42 +716,67 @@ export function DeviceManagementPage({ page, headingRef }) {
         {data.firmwareHistory.length === 0 ? (
           <EmptyBox compact title="No firmware updates recorded" description="No manual firmware update entries have been logged yet." />
         ) : (
-          <div className="overflow-x-auto rounded-xl border border-border">
-            <table className="w-full min-w-[600px] border-collapse text-left text-[13px]">
-              <thead className="bg-surface-subtle text-[12px] font-semibold uppercase tracking-[0.06em] text-ink-muted">
-                <tr>
-                  <th className="border-b border-border px-3 py-2.5">Date</th>
-                  <th className="border-b border-border px-3 py-2.5">Device</th>
-                  <th className="border-b border-border px-3 py-2.5">Version</th>
-                  <th className="border-b border-border px-3 py-2.5">Note</th>
-                  <th className="border-b border-border px-3 py-2.5">Recorded By</th>
-                  {isAdmin && <th className="border-b border-border px-3 py-2.5">Action</th>}
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-border">
-                {data.firmwareHistory.map((f) => (
-                  <tr key={f.entryId}>
-                    <td className="whitespace-nowrap px-3 py-2.5 text-ink-muted tabular-nums">{f.updatedDateUtc}</td>
-                    <td className="px-3 py-2.5 font-semibold text-ink">{f.deviceName}</td>
-                    <td className="px-3 py-2.5 text-ink tabular-nums">{f.version}</td>
-                    <td className="px-3 py-2.5 text-ink-muted">{f.notes || '—'}</td>
-                    <td className="px-3 py-2.5 text-ink-muted">{f.recordedBy}</td>
-                    {isAdmin && (
-                      <td className="px-3 py-2.5">
-                        <button
-                          type="button"
-                          onClick={() => setDeleteTarget({ kind: 'fw', id: f.entryId, label: `${f.deviceName} ${f.version}` })}
-                          className="inline-flex min-h-11 items-center rounded-full border border-danger-solid bg-error-bg px-4 py-1 text-[12px] font-semibold text-danger-ink-strong cursor-pointer"
-                        >
-                          Remove
-                        </button>
-                      </td>
-                    )}
+          <>
+            <div className="space-y-3 md:hidden" aria-label="Firmware history cards">
+              {data.firmwareHistory.map((f) => (
+                <article key={f.entryId} className="rounded-xl border border-border bg-surface-subtle p-3.5 space-y-1.5 text-[13px]">
+                  <div className="flex items-start justify-between gap-2">
+                    <p className="font-semibold text-ink break-words">{f.deviceName}</p>
+                    <span className="sx-badge-lavender shrink-0 px-2 py-0.5 text-[11px] font-semibold tabular-nums">{f.version}</span>
+                  </div>
+                  <p className="text-[12px] text-ink-muted tabular-nums">{f.updatedDateUtc} · By {f.recordedBy}</p>
+                  {f.notes && <p className="text-[12px] text-ink break-words">{f.notes}</p>}
+                  {isAdmin && (
+                    <div className="pt-1">
+                      <button
+                        type="button"
+                        onClick={() => setDeleteTarget({ kind: 'fw', id: f.entryId, label: `${f.deviceName} ${f.version}` })}
+                        className="inline-flex min-h-11 items-center rounded-full border border-danger-solid bg-error-bg px-4 py-1 text-[12px] font-semibold text-danger-ink-strong cursor-pointer"
+                      >
+                        Remove
+                      </button>
+                    </div>
+                  )}
+                </article>
+              ))}
+            </div>
+            <div className="hidden overflow-x-auto rounded-xl border border-border md:block">
+              <table className="w-full min-w-[600px] border-collapse text-left text-[13px]">
+                <thead className="bg-surface-subtle text-[12px] font-semibold uppercase tracking-[0.06em] text-ink-muted">
+                  <tr>
+                    <th className="border-b border-border px-3 py-2.5">Date</th>
+                    <th className="border-b border-border px-3 py-2.5">Device</th>
+                    <th className="border-b border-border px-3 py-2.5">Version</th>
+                    <th className="border-b border-border px-3 py-2.5">Note</th>
+                    <th className="border-b border-border px-3 py-2.5">Recorded By</th>
+                    {isAdmin && <th className="border-b border-border px-3 py-2.5">Action</th>}
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                </thead>
+                <tbody className="divide-y divide-border">
+                  {data.firmwareHistory.map((f) => (
+                    <tr key={f.entryId}>
+                      <td className="whitespace-nowrap px-3 py-2.5 text-ink-muted tabular-nums">{f.updatedDateUtc}</td>
+                      <td className="px-3 py-2.5 font-semibold text-ink">{f.deviceName}</td>
+                      <td className="px-3 py-2.5 text-ink tabular-nums">{f.version}</td>
+                      <td className="px-3 py-2.5 text-ink-muted">{f.notes || '—'}</td>
+                      <td className="px-3 py-2.5 text-ink-muted">{f.recordedBy}</td>
+                      {isAdmin && (
+                        <td className="px-3 py-2.5">
+                          <button
+                            type="button"
+                            onClick={() => setDeleteTarget({ kind: 'fw', id: f.entryId, label: `${f.deviceName} ${f.version}` })}
+                            className="inline-flex min-h-11 items-center rounded-full border border-danger-solid bg-error-bg px-4 py-1 text-[12px] font-semibold text-danger-ink-strong cursor-pointer"
+                          >
+                            Remove
+                          </button>
+                        </td>
+                      )}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </>
         )}
       </section>
 

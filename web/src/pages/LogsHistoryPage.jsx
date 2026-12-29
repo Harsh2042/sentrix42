@@ -402,47 +402,75 @@ export function LogsHistoryPage({ page, headingRef }) {
               <EmptyBox compact title="No matching log entries" description="Try adjusting the filters above." />
             )}
             {loadState === 'ready' && entries.length > 0 && (
-              <div className="overflow-x-auto">
-                <table className="w-full min-w-[780px] border-collapse text-left text-[13px]">
-                  <thead>
-                    <tr className="border-b border-border text-[12px] uppercase tracking-[0.06em] text-ink-muted">
-                      <th className="py-2.5 pr-3 font-semibold">Time</th>
-                      <th className="py-2.5 pr-3 font-semibold">Level</th>
-                      <th className="py-2.5 pr-3 font-semibold">Category</th>
-                      <th className="py-2.5 pr-3 font-semibold">Part</th>
-                      <th className="py-2.5 pr-3 font-semibold">Source</th>
-                      <th className="py-2.5 pr-3 font-semibold">Session</th>
-                      <th className="py-2.5 font-semibold">Description</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-border">
-                    {entries.map((row) => (
-                      <tr key={row.id}>
-                        <td className="py-2.5 pr-3 whitespace-nowrap text-ink-muted tabular-nums">{formatLocalDateTime(row.timestampUtc)}</td>
-                        <td className="py-2.5 pr-3">
-                          <span
-                            className={`inline-flex rounded-full px-2.5 py-0.5 text-[12px] font-semibold capitalize ${
-                              LEVEL_BADGE[row.level] || LEVEL_BADGE.info
-                            }`}
-                          >
-                            {row.level}
-                          </span>
-                        </td>
-                        <td className="py-2.5 pr-3 text-ink capitalize">{row.category}</td>
-                        <td className="py-2.5 pr-3 text-ink">{row.part}</td>
-                        <td className="py-2.5 pr-3 text-ink-muted">
-                          <span className="inline-flex flex-wrap items-center gap-1.5">
-                            <span>{row.source}</span>
-                            {isSimulatedRow(row) && <SimBadge />}
-                          </span>
-                        </td>
-                        <td className="py-2.5 pr-3 text-ink-muted">{row.sessionId || '—'}</td>
-                        <td className="py-2.5 text-ink">{row.description}</td>
+              <>
+                <div className="space-y-3 md:hidden" aria-label="Log entry cards">
+                  {entries.map((row) => (
+                    <article key={row.id} className="rounded-xl border border-border bg-surface-subtle p-3.5 space-y-1.5 text-[13px]">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span
+                          className={`inline-flex rounded-full px-2.5 py-0.5 text-[12px] font-semibold capitalize ${
+                            LEVEL_BADGE[row.level] || LEVEL_BADGE.info
+                          }`}
+                        >
+                          {row.level}
+                        </span>
+                        <span className="text-[12px] text-ink-muted tabular-nums">{formatLocalDateTime(row.timestampUtc)}</span>
+                      </div>
+                      <p className="font-medium text-ink break-words">{row.description}</p>
+                      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[12px] text-ink-muted">
+                        <span className="capitalize">{row.category}</span>
+                        <span>{row.part}</span>
+                        <span className="inline-flex items-center gap-1">
+                          {row.source}
+                          {isSimulatedRow(row) && <SimBadge />}
+                        </span>
+                        {row.sessionId && <span className="break-all">Session: {row.sessionId}</span>}
+                      </div>
+                    </article>
+                  ))}
+                </div>
+                <div className="hidden overflow-x-auto md:block">
+                  <table className="w-full min-w-[780px] border-collapse text-left text-[13px]">
+                    <thead>
+                      <tr className="border-b border-border text-[12px] uppercase tracking-[0.06em] text-ink-muted">
+                        <th className="py-2.5 pr-3 font-semibold">Time</th>
+                        <th className="py-2.5 pr-3 font-semibold">Level</th>
+                        <th className="py-2.5 pr-3 font-semibold">Category</th>
+                        <th className="py-2.5 pr-3 font-semibold">Part</th>
+                        <th className="py-2.5 pr-3 font-semibold">Source</th>
+                        <th className="py-2.5 pr-3 font-semibold">Session</th>
+                        <th className="py-2.5 font-semibold">Description</th>
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+                    </thead>
+                    <tbody className="divide-y divide-border">
+                      {entries.map((row) => (
+                        <tr key={row.id}>
+                          <td className="py-2.5 pr-3 whitespace-nowrap text-ink-muted tabular-nums">{formatLocalDateTime(row.timestampUtc)}</td>
+                          <td className="py-2.5 pr-3">
+                            <span
+                              className={`inline-flex rounded-full px-2.5 py-0.5 text-[12px] font-semibold capitalize ${
+                                LEVEL_BADGE[row.level] || LEVEL_BADGE.info
+                              }`}
+                            >
+                              {row.level}
+                            </span>
+                          </td>
+                          <td className="py-2.5 pr-3 text-ink capitalize">{row.category}</td>
+                          <td className="py-2.5 pr-3 text-ink">{row.part}</td>
+                          <td className="py-2.5 pr-3 text-ink-muted">
+                            <span className="inline-flex flex-wrap items-center gap-1.5">
+                              <span>{row.source}</span>
+                              {isSimulatedRow(row) && <SimBadge />}
+                            </span>
+                          </td>
+                          <td className="py-2.5 pr-3 text-ink-muted">{row.sessionId || '—'}</td>
+                          <td className="py-2.5 text-ink">{row.description}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </>
             )}
           </section>
 

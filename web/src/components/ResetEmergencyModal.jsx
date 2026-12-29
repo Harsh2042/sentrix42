@@ -89,12 +89,12 @@ export function ResetEmergencyModal({ open, onClose, onConfirmReset }) {
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-ink/60 p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-ink/60 p-4 pt-[max(1rem,env(safe-area-inset-top))] pb-[max(1rem,env(safe-area-inset-bottom))] pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))]"
       role="dialog"
       aria-modal="true"
       aria-labelledby="reset-estop-title"
     >
-      <div ref={dialogRef} className="w-full max-w-md space-y-4 rounded-2xl border-2 border-danger-solid bg-surface p-6 shadow-lg">
+      <div ref={dialogRef} className="max-h-[calc(100dvh-2rem)] w-full max-w-md space-y-4 overflow-y-auto rounded-2xl border-2 border-danger-solid bg-surface p-6 shadow-lg">
         <div className="flex items-center justify-between gap-2">
           <h2
             id="reset-estop-title"

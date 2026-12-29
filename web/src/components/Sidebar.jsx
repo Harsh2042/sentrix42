@@ -2,6 +2,9 @@ import { memo, useEffect, useRef } from 'react';
 import { X, PanelLeftClose, PanelLeftOpen, Bot } from 'lucide-react';
 import { NAV_GROUPS } from '../data/pages';
 
+/* global __APP_COMMIT__ */
+const APP_COMMIT = typeof __APP_COMMIT__ === 'string' && __APP_COMMIT__ ? __APP_COMMIT__ : 'unknown';
+
 export const Sidebar = memo(function Sidebar({
   activePageId,
   onSelectPage,
@@ -62,7 +65,7 @@ export const Sidebar = memo(function Sidebar({
         id="sidebar-nav"
         aria-label="Sidebar"
         className={[
-          'fixed inset-y-0 left-0 z-50 flex flex-col bg-sidebar text-sidebar-ink border-r border-sidebar-border transition-transform duration-200 ease-out lg:visible lg:static lg:z-auto lg:h-screen lg:shrink-0 lg:translate-x-0 lg:transition-[width]',
+          'fixed inset-y-0 left-0 z-50 flex flex-col bg-sidebar text-sidebar-ink border-r border-sidebar-border pt-[env(safe-area-inset-top)] pl-[env(safe-area-inset-left)] transition-transform duration-200 ease-out lg:visible lg:static lg:z-auto lg:h-screen lg:shrink-0 lg:translate-x-0 lg:pt-0 lg:pl-0 lg:transition-[width]',
           mobileOpen
             ? 'visible translate-x-0 w-72 max-w-[85vw]'
             : 'invisible -translate-x-full w-72 max-w-[85vw]',
@@ -104,7 +107,7 @@ export const Sidebar = memo(function Sidebar({
         {/* Cream menu with #E5E0F7 active pill and purple #5E4FA3 text */}
         <nav
           aria-label="Main navigation"
-          className="flex-1 overflow-y-auto overscroll-y-contain px-3 py-4 pb-[max(1rem,env(safe-area-inset-bottom))] space-y-4 lg:px-2 lg:py-1.5 lg:pb-1.5 lg:space-y-1.5"
+          className="flex-1 overflow-y-auto overscroll-y-contain px-3 py-4 space-y-4 lg:px-2 lg:py-1.5 lg:space-y-1.5"
         >
           {NAV_GROUPS.map((group) => (
             <div key={group.id} role="group" aria-labelledby={`nav-group-${group.id}`}>
@@ -156,28 +159,45 @@ export const Sidebar = memo(function Sidebar({
           ))}
         </nav>
 
-        {/* Desktop fold/unfold control */}
-        <div className="hidden shrink-0 border-t border-sidebar-border p-3 lg:block lg:p-2">
-          <button
-            type="button"
-            onClick={onToggleCollapse}
-            aria-expanded={!collapsed}
-            aria-controls="sidebar-nav"
-            aria-label={collapsed ? 'Expand side menu' : 'Collapse side menu'}
-            className={[
-              'flex min-h-10 w-full items-center gap-2 rounded-full border border-border bg-surface px-4 py-2 text-sm font-semibold text-ink hover:bg-secondary-bg lg:min-h-8 lg:px-3 lg:py-1 lg:text-[12.5px] cursor-pointer',
-              collapsed ? 'justify-center px-2' : '',
-            ].join(' ')}
+        {/* Commit build version (always visible on mobile & desktop) + desktop fold control */}
+        <div className="shrink-0 border-t border-sidebar-border px-3 py-2 pb-[max(0.625rem,env(safe-area-inset-bottom))] lg:p-2 lg:pb-2 space-y-1.5">
+          <div className="hidden lg:block">
+            <button
+              type="button"
+              onClick={onToggleCollapse}
+              aria-expanded={!collapsed}
+              aria-controls="sidebar-nav"
+              aria-label={collapsed ? 'Expand side menu' : 'Collapse side menu'}
+              className={[
+                'flex min-h-10 w-full items-center gap-2 rounded-full border border-border bg-surface px-4 py-2 text-sm font-semibold text-ink hover:bg-secondary-bg lg:min-h-8 lg:px-3 lg:py-1 lg:text-[12.5px] cursor-pointer',
+                collapsed ? 'justify-center px-2' : '',
+              ].join(' ')}
+            >
+              {collapsed ? (
+                <PanelLeftOpen className="h-4 w-4 shrink-0" aria-hidden="true" />
+              ) : (
+                <>
+                  <PanelLeftClose className="h-4 w-4 shrink-0" aria-hidden="true" />
+                  <span>Fold menu</span>
+                </>
+              )}
+            </button>
+          </div>
+          <p
+            data-testid="sidebar-commit"
+            title={`Build commit ${APP_COMMIT}`}
+            className={`text-[11px] font-medium text-ink-muted tabular-nums ${
+              collapsed ? 'lg:text-center lg:text-[10px]' : 'px-1.5'
+            }`}
           >
             {collapsed ? (
-              <PanelLeftOpen className="h-4 w-4 shrink-0" aria-hidden="true" />
+              <span className="font-mono">{APP_COMMIT.slice(0, 4)}</span>
             ) : (
               <>
-                <PanelLeftClose className="h-4 w-4 shrink-0" aria-hidden="true" />
-                <span>Fold menu</span>
+                Build <span className="font-mono font-semibold text-ink">{APP_COMMIT}</span>
               </>
             )}
-          </button>
+          </p>
         </div>
       </aside>
     </>

@@ -111,10 +111,10 @@ export const TopBar = memo(function TopBar({
 
   return (
     <header
-      className="sticky top-0 z-30 border-b border-border bg-surface pt-[env(safe-area-inset-top)]"
+      className="sticky top-0 z-30 border-b border-border bg-surface pt-[env(safe-area-inset-top)] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)]"
       aria-label="Robot status bar"
     >
-      <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1.5 px-3 py-1.5 sm:px-4 sm:py-2 xl:flex-nowrap xl:gap-2">
+      <div className="landscape-topbar-row flex flex-wrap items-center justify-between gap-x-2 gap-y-1 px-3 py-1 sm:px-4 sm:py-2 xl:flex-nowrap xl:gap-2">
         {/* Left: mobile menu button + robot name */}
         <div className="order-1 flex min-w-0 shrink-0 items-center gap-2">
           <button
@@ -136,8 +136,8 @@ export const TopBar = memo(function TopBar({
               </p>
               {isSimulated && (
                 <span className="sx-badge-lavender inline-flex shrink-0 items-center px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide sm:px-2 sm:text-[11px]">
-                  <span className="sm:hidden">Sim</span>
-                  <span className="hidden sm:inline">Simulated</span>
+                  <span className="landscape-sim-short sm:hidden">Sim</span>
+                  <span className="landscape-sim-long hidden sm:inline">Simulated</span>
                 </span>
               )}
             </div>
@@ -149,7 +149,7 @@ export const TopBar = memo(function TopBar({
 
         {/* Center: compact scrollable status strip on phones, wrapping on tablet, inline on desktop */}
         <div
-          className="no-scrollbar order-4 flex w-full min-w-0 flex-nowrap items-center gap-1.5 overflow-x-auto pb-0.5 sm:order-3 sm:flex-wrap sm:overflow-visible sm:pb-0 xl:order-2 xl:w-auto xl:flex-nowrap"
+          className="no-scrollbar landscape-topbar-chips order-4 flex w-full min-w-0 flex-nowrap items-center gap-1.5 overflow-x-auto pb-0.5 sm:order-3 sm:flex-wrap sm:overflow-visible sm:pb-0 xl:order-2 xl:w-auto xl:flex-nowrap"
           aria-label="Live status readings"
         >
           <StatusChip
@@ -183,12 +183,12 @@ export const TopBar = memo(function TopBar({
             icon={User}
             label="User"
             value={operator}
-            maxWidthClass="shrink-0 xl:max-w-[138px] 2xl:max-w-none"
+            maxWidthClass="landscape-hide-chip shrink-0 xl:max-w-[138px] 2xl:max-w-none"
           />
         </div>
 
         {/* Utility buttons: compact right side of row 1 on mobile */}
-        <div className="order-2 flex shrink-0 items-center gap-1 sm:gap-1.5 xl:order-3">
+        <div className="landscape-topbar-utils order-2 flex shrink-0 items-center gap-1 sm:gap-1.5 xl:order-3">
           <button
             type="button"
             onClick={onOpenAlerts}
@@ -238,8 +238,9 @@ export const TopBar = memo(function TopBar({
           onPointerDown={handleEstopPointerDown}
           onPointerCancel={handleEstopPointerCancel}
           onClick={handleEstopClick}
+          onContextMenu={(e) => e.preventDefault()}
           aria-label="Emergency Stop"
-          className="order-3 inline-flex min-h-11 w-full shrink-0 touch-none items-center justify-center gap-1.5 rounded-full border border-danger-border-strong bg-danger-solid px-4 py-2 text-[13px] font-semibold text-on-solid shadow-xs transition-colors hover:bg-danger-solid-hover active:bg-danger-solid-active cursor-pointer sm:order-2 sm:w-auto xl:order-4"
+          className="drive-hold-control landscape-topbar-estop order-3 inline-flex min-h-11 w-full shrink-0 items-center justify-center gap-1.5 rounded-full border border-danger-border-strong bg-danger-solid px-4 py-2 text-[13px] font-semibold text-on-solid shadow-xs transition-colors hover:bg-danger-solid-hover active:bg-danger-solid-active cursor-pointer sm:order-2 sm:w-auto xl:order-4"
         >
           <OctagonX className="h-4 w-4 shrink-0" aria-hidden="true" />
           <span className="whitespace-nowrap">Emergency Stop</span>

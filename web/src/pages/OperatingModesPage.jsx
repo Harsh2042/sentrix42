@@ -637,47 +637,73 @@ export function OperatingModesPage({ page, headingRef, onNavigate }) {
           />
         )}
         {historyState === 'ready' && history.length > 0 && (
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[700px] border-collapse text-left text-[13px]">
-              <thead>
-                <tr className="border-b border-border text-[12px] uppercase tracking-[0.06em] text-ink-muted">
-                  <th className="py-2.5 pr-3 font-semibold">Time</th>
-                  <th className="py-2.5 pr-3 font-semibold">User</th>
-                  <th className="py-2.5 pr-3 font-semibold">Transition</th>
-                  <th className="py-2.5 pr-3 font-semibold">Status</th>
-                  <th className="py-2.5 pr-3 font-semibold">Checked By</th>
-                  <th className="py-2.5 font-semibold">Reason / Why Rejected</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-border">
-                {history.map((entry) => (
-                  <tr key={entry.id}>
-                    <td className="py-2.5 pr-3 text-ink-muted tabular-nums whitespace-nowrap">{formatLocalTime(entry.epochMs)}</td>
-                    <td className="py-2.5 pr-3 text-ink">
-                      {entry.username || '—'}
-                      {entry.role ? ` (${entry.role})` : ''}
-                    </td>
-                    <td className="py-2.5 pr-3 font-medium text-ink">
+          <>
+            <div className="space-y-2.5 md:hidden" aria-label="Mode change history cards">
+              {history.map((entry) => (
+                <article key={entry.id} className="rounded-xl border border-border bg-surface-subtle p-3.5 space-y-1.5 text-[13px]">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="font-semibold text-ink">
                       {formatModeName(entry.fromMode)} → {formatModeName(entry.toMode)}
-                    </td>
-                    <td className="py-2.5 pr-3">
-                      <span
-                        className={`inline-flex rounded-full px-2.5 py-0.5 text-[12px] font-semibold ${
-                          entry.status === 'accepted'
-                            ? 'sx-badge-live'
-                            : 'border border-danger-solid bg-error-bg text-danger-ink-strong'
-                        }`}
-                      >
-                        {entry.status === 'accepted' ? 'Accepted' : 'Rejected'}
-                      </span>
-                    </td>
-                    <td className="py-2.5 pr-3 text-ink-muted capitalize">{entry.source}</td>
-                    <td className="py-2.5 text-ink">{entry.reason ?? '—'}</td>
+                    </span>
+                    <span
+                      className={`inline-flex rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
+                        entry.status === 'accepted'
+                          ? 'sx-badge-live'
+                          : 'border border-danger-solid bg-error-bg text-danger-ink-strong'
+                      }`}
+                    >
+                      {entry.status === 'accepted' ? 'Accepted' : 'Rejected'}
+                    </span>
+                  </div>
+                  <p className="text-[12px] text-ink-muted tabular-nums">
+                    {formatLocalTime(entry.epochMs)} · {entry.username || '—'}{entry.role ? ` (${entry.role})` : ''} · <span className="capitalize">{entry.source}</span>
+                  </p>
+                  {entry.reason && <p className="text-[12px] text-ink break-words">{entry.reason}</p>}
+                </article>
+              ))}
+            </div>
+            <div className="hidden overflow-x-auto md:block">
+              <table className="w-full min-w-[700px] border-collapse text-left text-[13px]">
+                <thead>
+                  <tr className="border-b border-border text-[12px] uppercase tracking-[0.06em] text-ink-muted">
+                    <th className="py-2.5 pr-3 font-semibold">Time</th>
+                    <th className="py-2.5 pr-3 font-semibold">User</th>
+                    <th className="py-2.5 pr-3 font-semibold">Transition</th>
+                    <th className="py-2.5 pr-3 font-semibold">Status</th>
+                    <th className="py-2.5 pr-3 font-semibold">Checked By</th>
+                    <th className="py-2.5 font-semibold">Reason / Why Rejected</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                </thead>
+                <tbody className="divide-y divide-border">
+                  {history.map((entry) => (
+                    <tr key={entry.id}>
+                      <td className="py-2.5 pr-3 text-ink-muted tabular-nums whitespace-nowrap">{formatLocalTime(entry.epochMs)}</td>
+                      <td className="py-2.5 pr-3 text-ink">
+                        {entry.username || '—'}
+                        {entry.role ? ` (${entry.role})` : ''}
+                      </td>
+                      <td className="py-2.5 pr-3 font-medium text-ink">
+                        {formatModeName(entry.fromMode)} → {formatModeName(entry.toMode)}
+                      </td>
+                      <td className="py-2.5 pr-3">
+                        <span
+                          className={`inline-flex rounded-full px-2.5 py-0.5 text-[12px] font-semibold ${
+                            entry.status === 'accepted'
+                              ? 'sx-badge-live'
+                              : 'border border-danger-solid bg-error-bg text-danger-ink-strong'
+                          }`}
+                        >
+                          {entry.status === 'accepted' ? 'Accepted' : 'Rejected'}
+                        </span>
+                      </td>
+                      <td className="py-2.5 pr-3 text-ink-muted capitalize">{entry.source}</td>
+                      <td className="py-2.5 text-ink">{entry.reason ?? '—'}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </>
         )}
       </section>
     </div>

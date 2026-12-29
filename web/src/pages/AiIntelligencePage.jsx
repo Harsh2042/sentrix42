@@ -954,55 +954,91 @@ export function AiIntelligencePage({ page, headingRef }) {
             description="No saved events match your selected filters."
           />
         ) : (
-          <div className="overflow-x-auto rounded-[12px] border border-border">
-            <table className="w-full min-w-[640px] border-collapse text-left text-[15px]">
-              <thead className="bg-canvas text-[12px] font-semibold uppercase tracking-[0.08em] text-ink-muted">
-                <tr>
-                  <th className="border-b border-border px-4 py-2">Time</th>
-                  <th className="border-b border-border px-4 py-2">Observation</th>
-                  <th className="border-b border-border px-4 py-2">Confidence</th>
-                  <th className="border-b border-border px-4 py-2">Source</th>
-                  <th className="border-b border-border px-4 py-2">Snapshot</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-border">
-                {eventsData.entries.map((ev) => (
-                  <tr key={ev.eventId} className="hover:bg-canvas/70">
-                    <td className="whitespace-nowrap px-4 py-2 text-[12px] text-ink-muted">
-                      {formatLocalDateTime(ev.epochMs)}
-                    </td>
-                    <td className="px-4 py-2 font-semibold text-ink">
-                      {ev.label} detected
-                    </td>
-                    <td className="px-4 py-2 text-[14px] text-ink">
+          <>
+            <div className="space-y-3 md:hidden" aria-label="Detection history cards">
+              {eventsData.entries.map((ev) => (
+                <article key={ev.eventId} className="rounded-[12px] border border-border bg-canvas/50 p-3.5 space-y-2">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <p className="font-semibold text-ink">{ev.label} detected</p>
+                      <p className="text-[12px] text-ink-muted tabular-nums">{formatLocalDateTime(ev.epochMs)}</p>
+                    </div>
+                    <span className="sx-badge-lavender shrink-0 px-2.5 py-0.5 text-[12px] font-semibold">
                       {formatConfidence(ev.confidence)}
-                    </td>
-                    <td className="px-4 py-2 text-[12px] text-ink-muted">
-                      {ev.source || 'Unknown'}
-                    </td>
-                    <td className="px-4 py-2">
-                      {ev.snapshotUrl ? (
-                        <button
-                          type="button"
-                          onClick={() => setSelectedSnapshot(ev)}
-                          className="sx-btn-secondary sx-btn-compact inline-flex min-h-11 items-center gap-2 cursor-pointer"
-                        >
-                          <img
-                            src={ev.snapshotUrl}
-                            alt={`Thumbnail: ${ev.label} detected`}
-                            className="h-7 w-10 rounded-[8px] object-cover"
-                          />
-                          View
-                        </button>
-                      ) : (
-                        <span className="text-[12px] text-ink-muted">Unavailable</span>
-                      )}
-                    </td>
+                    </span>
+                  </div>
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-[12px] text-ink-muted">
+                    <span className="min-w-0 break-words">Source: {ev.source || 'Unknown'}</span>
+                    {ev.snapshotUrl ? (
+                      <button
+                        type="button"
+                        onClick={() => setSelectedSnapshot(ev)}
+                        className="sx-btn-secondary sx-btn-compact inline-flex min-h-11 items-center gap-2 cursor-pointer"
+                      >
+                        <img
+                          src={ev.snapshotUrl}
+                          alt={`Thumbnail: ${ev.label} detected`}
+                          className="h-7 w-10 rounded-[8px] object-cover"
+                        />
+                        View
+                      </button>
+                    ) : (
+                      <span>Unavailable</span>
+                    )}
+                  </div>
+                </article>
+              ))}
+            </div>
+            <div className="hidden overflow-x-auto rounded-[12px] border border-border md:block">
+              <table className="w-full min-w-[640px] border-collapse text-left text-[15px]">
+                <thead className="bg-canvas text-[12px] font-semibold uppercase tracking-[0.08em] text-ink-muted">
+                  <tr>
+                    <th className="border-b border-border px-4 py-2">Time</th>
+                    <th className="border-b border-border px-4 py-2">Observation</th>
+                    <th className="border-b border-border px-4 py-2">Confidence</th>
+                    <th className="border-b border-border px-4 py-2">Source</th>
+                    <th className="border-b border-border px-4 py-2">Snapshot</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                </thead>
+                <tbody className="divide-y divide-border">
+                  {eventsData.entries.map((ev) => (
+                    <tr key={ev.eventId} className="hover:bg-canvas/70">
+                      <td className="whitespace-nowrap px-4 py-2 text-[12px] text-ink-muted">
+                        {formatLocalDateTime(ev.epochMs)}
+                      </td>
+                      <td className="px-4 py-2 font-semibold text-ink">
+                        {ev.label} detected
+                      </td>
+                      <td className="px-4 py-2 text-[14px] text-ink">
+                        {formatConfidence(ev.confidence)}
+                      </td>
+                      <td className="px-4 py-2 text-[12px] text-ink-muted">
+                        {ev.source || 'Unknown'}
+                      </td>
+                      <td className="px-4 py-2">
+                        {ev.snapshotUrl ? (
+                          <button
+                            type="button"
+                            onClick={() => setSelectedSnapshot(ev)}
+                            className="sx-btn-secondary sx-btn-compact inline-flex min-h-11 items-center gap-2 cursor-pointer"
+                          >
+                            <img
+                              src={ev.snapshotUrl}
+                              alt={`Thumbnail: ${ev.label} detected`}
+                              className="h-7 w-10 rounded-[8px] object-cover"
+                            />
+                            View
+                          </button>
+                        ) : (
+                          <span className="text-[12px] text-ink-muted">Unavailable</span>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </>
         )}
       </section>
 

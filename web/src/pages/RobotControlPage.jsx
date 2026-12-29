@@ -171,12 +171,12 @@ function DriveCameraPanel({ userRole }) {
   const showStream = !IS_DEMO_MODE && configured && !blocked && !imgFailed && rawState !== 'offline';
 
   return (
-    <section aria-label="Live camera preview" className="sx-card flex flex-col overflow-hidden">
-      <div className="flex min-h-12 items-center justify-between gap-2 border-b border-border px-4 py-2">
+    <section aria-label="Live camera preview" className="rc-camera sx-card flex flex-col overflow-hidden lg:col-span-5 lg:col-start-1">
+      <div className="landscape-rc-cam-header flex min-h-11 items-center justify-between gap-2 border-b border-border px-3 py-1 sm:px-4 sm:py-2 lg:min-h-12">
         <div className="flex min-w-0 items-center gap-2">
           <Video className="h-4 w-4 shrink-0 text-accent" aria-hidden="true" />
           <h2 className="truncate text-[15px] font-bold text-ink">Live Camera</h2>
-          <span className={`inline-flex shrink-0 items-center px-2.5 py-0.5 text-[12px] font-semibold ${badgeClass}`}>
+          <span className={`inline-flex shrink-0 items-center px-2 py-0.5 text-[11px] font-semibold sm:px-2.5 sm:text-[12px] ${badgeClass}`}>
             {badgeText}
           </span>
         </div>
@@ -191,7 +191,7 @@ function DriveCameraPanel({ userRole }) {
         </button>
       </div>
 
-      <div className="relative flex h-40 w-full items-center justify-center bg-ink text-on-solid sm:h-52 lg:h-[196px]">
+      <div className="landscape-rc-cam-frame relative flex h-32 w-full items-center justify-center bg-ink text-on-solid sm:h-52 lg:h-[196px]">
         {showStream ? (
           <>
             <img
@@ -236,7 +236,7 @@ function DriveCameraPanel({ userRole }) {
         )}
       </div>
 
-      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border bg-canvas/70 px-4 py-1.5 text-[12px] text-ink-muted">
+      <div className="landscape-rc-cam-footer flex flex-wrap items-center justify-between gap-2 border-t border-border bg-canvas/70 px-3 py-1 text-[11px] text-ink-muted sm:px-4 sm:py-1.5 sm:text-[12px]">
         <span>
           Last updated: {camUpdatedAt ? formatLocalTime(camUpdatedAt) : 'Unknown'}
         </span>
@@ -315,7 +315,11 @@ function VirtualJoystick({ disabled, onDirectionChange, onRelease }) {
   function handlePointerDown(event) {
     if (disabled) return;
     event.preventDefault();
-    event.currentTarget.setPointerCapture?.(event.pointerId);
+    try {
+      event.currentTarget.setPointerCapture?.(event.pointerId);
+    } catch {
+      // Ignore invalid pointer capture on interrupted or synthetic touch events
+    }
     draggingRef.current = true;
     updateFromPointer(event);
   }
@@ -346,7 +350,8 @@ function VirtualJoystick({ disabled, onDirectionChange, onRelease }) {
         onPointerUp={handlePointerEnd}
         onPointerCancel={handlePointerEnd}
         onLostPointerCapture={handlePointerEnd}
-        className={`relative flex h-44 w-44 select-none touch-none items-center justify-center rounded-full border-2 ${
+        onContextMenu={(e) => e.preventDefault()}
+        className={`drive-hold-control relative flex h-44 w-44 items-center justify-center rounded-full border-2 ${
           disabled
             ? 'cursor-not-allowed border-border bg-accent-disabled-bg opacity-65'
             : 'cursor-grab border-soft-purple-border bg-soft-purple/45 active:cursor-grabbing'
@@ -634,18 +639,27 @@ export function RobotControlPage({ page, headingRef }) {
     const handleVisibility = () => {
       if (document.hidden) stopHold(true, 'operator_release');
     };
+    const handlePageHide = () => stopHold(true, 'operator_release');
     const handlePointerUp = () => {
       if (activeHoldRef.current) stopHold(true, 'operator_release');
     };
     window.addEventListener('blur', handleBlur);
+    window.addEventListener('pagehide', handlePageHide);
+    window.addEventListener('beforeunload', handlePageHide);
     document.addEventListener('visibilitychange', handleVisibility);
+    document.addEventListener('freeze', handlePageHide);
     window.addEventListener('pointerup', handlePointerUp);
     window.addEventListener('pointercancel', handlePointerUp);
+    window.addEventListener('touchcancel', handlePointerUp);
     return () => {
       window.removeEventListener('blur', handleBlur);
+      window.removeEventListener('pagehide', handlePageHide);
+      window.removeEventListener('beforeunload', handlePageHide);
       document.removeEventListener('visibilitychange', handleVisibility);
+      document.removeEventListener('freeze', handlePageHide);
       window.removeEventListener('pointerup', handlePointerUp);
       window.removeEventListener('pointercancel', handlePointerUp);
+      window.removeEventListener('touchcancel', handlePointerUp);
       if (holdTimerRef.current) clearInterval(holdTimerRef.current);
       if (activeHoldRef.current) {
         wsManager.sendStop('operator_release');
@@ -806,18 +820,24 @@ export function RobotControlPage({ page, headingRef }) {
       <button
         type="button"
         disabled={driveDisabled}
+        draggable={false}
         aria-label={`Hold to move ${label}`}
         aria-pressed={pressed}
+        onContextMenu={(e) => e.preventDefault()}
         onPointerDown={(e) => {
           if (driveDisabled) return;
           e.preventDefault();
-          e.currentTarget.setPointerCapture?.(e.pointerId);
+          try {
+            e.currentTarget.setPointerCapture?.(e.pointerId);
+          } catch {
+            // Ignore invalid pointer capture on interrupted or synthetic touch events
+          }
           startHold(direction);
         }}
         onPointerUp={() => stopHold(true, 'operator_release')}
         onPointerCancel={() => stopHold(true, 'operator_release')}
         onLostPointerCapture={() => stopHold(true, 'operator_release')}
-        className={`flex min-h-14 select-none touch-none flex-col items-center justify-center gap-0.5 rounded-full px-2 py-2 text-[12px] font-semibold transition-colors ${
+        className={`drive-hold-control landscape-rc-dirbtn flex min-h-12 flex-col items-center justify-center gap-0.5 rounded-full px-1.5 py-1.5 text-[12px] font-semibold transition-colors sm:min-h-14 sm:px-2 sm:py-2 ${
           driveDisabled
             ? 'cursor-not-allowed bg-accent-disabled-bg text-accent-disabled-ink'
             : pressed
@@ -825,35 +845,35 @@ export function RobotControlPage({ page, headingRef }) {
               : 'cursor-pointer bg-secondary-bg text-ink hover:bg-secondary-hover active:bg-secondary-pressed'
         }`}
       >
-        <ButtonIcon className="h-5 w-5" aria-hidden="true" />
+        <ButtonIcon className="h-4.5 w-4.5 sm:h-5 sm:w-5" aria-hidden="true" />
         <span>{label}</span>
       </button>
     );
   }
 
   return (
-    <div className="mx-auto max-w-7xl space-y-3">
-      {/* Mode / Ownership Bar — Soft Purple #E5E0F7 (fits 1280×720 one-screen budget) */}
-      <div className="sx-card-purple flex flex-wrap items-center justify-between gap-2 px-4 py-2">
-        <div className="flex min-w-0 items-center gap-2.5">
+    <div className="rc-grid mx-auto max-w-7xl space-y-2 lg:grid lg:grid-cols-12 lg:items-start lg:gap-3 lg:space-y-0">
+      {/* Mode / Ownership Bar — Soft Purple #E5E0F7 (fits 1280×720 one-screen budget & portrait/landscape phones) */}
+      <div className="rc-modebar sx-card-purple flex flex-wrap items-center justify-between gap-1.5 px-2.5 py-1.5 sm:gap-2 sm:px-4 sm:py-2 lg:col-span-12">
+        <div className="flex min-w-0 items-center gap-2 sm:gap-2.5">
           <div
-            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-surface text-accent"
+            className="rc-modebar-icon hidden h-9 w-9 shrink-0 items-center justify-center rounded-full bg-surface text-accent sm:flex"
             aria-hidden="true"
           >
             <Icon className="h-4.5 w-4.5" />
           </div>
           <div className="min-w-0">
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
               <h1
                 ref={headingRef}
                 tabIndex={-1}
-                className="text-[22px] font-bold leading-tight tracking-tight text-ink focus:outline-none"
+                className="rc-modebar-title text-[17px] font-bold leading-tight tracking-tight text-ink sm:text-[22px] focus:outline-none"
               >
                 {page.title}
               </h1>
-              <SimBadge />
+              <span className="landscape-sim-long inline-flex"><SimBadge /></span>
               <span
-                className={`inline-flex items-center gap-1 px-2.5 py-0.5 text-[12px] font-semibold ${
+                className={`inline-flex items-center gap-1 px-2 py-0.5 text-[11px] font-semibold sm:px-2.5 sm:text-[12px] ${
                   controlStatus.isOwner
                     ? 'sx-badge-live'
                     : controlStatus.movementLocked
@@ -873,43 +893,43 @@ export function RobotControlPage({ page, headingRef }) {
                     : 'Not claimed'}
               </span>
             </div>
-            <p className="text-[12px] text-ink-muted">
+            <p className="landscape-rc-subtitle hidden text-[12px] text-ink-muted sm:block">
               Hold to move. Release to stop.
             </p>
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="rc-modebar-actions flex w-full flex-nowrap items-center justify-between gap-1 sm:w-auto sm:justify-start sm:gap-2">
           <button
             type="button"
             disabled={controlBusy || !canRoleControl || controlStatus.isOwner || controlStatus.movementLocked}
             onClick={handleTakeControl}
-            className="sx-btn-primary sx-btn-compact inline-flex min-h-11 items-center gap-1.5 cursor-pointer"
+            className="sx-btn-primary sx-btn-compact inline-flex min-h-11 shrink-0 items-center gap-1 px-2 text-[12px] sm:gap-1.5 sm:px-4 sm:text-[14px] cursor-pointer"
           >
-            <UserCheck className="h-4 w-4" aria-hidden="true" />
+            <UserCheck className="hidden h-4 w-4 shrink-0 sm:block" aria-hidden="true" />
             Take Control
           </button>
           <button
             type="button"
             disabled={controlBusy || !controlStatus.isOwner}
             onClick={handleReleaseControl}
-            className="sx-btn-secondary sx-btn-compact inline-flex min-h-11 items-center gap-1.5 cursor-pointer"
+            className="sx-btn-secondary sx-btn-compact inline-flex min-h-11 shrink-0 items-center gap-1 px-2 text-[12px] sm:gap-1.5 sm:px-4 sm:text-[14px] cursor-pointer"
           >
-            <Unlock className="h-4 w-4" aria-hidden="true" />
+            <Unlock className="hidden h-4 w-4 shrink-0 sm:block" aria-hidden="true" />
             Release
           </button>
 
           <div
             role="group"
             aria-label="Operating mode switch"
-            className="inline-flex rounded-full border border-soft-purple-border bg-surface p-0.5"
+            className="inline-flex shrink-0 rounded-full border border-soft-purple-border bg-surface p-0.5"
           >
             <button
               type="button"
               disabled={modeSwitchDisabled}
               aria-pressed={!emergencyLatched && rawMode === 'standby'}
               onClick={() => handleSwitchMode('standby')}
-              className={`min-h-11 rounded-full px-4 py-1.5 text-[14px] font-semibold cursor-pointer disabled:cursor-not-allowed disabled:bg-accent-disabled-bg disabled:text-accent-disabled-ink lg:min-h-9 ${
+              className={`min-h-11 rounded-full px-2 py-1 text-[12px] font-semibold cursor-pointer disabled:cursor-not-allowed disabled:bg-accent-disabled-bg disabled:text-accent-disabled-ink sm:px-4 sm:py-1.5 sm:text-[14px] lg:min-h-9 ${
                 !emergencyLatched && rawMode === 'standby'
                   ? 'bg-accent text-on-solid'
                   : 'text-ink hover:bg-soft-purple/50'
@@ -922,7 +942,7 @@ export function RobotControlPage({ page, headingRef }) {
               disabled={modeSwitchDisabled}
               aria-pressed={!emergencyLatched && rawMode === 'manual'}
               onClick={() => handleSwitchMode('manual')}
-              className={`min-h-11 rounded-full px-4 py-1.5 text-[14px] font-semibold cursor-pointer disabled:cursor-not-allowed disabled:bg-accent-disabled-bg disabled:text-accent-disabled-ink lg:min-h-9 ${
+              className={`min-h-11 rounded-full px-2 py-1 text-[12px] font-semibold cursor-pointer disabled:cursor-not-allowed disabled:bg-accent-disabled-bg disabled:text-accent-disabled-ink sm:px-4 sm:py-1.5 sm:text-[14px] lg:min-h-9 ${
                 !emergencyLatched && rawMode === 'manual'
                   ? 'bg-accent text-on-solid'
                   : 'text-ink hover:bg-soft-purple/50'
@@ -934,211 +954,212 @@ export function RobotControlPage({ page, headingRef }) {
         </div>
       </div>
 
-      {controlError && <ErrorBox compact title="Control error" description={controlError} />}
+      {(controlError || driveDisabled || (rawMode === 'assisted' && !emergencyLatched)) && (
+        <div className="rc-paused space-y-2 lg:col-span-12">
+          {controlError && <ErrorBox compact title="Control error" description={controlError} />}
 
-      {driveDisabled && (
-        <div
-          role="status"
-          className="rounded-[12px] border border-badge-stale-border bg-badge-stale-bg px-4 py-2 text-[12px] font-medium text-badge-stale-ink"
-        >
-          <strong>Controls paused:</strong> {lockReasons.join(' · ')}.
-        </div>
-      )}
-
-      {rawMode === 'assisted' && !emergencyLatched && (
-        <section
-          aria-label="Assisted mode sensor and AI info"
-          className="grid grid-cols-1 gap-2 rounded-[12px] border border-soft-purple-border bg-soft-purple px-4 py-2 text-[12px] text-ink sm:grid-cols-2"
-        >
-          <p>
-            <strong>Front sensor:</strong>{' '}
-            {sensorMeta.entry && !sensorMeta.stale
-              ? sensorMeta.entry.data.range_sensors?.[0]?.distance_m != null
-                ? `${sensorMeta.entry.data.range_sensors[0].distance_m} m`
-                : 'Unknown'
-              : 'Unavailable'}
-          </p>
-          <p>
-            <strong>AI:</strong>{' '}
-            {aiMeta.entry && !aiMeta.stale
-              ? `${aiMeta.entry.data.detections_count} detected (${aiMeta.entry.data.detections?.[0]?.label ?? 'None'})`
-              : 'Unavailable'}
-          </p>
-        </section>
-      )}
-
-      {/* Main one-screen 1280×720 workspace */}
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-12 lg:items-start">
-        <div className="space-y-3 lg:col-span-5">
-          <DriveCameraPanel userRole={user?.role} />
-
-          <section aria-label="Status and motors" className="sx-card p-4 space-y-2">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 className="text-[15px] font-bold text-ink">Rover & Motors</h2>
-              <div className="flex items-center gap-2">
-                {IS_SIMULATED && isAdmin && simEncoders !== null && (
-                  <button
-                    type="button"
-                    onClick={toggleSimEncoders}
-                    className="sx-btn-secondary inline-flex min-h-11 items-center px-3 py-1 text-[12px] cursor-pointer lg:min-h-7"
-                  >
-                    Encoders: {simEncoders ? 'On' : 'Off'}
-                  </button>
-                )}
-                <SimBadge />
-              </div>
+          {driveDisabled && (
+            <div
+              role="status"
+              className="rounded-[12px] border border-badge-stale-border bg-badge-stale-bg px-3 py-1.5 text-[11px] font-medium text-badge-stale-ink sm:px-4 sm:py-2 sm:text-[12px]"
+            >
+              <strong>Controls paused:</strong> {lockReasons.join(' · ')}.
             </div>
+          )}
 
-            <div className="grid grid-cols-2 gap-2">
-              <CompactMotorRow label="Left Motor" channel={leftChannel} motorMeta={motorMeta} />
-              <CompactMotorRow label="Right Motor" channel={rightChannel} motorMeta={motorMeta} />
-            </div>
-
-            <dl className="grid grid-cols-3 gap-2 border-t border-border pt-2 text-[12px]">
-              <div>
-                <dt className="text-ink-muted">Direction</dt>
-                <dd className="font-bold text-ink">{currentDirectionText}</dd>
-              </div>
-              <div>
-                <dt className="text-ink-muted">Speed</dt>
-                <dd className="font-bold text-ink">
-                  {activeDirection ? `${activeSpeedApplied}%` : `${speedPct}%`}
-                  {' / '}
-                  {motorMeta.entry && !motorMeta.stale && typeof motorData?.commanded_speed_pct === 'number'
-                    ? `${motorData.commanded_speed_pct}%`
-                    : 'Unknown'}
-                </dd>
-              </div>
-              <div>
-                <dt className="text-ink-muted">Last Reply</dt>
-                <dd className="truncate font-bold text-ink">
-                  {latestReply
-                    ? `${latestReply.status === 'accepted' ? 'Accepted' : latestReply.status === 'rejected' ? 'Rejected' : latestReply.status}`
-                    : 'None yet'}
-                </dd>
-              </div>
-            </dl>
-
-            <p className="text-[12px] text-ink-muted">
-              Last updated:{' '}
-              {motorMeta.entry
-                ? `${formatLocalTime(motorMeta.entry.timestamp)} (${formatAgeShort(motorMeta.ageMs)})`
-                : 'Unknown'}
-              {latestReply?.timestamp ? ` · Reply at ${formatLocalTime(latestReply.timestamp)}` : ''}
-            </p>
-          </section>
-        </div>
-
-        {/* Right column: Drive Controls */}
-        <section aria-label="Driving controls" className="sx-card p-6 space-y-4 lg:col-span-7">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <p className="sx-section-label">Drive Controls</p>
-              <p className="text-[15px] text-ink-muted">
-                Use buttons, joystick, or arrow keys. Press Space to stop.
+          {rawMode === 'assisted' && !emergencyLatched && (
+            <section
+              aria-label="Assisted mode sensor and AI info"
+              className="grid grid-cols-1 gap-2 rounded-[12px] border border-soft-purple-border bg-soft-purple px-4 py-2 text-[12px] text-ink sm:grid-cols-2"
+            >
+              <p>
+                <strong>Front sensor:</strong>{' '}
+                {sensorMeta.entry && !sensorMeta.stale
+                  ? sensorMeta.entry.data.range_sensors?.[0]?.distance_m != null
+                    ? `${sensorMeta.entry.data.range_sensors[0].distance_m} m`
+                    : 'Unknown'
+                  : 'Unavailable'}
               </p>
-            </div>
-            <span className="sx-badge-lavender inline-flex items-center px-3 py-1 text-[12px] font-semibold">
-              {currentDirectionText}
+              <p>
+                <strong>AI:</strong>{' '}
+                {aiMeta.entry && !aiMeta.stale
+                  ? `${aiMeta.entry.data.detections_count} detected (${aiMeta.entry.data.detections?.[0]?.label ?? 'None'})`
+                  : 'Unavailable'}
+              </p>
+            </section>
+          )}
+        </div>
+      )}
+
+      <DriveCameraPanel userRole={user?.role} />
+
+      {/* Right column on desktop / directly below camera on mobile portrait / column 2 on phone landscape */}
+      <section aria-label="Driving controls" className="rc-controls sx-card p-2 space-y-2.5 sm:p-5 sm:space-y-4 lg:col-span-7 lg:col-start-6 lg:row-span-2 lg:p-6">
+        <div className="landscape-rc-padheader flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <p className="sx-section-label">Drive Controls</p>
+            <p className="hidden text-[15px] text-ink-muted sm:block">
+              Use buttons, joystick, or arrow keys. Press Space to stop.
+            </p>
+          </div>
+          <span className="sx-badge-lavender inline-flex items-center px-3 py-0.5 text-[12px] font-semibold">
+            {currentDirectionText}
+          </span>
+        </div>
+
+        <div className="grid grid-cols-1 items-center gap-4 sm:grid-cols-2">
+          <div className="mx-auto grid w-full max-w-[264px] grid-cols-3 gap-1 sm:gap-2">
+            <div />
+            {renderDirButton('forward', 'Forward', ArrowUp)}
+            <div />
+            {renderDirButton('left', 'Left', ArrowLeft)}
+            <button
+              type="button"
+              disabled={stopDisabled}
+              draggable={false}
+              onPointerDown={handleStopPointerDown}
+              onPointerCancel={handleStopPointerCancel}
+              onContextMenu={(e) => e.preventDefault()}
+              onClick={handleStopClick}
+              aria-label="Stop robot immediately"
+              className={`drive-hold-control landscape-rc-dirbtn flex min-h-12 flex-col items-center justify-center gap-0.5 rounded-full px-1.5 py-1.5 text-[12px] font-bold uppercase tracking-wide sm:min-h-14 sm:px-2 sm:py-2 ${
+                stopDisabled
+                  ? 'cursor-not-allowed bg-accent-disabled-bg text-accent-disabled-ink'
+                  : 'cursor-pointer bg-ink text-on-solid hover:bg-[#2d2621] active:bg-[#0b0908]'
+              }`}
+            >
+              <Square className="h-4.5 w-4.5" aria-hidden="true" />
+              <span>Stop</span>
+            </button>
+            {renderDirButton('right', 'Right', ArrowRight)}
+            <div />
+            {renderDirButton('backward', 'Reverse', ArrowDown)}
+            <div />
+          </div>
+
+          <div className="flex justify-center">
+            <VirtualJoystick
+              disabled={driveDisabled}
+              onDirectionChange={updateJoystick}
+              onRelease={() => stopHold(true, 'operator_release')}
+            />
+          </div>
+        </div>
+
+        {/* Speed Choice Card — soft pink #F8E5E9 */}
+        <div className="sx-card-pink p-4 space-y-2">
+          <div className="flex items-center justify-between">
+            <label htmlFor="speed-slider" className="sx-section-label">
+              Speed
+            </label>
+            <span className="font-display text-[22px] font-bold leading-none text-accent">
+              {speedPct}%
             </span>
           </div>
 
-          <div className="grid grid-cols-1 items-center gap-4 sm:grid-cols-2">
-            <div className="mx-auto grid w-full max-w-[264px] grid-cols-3 gap-2">
-              <div />
-              {renderDirButton('forward', 'Forward', ArrowUp)}
-              <div />
-              {renderDirButton('left', 'Left', ArrowLeft)}
+          <input
+            id="speed-slider"
+            type="range"
+            min={10}
+            max={maxSpeedPct}
+            step={5}
+            value={speedPct}
+            disabled={driveDisabled}
+            onChange={(e) => setSpeedPct(Number(e.target.value))}
+            className="w-full min-h-8 disabled:cursor-not-allowed disabled:opacity-50"
+          />
+
+          <div className="flex items-center justify-between text-[12px] text-ink-muted">
+            <span>10%</span>
+            <span>Limit: {maxSpeedPct}%</span>
+          </div>
+
+          <div
+            role="group"
+            aria-label="Speed presets"
+            className={`grid gap-2 pt-1 ${
+              presets.length === 1
+                ? 'grid-cols-1'
+                : presets.length === 2
+                  ? 'grid-cols-2'
+                  : 'grid-cols-3'
+            }`}
+          >
+            {presets.map((preset) => (
               <button
+                key={preset.label}
                 type="button"
-                disabled={stopDisabled}
-                onPointerDown={handleStopPointerDown}
-                onPointerCancel={handleStopPointerCancel}
-                onClick={handleStopClick}
-                aria-label="Stop robot immediately"
-                className={`flex min-h-14 touch-none flex-col items-center justify-center gap-0.5 rounded-full px-2 py-2 text-[12px] font-bold uppercase tracking-wide ${
-                  stopDisabled
-                    ? 'cursor-not-allowed bg-accent-disabled-bg text-accent-disabled-ink'
-                    : 'cursor-pointer bg-ink text-on-solid hover:bg-[#2d2621] active:bg-[#0b0908]'
+                disabled={driveDisabled}
+                aria-pressed={speedPct === preset.value}
+                onClick={() => setSpeedPct(preset.value)}
+                className={`min-h-11 rounded-full px-3 py-2 text-[14px] font-semibold cursor-pointer transition-colors disabled:cursor-not-allowed disabled:bg-accent-disabled-bg disabled:text-accent-disabled-ink ${
+                  speedPct === preset.value
+                    ? 'bg-accent text-on-solid hover:bg-accent-hover active:bg-accent-pressed'
+                    : 'bg-surface text-ink hover:bg-secondary-hover active:bg-secondary-pressed'
                 }`}
               >
-                <Square className="h-4.5 w-4.5" aria-hidden="true" />
-                <span>Stop</span>
+                {preset.label} ({preset.value}%)
               </button>
-              {renderDirButton('right', 'Right', ArrowRight)}
-              <div />
-              {renderDirButton('backward', 'Reverse', ArrowDown)}
-              <div />
-            </div>
-
-            <div className="flex justify-center">
-              <VirtualJoystick
-                disabled={driveDisabled}
-                onDirectionChange={updateJoystick}
-                onRelease={() => stopHold(true, 'operator_release')}
-              />
-            </div>
+            ))}
           </div>
+        </div>
+      </section>
 
-          {/* Speed Choice Card — soft pink #F8E5E9 */}
-          <div className="sx-card-pink p-4 space-y-2">
-            <div className="flex items-center justify-between">
-              <label htmlFor="speed-slider" className="sx-section-label">
-                Speed
-              </label>
-              <span className="font-display text-[22px] font-bold leading-none text-accent">
-                {speedPct}%
-              </span>
-            </div>
-
-            <input
-              id="speed-slider"
-              type="range"
-              min={10}
-              max={maxSpeedPct}
-              step={5}
-              value={speedPct}
-              disabled={driveDisabled}
-              onChange={(e) => setSpeedPct(Number(e.target.value))}
-              className="w-full min-h-8 disabled:cursor-not-allowed disabled:opacity-50"
-            />
-
-            <div className="flex items-center justify-between text-[12px] text-ink-muted">
-              <span>10%</span>
-              <span>Limit: {maxSpeedPct}%</span>
-            </div>
-
-            <div
-              role="group"
-              aria-label="Speed presets"
-              className={`grid gap-2 pt-1 ${
-                presets.length === 1
-                  ? 'grid-cols-1'
-                  : presets.length === 2
-                    ? 'grid-cols-2'
-                    : 'grid-cols-3'
-              }`}
-            >
-              {presets.map((preset) => (
-                <button
-                  key={preset.label}
-                  type="button"
-                  disabled={driveDisabled}
-                  aria-pressed={speedPct === preset.value}
-                  onClick={() => setSpeedPct(preset.value)}
-                  className={`min-h-11 rounded-full px-3 py-2 text-[14px] font-semibold cursor-pointer transition-colors disabled:cursor-not-allowed disabled:bg-accent-disabled-bg disabled:text-accent-disabled-ink ${
-                    speedPct === preset.value
-                      ? 'bg-accent text-on-solid hover:bg-accent-hover active:bg-accent-pressed'
-                      : 'bg-surface text-ink hover:bg-secondary-hover active:bg-secondary-pressed'
-                  }`}
-                >
-                  {preset.label} ({preset.value}%)
-                </button>
-              ))}
-            </div>
+      <section aria-label="Status and motors" className="rc-motors sx-card p-4 space-y-2 lg:col-span-5 lg:col-start-1">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="text-[15px] font-bold text-ink">Rover & Motors</h2>
+          <div className="flex items-center gap-2">
+            {IS_SIMULATED && isAdmin && simEncoders !== null && (
+              <button
+                type="button"
+                onClick={toggleSimEncoders}
+                className="sx-btn-secondary inline-flex min-h-11 items-center px-3 py-1 text-[12px] cursor-pointer lg:min-h-7"
+              >
+                Encoders: {simEncoders ? 'On' : 'Off'}
+              </button>
+            )}
+            <SimBadge />
           </div>
-        </section>
-      </div>
+        </div>
+
+        <div className="grid grid-cols-2 gap-2">
+          <CompactMotorRow label="Left Motor" channel={leftChannel} motorMeta={motorMeta} />
+          <CompactMotorRow label="Right Motor" channel={rightChannel} motorMeta={motorMeta} />
+        </div>
+
+        <dl className="grid grid-cols-3 gap-2 border-t border-border pt-2 text-[12px]">
+          <div>
+            <dt className="text-ink-muted">Direction</dt>
+            <dd className="font-bold text-ink">{currentDirectionText}</dd>
+          </div>
+          <div>
+            <dt className="text-ink-muted">Speed</dt>
+            <dd className="font-bold text-ink">
+              {activeDirection ? `${activeSpeedApplied}%` : `${speedPct}%`}
+              {' / '}
+              {motorMeta.entry && !motorMeta.stale && typeof motorData?.commanded_speed_pct === 'number'
+                ? `${motorData.commanded_speed_pct}%`
+                : 'Unknown'}
+            </dd>
+          </div>
+          <div>
+            <dt className="text-ink-muted">Last Reply</dt>
+            <dd className="truncate font-bold text-ink">
+              {latestReply
+                ? `${latestReply.status === 'accepted' ? 'Accepted' : latestReply.status === 'rejected' ? 'Rejected' : latestReply.status}`
+                : 'None yet'}
+            </dd>
+          </div>
+        </dl>
+
+        <p className="text-[12px] text-ink-muted">
+          Last updated:{' '}
+          {motorMeta.entry
+            ? `${formatLocalTime(motorMeta.entry.timestamp)} (${formatAgeShort(motorMeta.ageMs)})`
+            : 'Unknown'}
+          {latestReply?.timestamp ? ` · Reply at ${formatLocalTime(latestReply.timestamp)}` : ''}
+        </p>
+      </section>
     </div>
   );
 }

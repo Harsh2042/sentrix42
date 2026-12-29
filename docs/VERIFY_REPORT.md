@@ -354,7 +354,10 @@
 | Mobile Demo Mode Edge audit (`360×740`, `390×844`, `768×1024`): compact `147 px` sticky header, zero horizontal overflow, `>= 44 px` buttons, `0` inputs `< 16 px`, Drive hold, E-stop/Reset, Viewer safety, zero CDNs/console errors | PASS | `audit-mobile-demo.mjs` (`task-3532`): **13/13 PASS, 0 FAIL** (`TOPBAR-360` `height=147`, `DEMO-IOS-INPUT-FONT16` `count=0`, `DEMO-ALL19-BTN44-360` `count=0`, `DEMO-CONTROL-390`, `DEMO-CONTROL-768`, `DEMO-NO-CDN-ERRORS`). |
 | Local Edge regression sweep after mobile TopBar/safe-area/CSS edits (`1280×720` & `360×740`, E-stop/Reset, multi-touch two-finger stop, solo `5 s` drive holds) | PASS | `capture-all.mjs` **52/52 PASS** (`task-3538`, `UI-SIDEBAR-CLIP` `623 === 623`), `estop-verify.mjs` **6/6 PASS**, `multitouch-verify.mjs` **6/6 PASS**, `drive-diag.mjs` solo **9/9 PASS** (`task-3549`, `0` drops / `120` samples, `rem=191–299 ms`). |
 | Vercel caching & security headers configured (`immutable` `/assets/*`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`) | PASS | Configured in `vercel.json` and `web/vercel.json`. |
-| Physical iPhone Safari & Android Chrome device touch/safe-area testing | NOT TESTED | Tested in Edge device emulation (`360×740`, `390×844`, `768×1024`); no physical phone connected. |
+| 6-viewport mobile audit (`360×740`, `740×360`, `390×844`, `844×390`, `412×915`, `915×412` × 19 pages = 114 checks): zero sideways scroll, all 16 tables rendered as mobile cards, all `#root` buttons `>= 44 px`, all inputs `>= 16 px`, Robot Control above-the-fold in portrait & landscape, long-press/selection blocked, `pagehide`/`freeze`/`touchcancel` stop rover, sidebar commit SHA visible | PASS | `verify-mobile-6vp.mjs` (`task-3824`): **10/10 PASS, 0 FAIL** (`SIDEBAR-COMMIT`, `RC-NO-SELECT-CALLOUT`, `RC-CONTEXTMENU-BLOCKED`, `RC-LOCK-APP-STOP`, `ALL-6VP-NO-OVERFLOW`, `ALL-6VP-BTN44`, `ALL-6VP-INPUT16`, `MOBILE-TABLES-AS-CARDS`, `RC-ABOVE-FOLD-6VP`, `NO-CDN-NO-ERRORS`). |
+| First-load optimization (dropped unused Archivo 600/800 `-29.52 kB`, split `react-vendor` `141.61 kB` / `45.44 kB` gzip; app chunk `233.34 kB → 91.10 kB` raw, `71.30 → 25.57 kB` gzip; cold total `429.32 kB → 402.45 kB` raw) | PASS | `task-3820` (`BUILDS: default=0 demo=0`). |
+| All 46 automated tests + E-stop + multi-touch + solo 5 s drive holds | PASS | `task-3773` (`cam` `2/2`, `rover` `3/3`, `server` `12/12`, `web` `21/21`), `pytest` `ai` `8/8`, `task-3807` (`estop` `6/6`, `multitouch` `6/6`), `task-3811` (`drive-diag` `9/9`, `0` drops / `120` samples, `rem=190–300 ms`). |
+| Physical iPhone Safari & Android Chrome device touch/safe-area testing | NOT TESTED | Tested in Edge device emulation (`360×740`, `740×360`, `390×844`, `844×390`, `412×915`, `915×412`); no physical phone connected. |
 
 ---
 
@@ -362,10 +365,10 @@
 
 Totals are counted strictly from every table row in **First Check**, **Phases 1–22**, **Telemetry Cadence**, **Design System Rollout**, and **Mobile UI/UX, Performance & Vercel Optimization** (verified programmatically via regex; excludes *Required Documents*):
 
-- **PASS:** 91
+- **PASS:** 94
 - **FAIL:** 3 *(0 safety/code bugs: historical pre-Git history + superseded `PROTOCOL.md`/`PARTS.md` names)*
 - **NOT TESTED:** 62 *(16 real-hardware checks + 1 physical phone touch check + 45 UI sub-items/earlier checks not re-run)*
-- **Total checks:** 156
+- **Total checks:** 159
 
 ### Remaining 3 FAIL Rows
 

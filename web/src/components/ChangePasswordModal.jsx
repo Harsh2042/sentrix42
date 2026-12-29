@@ -102,12 +102,12 @@ export function ChangePasswordModal({ open, onClose }) {
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-ink/60 p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-ink/60 p-4 pt-[max(1rem,env(safe-area-inset-top))] pb-[max(1rem,env(safe-area-inset-bottom))] pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))]"
       role="dialog"
       aria-modal="true"
       aria-labelledby="change-password-title"
     >
-      <div ref={dialogRef} className="sx-card w-full max-w-md p-6 shadow-lg space-y-4">
+      <div ref={dialogRef} className="sx-card max-h-[calc(100dvh-2rem)] w-full max-w-md overflow-y-auto p-6 shadow-lg space-y-4">
         <div className="flex items-center justify-between gap-2">
           <h2 id="change-password-title" className="font-display flex items-center gap-2 text-[22px] font-bold text-ink">
             <KeyRound className="h-5 w-5 text-accent" aria-hidden="true" />

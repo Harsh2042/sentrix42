@@ -279,31 +279,48 @@ export function SecurityPage({ page, headingRef, onOpenChangePassword }) {
         )}
         {usersState === 'ready' && (
           <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-            <div className="sx-card p-5 overflow-x-auto">
-              <table className="w-full border-collapse text-left text-[13px]">
-                <thead>
-                  <tr className="border-b border-border text-[12px] uppercase tracking-[0.06em] text-ink-muted">
-                    <th className="py-2.5 pr-3 font-semibold">Username</th>
-                    <th className="py-2.5 pr-3 font-semibold">Role</th>
-                    <th className="py-2.5 font-semibold">Password Changed</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-border">
-                  {users.map((u) => (
-                    <tr key={u.id}>
-                      <td className="py-2.5 pr-3 font-semibold text-ink">{u.username}</td>
-                      <td className="py-2.5 pr-3">
-                        <span className="sx-badge-lavender px-2.5 py-0.5 text-[12px] font-semibold">
-                          {u.role}
-                        </span>
-                      </td>
-                      <td className="py-2.5 text-ink-muted tabular-nums">
-                        {u.passwordChangedAt ? formatLocalDateTime(u.passwordChangedAt) : 'Unknown'}
-                      </td>
+            <div className="sx-card p-5">
+              <div className="space-y-2.5 md:hidden" aria-label="User account cards">
+                {users.map((u) => (
+                  <article key={u.id} className="rounded-xl border border-border bg-surface-subtle p-3.5 text-[13px] space-y-1">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-semibold text-ink break-words">{u.username}</span>
+                      <span className="sx-badge-lavender shrink-0 px-2.5 py-0.5 text-[11px] font-semibold">
+                        {u.role}
+                      </span>
+                    </div>
+                    <p className="text-[12px] text-ink-muted tabular-nums">
+                      Password changed: {u.passwordChangedAt ? formatLocalDateTime(u.passwordChangedAt) : 'Unknown'}
+                    </p>
+                  </article>
+                ))}
+              </div>
+              <div className="hidden overflow-x-auto md:block">
+                <table className="w-full border-collapse text-left text-[13px]">
+                  <thead>
+                    <tr className="border-b border-border text-[12px] uppercase tracking-[0.06em] text-ink-muted">
+                      <th className="py-2.5 pr-3 font-semibold">Username</th>
+                      <th className="py-2.5 pr-3 font-semibold">Role</th>
+                      <th className="py-2.5 font-semibold">Password Changed</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
+                  </thead>
+                  <tbody className="divide-y divide-border">
+                    {users.map((u) => (
+                      <tr key={u.id}>
+                        <td className="py-2.5 pr-3 font-semibold text-ink">{u.username}</td>
+                        <td className="py-2.5 pr-3">
+                          <span className="sx-badge-lavender px-2.5 py-0.5 text-[12px] font-semibold">
+                            {u.role}
+                          </span>
+                        </td>
+                        <td className="py-2.5 text-ink-muted tabular-nums">
+                          {u.passwordChangedAt ? formatLocalDateTime(u.passwordChangedAt) : 'Unknown'}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
             </div>
 
             <form
@@ -410,45 +427,72 @@ export function SecurityPage({ page, headingRef, onOpenChangePassword }) {
           <EmptyBox compact title="No audit events yet" description="Events will appear here as logins and requests occur." />
         )}
         {auditState === 'ready' && auditEntries.length > 0 && (
-          <div className="sx-card p-5 overflow-x-auto">
-            <table className="w-full min-w-[680px] border-collapse text-left text-[13px]">
-              <thead>
-                <tr className="border-b border-border text-[12px] uppercase tracking-[0.06em] text-ink-muted">
-                  <th className="py-2.5 pr-3 font-semibold">Time</th>
-                  <th className="py-2.5 pr-3 font-semibold">Event</th>
-                  <th className="py-2.5 pr-3 font-semibold">User</th>
-                  <th className="py-2.5 pr-3 font-semibold">Role</th>
-                  <th className="py-2.5 pr-3 font-semibold">Channel</th>
-                  <th className="py-2.5 pr-3 font-semibold">Action</th>
-                  <th className="py-2.5 font-semibold">Reason</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-border">
-                {auditEntries.map((entry, idx) => (
-                  <tr key={`${entry.epochMs}-${idx}`}>
-                    <td className="py-2.5 pr-3 text-ink-muted tabular-nums whitespace-nowrap">{formatLocalDateTime(entry.epochMs)}</td>
-                    <td className="py-2.5 pr-3">
-                      <span
-                        className={`inline-flex rounded-full px-2.5 py-0.5 text-[12px] font-semibold ${
-                          entry.event === 'login_failed' || entry.event === 'rejected_action' || entry.event === 'password_change_failed'
-                            ? 'border border-danger-solid bg-error-bg text-danger-ink-strong'
-                            : entry.event === 'session_expired'
-                              ? 'sx-badge-stale'
-                              : 'sx-badge-lavender'
-                        }`}
-                      >
-                        {entry.event}
-                      </span>
-                    </td>
-                    <td className="py-2.5 pr-3 text-ink">{entry.username ?? '—'}</td>
-                    <td className="py-2.5 pr-3 text-ink">{entry.role ?? '—'}</td>
-                    <td className="py-2.5 pr-3 text-ink-muted">{entry.channel}</td>
-                    <td className="py-2.5 pr-3 text-ink">{entry.action ?? '—'}</td>
-                    <td className="py-2.5 text-ink-muted">{entry.reason ?? '—'}</td>
+          <div className="sx-card p-5">
+            <div className="space-y-2.5 md:hidden" aria-label="Security audit cards">
+              {auditEntries.map((entry, idx) => (
+                <article key={`${entry.epochMs}-${idx}`} className="rounded-xl border border-border bg-surface-subtle p-3.5 text-[13px] space-y-1">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span
+                      className={`inline-flex rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
+                        entry.event === 'login_failed' || entry.event === 'rejected_action' || entry.event === 'password_change_failed'
+                          ? 'border border-danger-solid bg-error-bg text-danger-ink-strong'
+                          : entry.event === 'session_expired'
+                            ? 'sx-badge-stale'
+                            : 'sx-badge-lavender'
+                      }`}
+                    >
+                      {entry.event}
+                    </span>
+                    <span className="text-[12px] text-ink-muted tabular-nums">{formatLocalDateTime(entry.epochMs)}</span>
+                  </div>
+                  <p className="text-[12px] text-ink">
+                    {entry.username ?? '—'} ({entry.role ?? '—'}) · {entry.channel}
+                    {entry.action ? ` · ${entry.action}` : ''}
+                  </p>
+                  {entry.reason && <p className="text-[12px] text-ink-muted break-words">{entry.reason}</p>}
+                </article>
+              ))}
+            </div>
+            <div className="hidden overflow-x-auto md:block">
+              <table className="w-full min-w-[680px] border-collapse text-left text-[13px]">
+                <thead>
+                  <tr className="border-b border-border text-[12px] uppercase tracking-[0.06em] text-ink-muted">
+                    <th className="py-2.5 pr-3 font-semibold">Time</th>
+                    <th className="py-2.5 pr-3 font-semibold">Event</th>
+                    <th className="py-2.5 pr-3 font-semibold">User</th>
+                    <th className="py-2.5 pr-3 font-semibold">Role</th>
+                    <th className="py-2.5 pr-3 font-semibold">Channel</th>
+                    <th className="py-2.5 pr-3 font-semibold">Action</th>
+                    <th className="py-2.5 font-semibold">Reason</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody className="divide-y divide-border">
+                  {auditEntries.map((entry, idx) => (
+                    <tr key={`${entry.epochMs}-${idx}`}>
+                      <td className="py-2.5 pr-3 text-ink-muted tabular-nums whitespace-nowrap">{formatLocalDateTime(entry.epochMs)}</td>
+                      <td className="py-2.5 pr-3">
+                        <span
+                          className={`inline-flex rounded-full px-2.5 py-0.5 text-[12px] font-semibold ${
+                            entry.event === 'login_failed' || entry.event === 'rejected_action' || entry.event === 'password_change_failed'
+                              ? 'border border-danger-solid bg-error-bg text-danger-ink-strong'
+                              : entry.event === 'session_expired'
+                                ? 'sx-badge-stale'
+                                : 'sx-badge-lavender'
+                          }`}
+                        >
+                          {entry.event}
+                        </span>
+                      </td>
+                      <td className="py-2.5 pr-3 text-ink">{entry.username ?? '—'}</td>
+                      <td className="py-2.5 pr-3 text-ink">{entry.role ?? '—'}</td>
+                      <td className="py-2.5 pr-3 text-ink-muted">{entry.channel}</td>
+                      <td className="py-2.5 pr-3 text-ink">{entry.action ?? '—'}</td>
+                      <td className="py-2.5 text-ink-muted">{entry.reason ?? '—'}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           </div>
         )}
       </section>

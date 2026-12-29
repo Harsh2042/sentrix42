@@ -188,7 +188,7 @@ function AuthenticatedShell() {
         {IS_DEMO_MODE && (
           <div
             role="note"
-            className="border-b border-stale-border bg-stale-bg px-3 py-1 text-center text-[11px] font-bold text-stale-ink sm:px-4 sm:py-1.5 sm:text-xs"
+            className="landscape-demo-banner border-b border-stale-border bg-stale-bg px-3 py-1 pl-[max(0.75rem,env(safe-area-inset-left))] pr-[max(0.75rem,env(safe-area-inset-right))] text-center text-[11px] font-bold text-stale-ink sm:px-4 sm:py-1.5 sm:text-xs"
           >
             <span className="sm:hidden">DEMO MODE — Simulated in browser (no server).</span>
             <span className="hidden sm:inline">
@@ -200,7 +200,7 @@ function AuthenticatedShell() {
         <main
           id="main-content"
           tabIndex={-1}
-          className="flex-1 p-3 pb-[max(1rem,env(safe-area-inset-bottom))] sm:p-4 lg:overflow-y-auto lg:p-4 focus:outline-none"
+          className="landscape-main flex-1 p-2 pl-[max(0.5rem,env(safe-area-inset-left))] pr-[max(0.5rem,env(safe-area-inset-right))] pb-[max(1rem,env(safe-area-inset-bottom))] sm:p-4 lg:overflow-y-auto lg:p-4 focus:outline-none"
         >
           <Suspense fallback={<LoadingBox title="Loading page" description="Opening selected screen." />}>
           {activePage.id === 'overview' ? (

@@ -32,6 +32,7 @@ ai-snapshots/
 ai/.venv/
 ai/models/
 **/__pycache__/
+.pytest_cache/
 *.py[cod]
 *.pt
 *.onnx

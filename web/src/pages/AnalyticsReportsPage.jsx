@@ -595,40 +595,62 @@ export function AnalyticsReportsPage({ page, headingRef }) {
             {report.buckets.length === 0 ? (
               <EmptyBox compact title="No bucketed data" description="No stored samples or missions match the selected source and filters." />
             ) : (
-              <div className="overflow-x-auto rounded-xl border border-border">
-                <table className="w-full min-w-[780px] border-collapse text-left text-[13px]">
-                  <thead className="bg-surface-subtle text-[12px] font-semibold uppercase tracking-[0.06em] text-ink-muted">
-                    <tr>
-                      <th className="border-b border-border px-3 py-2.5">{granularity === 'weekly' ? 'Week' : 'Day'}</th>
-                      <th className="border-b border-border px-3 py-2.5">Samples</th>
-                      <th className="border-b border-border px-3 py-2.5">Missions</th>
-                      <th className="border-b border-border px-3 py-2.5">Avg V</th>
-                      <th className="border-b border-border px-3 py-2.5">Avg A</th>
-                      <th className="border-b border-border px-3 py-2.5">Avg cm</th>
-                      <th className="border-b border-border px-3 py-2.5">Avg °C</th>
-                      <th className="border-b border-border px-3 py-2.5">Avg RTT ms</th>
-                      <th className="border-b border-border px-3 py-2.5">AI FPS / ms</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-border tabular-nums">
-                    {report.buckets.map((b) => (
-                      <tr key={b.bucket}>
-                        <td className="whitespace-nowrap px-3 py-2.5 font-semibold text-ink">{b.bucket}</td>
-                        <td className="px-3 py-2.5 text-ink">{b.sampleCount}</td>
-                        <td className="px-3 py-2.5 text-ink">{b.missionCount}</td>
-                        <td className="px-3 py-2.5 text-ink">{formatVal(b.avgVoltageV, ' V')}</td>
-                        <td className="px-3 py-2.5 text-ink">{formatVal(b.avgCurrentA, ' A')}</td>
-                        <td className="px-3 py-2.5 text-ink">{formatVal(b.avgUltrasonicCm, ' cm')}</td>
-                        <td className="px-3 py-2.5 text-ink">{formatVal(b.avgTempC, ' °C')}</td>
-                        <td className="px-3 py-2.5 text-ink">{formatVal(b.avgRttMs, ' ms')}</td>
-                        <td className="px-3 py-2.5 text-ink">
-                          {formatVal(b.avgAiFps)} / {formatVal(b.avgAiLatencyMs)}
-                        </td>
+              <>
+                <div className="space-y-3 md:hidden" aria-label="Summary bucket cards">
+                  {report.buckets.map((b) => (
+                    <article key={b.bucket} className="rounded-xl border border-border bg-surface-subtle p-3.5 space-y-2 text-[13px] tabular-nums">
+                      <div className="flex items-center justify-between gap-2">
+                        <p className="font-semibold text-ink">{b.bucket}</p>
+                        <span className="sx-badge-lavender px-2 py-0.5 text-[11px] font-semibold">
+                          {b.sampleCount} samples · {b.missionCount} missions
+                        </span>
+                      </div>
+                      <dl className="grid grid-cols-2 gap-x-3 gap-y-1.5 text-[12px]">
+                        <div><dt className="text-ink-muted">Avg V</dt><dd className="font-semibold text-ink">{formatVal(b.avgVoltageV, ' V')}</dd></div>
+                        <div><dt className="text-ink-muted">Avg A</dt><dd className="font-semibold text-ink">{formatVal(b.avgCurrentA, ' A')}</dd></div>
+                        <div><dt className="text-ink-muted">Avg Range</dt><dd className="font-semibold text-ink">{formatVal(b.avgUltrasonicCm, ' cm')}</dd></div>
+                        <div><dt className="text-ink-muted">Avg Temp</dt><dd className="font-semibold text-ink">{formatVal(b.avgTempC, ' °C')}</dd></div>
+                        <div><dt className="text-ink-muted">Avg RTT</dt><dd className="font-semibold text-ink">{formatVal(b.avgRttMs, ' ms')}</dd></div>
+                        <div><dt className="text-ink-muted">AI FPS / ms</dt><dd className="font-semibold text-ink">{formatVal(b.avgAiFps)} / {formatVal(b.avgAiLatencyMs)}</dd></div>
+                      </dl>
+                    </article>
+                  ))}
+                </div>
+                <div className="hidden overflow-x-auto rounded-xl border border-border md:block">
+                  <table className="w-full min-w-[780px] border-collapse text-left text-[13px]">
+                    <thead className="bg-surface-subtle text-[12px] font-semibold uppercase tracking-[0.06em] text-ink-muted">
+                      <tr>
+                        <th className="border-b border-border px-3 py-2.5">{granularity === 'weekly' ? 'Week' : 'Day'}</th>
+                        <th className="border-b border-border px-3 py-2.5">Samples</th>
+                        <th className="border-b border-border px-3 py-2.5">Missions</th>
+                        <th className="border-b border-border px-3 py-2.5">Avg V</th>
+                        <th className="border-b border-border px-3 py-2.5">Avg A</th>
+                        <th className="border-b border-border px-3 py-2.5">Avg cm</th>
+                        <th className="border-b border-border px-3 py-2.5">Avg °C</th>
+                        <th className="border-b border-border px-3 py-2.5">Avg RTT ms</th>
+                        <th className="border-b border-border px-3 py-2.5">AI FPS / ms</th>
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+                    </thead>
+                    <tbody className="divide-y divide-border tabular-nums">
+                      {report.buckets.map((b) => (
+                        <tr key={b.bucket}>
+                          <td className="whitespace-nowrap px-3 py-2.5 font-semibold text-ink">{b.bucket}</td>
+                          <td className="px-3 py-2.5 text-ink">{b.sampleCount}</td>
+                          <td className="px-3 py-2.5 text-ink">{b.missionCount}</td>
+                          <td className="px-3 py-2.5 text-ink">{formatVal(b.avgVoltageV, ' V')}</td>
+                          <td className="px-3 py-2.5 text-ink">{formatVal(b.avgCurrentA, ' A')}</td>
+                          <td className="px-3 py-2.5 text-ink">{formatVal(b.avgUltrasonicCm, ' cm')}</td>
+                          <td className="px-3 py-2.5 text-ink">{formatVal(b.avgTempC, ' °C')}</td>
+                          <td className="px-3 py-2.5 text-ink">{formatVal(b.avgRttMs, ' ms')}</td>
+                          <td className="px-3 py-2.5 text-ink">
+                            {formatVal(b.avgAiFps)} / {formatVal(b.avgAiLatencyMs)}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </>
             )}
           </section>
 
@@ -640,28 +662,43 @@ export function AnalyticsReportsPage({ page, headingRef }) {
               {report.missionReport.length === 0 ? (
                 <EmptyBox compact title="No missions in range" description="No stored missions match the current source and filters." />
               ) : (
-                <div className="overflow-x-auto rounded-xl border border-border">
-                  <table className="w-full border-collapse text-left text-[13px]">
-                    <thead className="bg-surface-subtle text-[12px] font-semibold uppercase tracking-[0.06em] text-ink-muted">
-                      <tr>
-                        <th className="border-b border-border px-3 py-2.5">Title</th>
-                        <th className="border-b border-border px-3 py-2.5">Status</th>
-                        <th className="border-b border-border px-3 py-2.5">Operator</th>
-                        <th className="border-b border-border px-3 py-2.5">Duration</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-border">
-                      {report.missionReport.map((m) => (
-                        <tr key={m.missionId}>
-                          <td className="px-3 py-2.5 font-semibold text-ink">{m.title}</td>
-                          <td className="px-3 py-2.5 capitalize text-ink-muted">{m.status}</td>
-                          <td className="px-3 py-2.5 text-ink-muted">{m.operator}</td>
-                          <td className="px-3 py-2.5 text-ink tabular-nums">{formatDuration(m.durationMs)}</td>
+                <>
+                  <div className="space-y-2.5 md:hidden" aria-label="Mission report cards">
+                    {report.missionReport.map((m) => (
+                      <article key={m.missionId} className="rounded-xl border border-border bg-surface-subtle p-3.5 text-[13px] space-y-1">
+                        <div className="flex items-start justify-between gap-2">
+                          <p className="font-semibold text-ink break-words">{m.title}</p>
+                          <span className="sx-badge-lavender shrink-0 px-2 py-0.5 text-[11px] font-semibold capitalize">{m.status}</span>
+                        </div>
+                        <p className="text-[12px] text-ink-muted tabular-nums">
+                          {m.operator} · {formatDuration(m.durationMs)}
+                        </p>
+                      </article>
+                    ))}
+                  </div>
+                  <div className="hidden overflow-x-auto rounded-xl border border-border md:block">
+                    <table className="w-full border-collapse text-left text-[13px]">
+                      <thead className="bg-surface-subtle text-[12px] font-semibold uppercase tracking-[0.06em] text-ink-muted">
+                        <tr>
+                          <th className="border-b border-border px-3 py-2.5">Title</th>
+                          <th className="border-b border-border px-3 py-2.5">Status</th>
+                          <th className="border-b border-border px-3 py-2.5">Operator</th>
+                          <th className="border-b border-border px-3 py-2.5">Duration</th>
                         </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
+                      </thead>
+                      <tbody className="divide-y divide-border">
+                        {report.missionReport.map((m) => (
+                          <tr key={m.missionId}>
+                            <td className="px-3 py-2.5 font-semibold text-ink">{m.title}</td>
+                            <td className="px-3 py-2.5 capitalize text-ink-muted">{m.status}</td>
+                            <td className="px-3 py-2.5 text-ink-muted">{m.operator}</td>
+                            <td className="px-3 py-2.5 text-ink tabular-nums">{formatDuration(m.durationMs)}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </>
               )}
             </section>
 
