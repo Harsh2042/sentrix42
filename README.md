@@ -22,7 +22,8 @@ Web control, telemetry, safety, and diagnostics console for the SENTRIX rover, b
   - [`docs/messages.md`](docs/messages.md) — Web app / server / rover message agreement (commands, telemetry, error codes, safety rules).
   - [`docs/parts-list.md`](docs/parts-list.md) — Rover hardware parts list.
   - [`docs/SENTRIX_Software_Project_Brief.pdf`](docs/SENTRIX_Software_Project_Brief.pdf) — Software project brief.
-  - [`docs/VERIFY_REPORT.md`](docs/VERIFY_REPORT.md) — Verification report for Phases 1–16.
+  - [`docs/VERIFY_REPORT.md`](docs/VERIFY_REPORT.md) — Verification report covering Phases 1–22, Settings, Security & Users, and About.
+  - [`docs/FINAL_TEST.md`](docs/FINAL_TEST.md) — Final acceptance test report against the brief PDF Section 8 checklist.
 
 *(The `firmware/` folder is intentionally omitted until the ESP32 firmware phase begins.)*
 
@@ -48,8 +49,8 @@ npm run setup-admin
 ```
 
 - Passwords are stored as `scrypt` hashes inside `server/data/users.json`.
-- Root privileges are decided strictly by the local `isRoot: true` flag — never by a fixed username and never writable through the website or API. To assign or transfer the single root Admin account locally without touching any password, run `cd server && npm run set-root`.
-- `server/data/` holds runtime state (`users.json`, `emergency-state.json`, `mode-history.json`, `settings.json`, `alerts.json`, `audit.jsonl`, and `sentrix-logs.sqlite`) and is excluded from Git via `.gitignore`.
+- Root privileges are decided strictly by the local `isRoot: true` flag — never by a fixed username and never writable through the website or API. To add additional accounts locally (hidden password entry), run `cd server && npm run add-user`. To assign or transfer the single root Admin account locally without touching any password, run `cd server && npm run set-root`.
+- `server/data/` holds runtime state (`users.json`, `emergency-state.json`, `mode-history.json`, `settings.json`, `alerts.json`, `audit.jsonl`, `sentrix-logs.sqlite` for logs/missions/analytics/devices, and `ai-snapshots/`) and is excluded from Git via `.gitignore`. Set `DATA_DIR=<path>` to isolate temporary test data.
 
 ## 3. Run the Application
 
@@ -79,7 +80,7 @@ npm --prefix web run dev
 npm --prefix pretend-camera start
 ```
 
-Set `CAMERA_URL=http://127.0.0.1:4002` when starting `server/` (or enter it in **Live Surveillance → Admin Camera Settings**). Camera address is never hardcoded in code. Video recording waits for the final camera choice.
+Set `CAMERA_URL=http://127.0.0.1:4002` when starting `server/` (PowerShell: `$env:CAMERA_URL="http://127.0.0.1:4002"; npm --prefix server start`; bash: `CAMERA_URL=http://127.0.0.1:4002 npm --prefix server start`), or enter it in **Live Surveillance → Admin Camera Settings**. Camera address is never hardcoded in code. Video recording waits for the final camera choice.
 
 Open `http://localhost:5173` in your browser and sign in with the Admin user you created. Vite proxies `/api` and `/ws/client` to `http://127.0.0.1:3001` so `HttpOnly; SameSite=Strict` session cookies work on the same origin.
 
@@ -89,9 +90,10 @@ The rover WebSocket endpoint is controlled by one environment setting on the ser
 
 ```env
 ROVER_URL=ws://<esp32-ip>:<port>/ws/rover
+ROVER_SIMULATED=false
 ```
 
-When using real hardware, set `VITE_SIMULATED=false` and leave `VITE_SIM_CONTROL_URL` blank in `web/.env.local`.
+When using real hardware, set `VITE_SIMULATED=false` in `web/.env.local`. (Fault controls are proxied through Admin-only server `/api/sim/*` endpoints and automatically disabled when `ROVER_SIMULATED=false`.)
 
 ## 4. Build the Frontend
 
@@ -110,9 +112,9 @@ npm test
 This runs four suites sequentially:
 
 1. `pretend-camera/test/camera.test.js` — valid baseline MJPEG frames, frame motion, snapshot, `freeze`, and `stop`/`start`.
-2. `pretend-rover/test/rover.test.js` — standby start, monitoring mode block, speed limit enforcement (limit `40` rejects `60`), `300 ms` motion lease auto-stop, and emergency stop latch/reset.
-3. `server/test/safety.test.js`, `server/test/camera.test.js`, `server/test/ai.test.js`, `server/test/missions.test.js`, `server/test/analytics.test.js`, `server/test/schema-contract.test.js` & `server/test/devices.test.js` — end-to-end safety check (RBAC/Viewer cannot drive, second driver refused, standby/monitoring/diagnostic blocks, 6-mode matrix, speed limit enforcement, `300 ms` stop, no command replay after reconnect, persistent emergency latch, alert bell unread count sync, password-free SQLite/CSV logs), camera proxy isolation (`401` logged out, Viewer toggle, `403` snapshot for Viewer, `stale > 2 s`, driving while streaming, camera crash isolation), AI isolation (`503` unconfigured, `AI_INGEST_TOKEN` rejected everywhere except `/api/ai/ingest`, forbidden control keys rejected, single-event dedupe, local snapshots, RBAC settings, neutral wording), Mission Sessions, Analytics & Reports, canonical `docs/messages.md` schema contract test, and Device Management (`Not confirmed` defaults, live simulated states, Admin CRUD, `403` for `Operator`/`Viewer`, manual firmware history with no upload).
-4. `web/test/smoke.test.js` — offline font/CDN check, `2000 ms` stale threshold, singleton WebSocket export, legacy `idle` → `Standby` display, no auto-replay of `control.move` on reconnect, stable modals/effects, Demo Mode guards, `AiIntelligencePage`, `MissionSessionsPage`, `AnalyticsReportsPage`, and `DeviceManagementPage` checks.
+2. `pretend-rover/test/rover.test.js` — standby start, monitoring mode block, speed limit enforcement (limit `40` rejects `60`), `250–500 ms` motion lease (`300 ms` default) auto-stop, telemetry cadences, `/sim/*` browser-origin refusal, and emergency stop latch/reset.
+3. `server/test/` (10 files: `safety.test.js`, `camera.test.js`, `ai.test.js`, `missions.test.js`, `analytics.test.js`, `schema-contract.test.js`, `devices.test.js`, `rbac-root.test.js`, `settings.test.js`, and `security-sessions.test.js`) — end-to-end safety (RBAC/Viewer cannot drive, single-tab driver lock, 6-mode matrix, speed limit, `300 ms` default stop, no command replay after reconnect, persistent E-stop latch, Admin-only `/api/sim/*`, `ROVER_SIMULATED=false` bypass, alert bell count sync, SQLite/CSV logs), camera proxy isolation, AI token isolation & offline safety, Mission Sessions, Analytics & Reports, canonical `docs/messages.md` schema contract, Device Management, flag-based `isRoot` vs teammate Admin RBAC, Settings (`250–500 ms` stop timeout, movement lock, backup/restore, safe restart preserving E-stop), and Security & Users (active sessions, root-only Admin sign-out, idle sign-out stopping rover, drive-hold protection, password-free access history).
+4. `web/test/smoke.test.js` — offline font/CDN check, `2000 ms` stale floor & 3-missed-update cadence rules, missing `updated_at_ms` handling, singleton WebSocket export, legacy `idle` → `Standby` display, no auto-replay of `control.move` on reconnect, stable modals/effects, `pointerdown` E-stop/Stop, mobile safety rules, Demo Mode guards, and checks for `AiIntelligencePage`, `MissionSessionsPage`, `AnalyticsReportsPage`, `DeviceManagementPage`, `MapNavigationPage`, `SettingsPage`, `SecurityPage`, and `AboutPage`.
 
 ## 6. Run AI Object Detection (Optional — Phase 18)
 
