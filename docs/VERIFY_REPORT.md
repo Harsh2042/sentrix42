@@ -367,7 +367,7 @@
 | --- | --- | --- |
 | Single source of truth (`settings.json` + `SettingsContext`): reuses `battery`, `motors`, `logs`, `camera`, `ai` without duplicate copies; `cameraUrl` redacted for non-Admin | PASS | `server/test/settings.test.js` (`GET /api/settings` reflects `/api/settings/motors` & `/api/settings/battery`; `allOp.camera.cameraUrl === null`). |
 | Admin-only edits (`403` for `Operator` & `Viewer` on all settings writes, `/api/settings/motors`, backup, restore, and `/api/system/restart`); `401` unauthenticated | PASS | `server/test/settings.test.js` + tightened `server/test/safety.test.js` (`opSetRes.status === 403`) + Edge `verify-settings-edge.mjs` (`SETTINGS-OPERATOR-READONLY`: `readOnly=true, hasSaveBtn=false, allInputsDisabled=true`). |
-| Strict validation: `stopTimeoutMs` integer `100–500 ms`, `joystickSensitivity` `25–150%`, `robotName`, date/time format, sensor limits/units (`m`/`cm`, `C`/`F`) | PASS | `server/test/settings.test.js` (`99`, `501`, `300.5`, `'fast'` rejected `400`; `100`/`500` accepted) + `web/test/smoke.test.js` (`22/22 PASS`). |
+| Strict validation: `stopTimeoutMs` integer `250–500 ms` (raised from `100` in `630fea9`), `joystickSensitivity` `25–150%`, `robotName`, date/time format, sensor limits/units (`m`/`cm`, `C`/`F`) | PASS | `server/test/settings.test.js` (`99`, `100`, `200`, `249`, `501`, `300.5`, `'fast'` rejected `400`; `250`/`500` accepted; WS `lease_ms: 249` rejected `INVALID_LEASE`) + `pretend-rover/test/rover.test.js` (`249` rejected) + `web/test/smoke.test.js` (`23/23 PASS`). |
 | Movement lock rejects `control.move` with `MOVEMENT_LOCKED` on server and disables drive UI without triggering Emergency Stop | PASS | `server/test/settings.test.js` (`lockedMove.payload.error_code === 'MOVEMENT_LOCKED'`) + Edge `verify-settings-edge.mjs` (`SETTINGS-MOVEMENT-LOCK-UI`: `disabled=true, text=true`). |
 | Safe restart refused while moving (`409`) and **never clears Emergency Stop** (`estopLatched: true`, `ESTOP_ACTIVE` after restart) | PASS | `server/test/settings.test.js` (`movingRestart === 409`, `estopRestartData.estopLatched === true`, `blockedAfterRestart === 'ESTOP_ACTIVE'`) + `pretend-rover/src/index.js` + `demoRuntime.js`. |
 | Settings backup JSON excludes secrets/passwords/tokens; restore validates atomically and rejects forbidden secret keys | PASS | `server/test/settings.test.js` (`password` rejected `400`; partial bad restore leaves saved `robotName` unchanged; valid restore succeeds). |
@@ -378,14 +378,30 @@
 
 ---
 
+## Security & Users (Brief Page 14 / Page 17)
+
+| Check | Result | Proof |
+| --- | --- | --- |
+| Idle sign-out releases control and stops rover; background `system.ping` does not extend idle session | PASS | `server/test/security-sessions.test.js` (`opWs2.closedCode === 4401`, `/api/auth/me === 401`, `leftDutyPct === 0`). |
+| Active drive-control hold (`control.move`) is never signed out mid-hold past idle timeout | PASS | `server/test/security-sessions.test.js` (held `2400 ms` past `1800 ms` idle timeout → `leftDutyPct === 30`, WS stayed open, expired only after release). |
+| Admin sees active sessions (`user`, `browser`, `lastActivityAt`, control status) with no tokens/hashes leaked, and can sign one out (releases control & stops rover) | PASS | `server/test/security-sessions.test.js` (`Edge on Windows`, `Chrome on Android`, zero `tokenHash`/`passwordHash`, `opWs.closedCode === 4401`, `owner === null`, `leftDutyPct === 0`) + Edge `verify-security-edge.mjs` (`SEC-ACTIVE-SESSIONS-VISIBLE`, `SEC-REVOKE-SESSION-MODAL`). |
+| Only root (`harsh`) can sign out another `Admin` session (`403` for teammate Admins) | PASS | `server/test/security-sessions.test.js` (teammate `DELETE` on root & other Admin → `403`; root `DELETE` on teammate Admin → `200`). |
+| Access history records logins, failed logins, sign-outs, account changes, and settings changes with zero passwords (and sanitizer in `audit.js`) | PASS | `server/test/security-sessions.test.js` (`login_success`, `login_failed`, `user_created`, `general_settings_updated`, `session_revoked`, `session_expired`, `rejected_action`; 0 leaked passwords) + Edge `verify-security-edge.mjs` (`SEC-ACCESS-FILTER-SETTINGS`). |
+| Local HTTP unencrypted notice shown in Security & Users UI and docs (`README.md`, `11-authentication-authorization.md`, `13-security-specification.md`) | PASS | Edge `verify-security-edge.mjs` (`SEC-HTTP-UNENCRYPTED-NOTICE`) + doc updates. |
+| `360×740` mobile layout (`sw=360, cw=360`, buttons `>= 44 px`, inputs `>= 16 px`, zero console errors) + regression drive/stop/multi-touch suite | PASS | `verify-security-edge.mjs` (`6/6 PASS`: `SEC-MOBILE-360`, `SEC-NO-CONSOLE-ERRORS`); `estop-verify.mjs` **6/6 PASS**; `multitouch-verify.mjs` **6/6 PASS**; `drive-diag.mjs` solo **9/9 PASS**. |
+| All 51 automated tests (`pretend-camera` `2/2`, `pretend-rover` `3/3`, `server` `15/15`, `web` `23/23`, `ai/test_ai.py` `8/8`) + default & Demo Mode Vite builds | PASS | `task-4230` + `pytest` + `task-4234`. |
+| Local HTTPS/WSS encrypted transport on physical shared Wi-Fi | NOT TESTED | Local runs use unencrypted HTTP/WS (`COOKIE_SECURE=false`); HTTPS/WSS deployment is `TBD`. |
+
+---
+
 ## Summary Totals
 
-Totals are counted strictly from every table row in **First Check**, **Phases 1–22**, **Telemetry Cadence**, **Design System Rollout**, **Mobile UI/UX, Performance & Vercel Optimization**, and **Settings Page** (verified programmatically via regex; excludes *Required Documents*):
+Totals are counted strictly from every table row in **First Check**, **Phases 1–22**, **Telemetry Cadence**, **Design System Rollout**, **Mobile UI/UX, Performance & Vercel Optimization**, **Settings Page**, and **Security & Users** (verified programmatically via regex; excludes *Required Documents*):
 
-- **PASS:** 103
+- **PASS:** 111
 - **FAIL:** 3 *(0 safety/code bugs: historical pre-Git history + superseded `PROTOCOL.md`/`PARTS.md` names)*
-- **NOT TESTED:** 63 *(17 real-hardware checks + 1 physical phone touch check + 45 UI sub-items/earlier checks not re-run)*
-- **Total checks:** 169
+- **NOT TESTED:** 64 *(17 real-hardware checks + 1 physical phone touch check + 1 HTTPS/WSS transport check + 45 UI sub-items/earlier checks not re-run)*
+- **Total checks:** 178
 
 ### Remaining 3 FAIL Rows
 

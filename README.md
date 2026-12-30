@@ -3,6 +3,8 @@
 Web control, telemetry, safety, and diagnostics console for the SENTRIX rover, built with React/Vite/Tailwind (`web/`), a Node.js backend (`server/`), and a local simulator (`pretend-rover/`).
 
 > **Simulation notice:** No physical rover hardware is connected yet. Readings from `pretend-rover/` are explicitly marked **Simulated** throughout the interface.
+>
+> **Security notice:** Local HTTP/WebSocket traffic (`http://localhost:5173` / `http://127.0.0.1:3001`) is **not encrypted**. Do not expose the local server directly to the public internet or untrusted shared Wi-Fi without HTTPS/WSS (`COOKIE_SECURE=true`).
 
 ## Prerequisites
 

@@ -17,6 +17,30 @@ import { EmptyBox, ErrorBox, LoadingBox, UnavailableBox } from '../components/St
 const ALL_ROLES = ['Viewer', 'Operator', 'Admin'];
 const TEAMMATE_ROLES = ['Viewer', 'Operator'];
 
+const AUDIT_FILTERS = [
+  { id: 'all', label: 'All' },
+  { id: 'auth', label: 'Logins & Sign-outs' },
+  { id: 'failed', label: 'Failed & Rejected' },
+  { id: 'accounts', label: 'Accounts' },
+  { id: 'settings', label: 'Settings' },
+];
+
+function classifyAuditEvent(ev = '') {
+  if (ev === 'login_failed' || ev === 'rejected_action' || ev === 'password_change_failed') return 'failed';
+  if (ev === 'login_success' || ev === 'logout' || ev === 'session_expired' || ev === 'session_revoked' || ev === 'control_auto_released') return 'auth';
+  if (ev.startsWith('user_') || ev === 'admin_setup' || ev.startsWith('password_')) return 'accounts';
+  if (ev.includes('settings') || ev.includes('limits') || ev === 'safe_restart' || ev === 'log_retention_updated') return 'settings';
+  return 'other';
+}
+
+function canRevokeSession(actor, ses) {
+  if (!actor || actor.role !== 'Admin') return false;
+  if (ses.isCurrent) return false;
+  if (ses.isRoot) return false;
+  if (ses.role === 'Admin' && !actor.isRoot) return false;
+  return true;
+}
+
 function formatLocalTime(epochMs) {
   if (epochMs == null) return 'Unknown';
   return new Date(epochMs).toLocaleTimeString([], {
@@ -182,6 +206,57 @@ function ConfirmDeleteUserModal({ target, busy, onCancel, onConfirm }) {
   );
 }
 
+function ConfirmRevokeSessionModal({ target, busy, onCancel, onConfirm }) {
+  useEffect(() => {
+    if (!target) return undefined;
+    const onKey = (e) => {
+      if (e.key === 'Escape' && !busy) onCancel();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [target, busy]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  if (!target) return null;
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-ink/60 p-4"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="revoke-session-title"
+    >
+      <div className="sx-card w-full max-w-md space-y-4 p-6 shadow-lg">
+        <h3 id="revoke-session-title" className="font-display text-[20px] font-bold text-ink">
+          Sign out session?
+        </h3>
+        <p className="text-[14px] text-ink-muted">
+          Sign out <strong className="text-ink">{target.username}</strong> ({target.role}) on{' '}
+          <strong className="text-ink">{target.browser}</strong>? If they hold control, control will be released and the rover stopped.
+        </p>
+        <div className="flex flex-wrap justify-end gap-2">
+          <button
+            type="button"
+            disabled={busy}
+            onClick={onCancel}
+            className="sx-btn-secondary sx-btn-compact min-h-11 px-5 text-[14px]"
+          >
+            Cancel
+          </button>
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => onConfirm(target.sessionId)}
+            className="inline-flex min-h-11 items-center gap-2 rounded-full bg-danger-solid px-5 py-2 text-[14px] font-semibold text-on-solid hover:bg-danger-solid-hover cursor-pointer disabled:opacity-50"
+          >
+            <LogOut className="h-4 w-4" aria-hidden="true" />
+            {busy ? 'Signing out...' : 'Sign out session'}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export function SecurityPage({ page, headingRef, onOpenChangePassword }) {
   const Icon = page.icon;
   const { user, logout, refreshSession } = useAuth();
@@ -193,9 +268,16 @@ export function SecurityPage({ page, headingRef, onOpenChangePassword }) {
   const [usersState, setUsersState] = useState('idle');
   const [usersError, setUsersError] = useState(null);
 
+  const [sessions, setSessions] = useState([]);
+  const [sessionsState, setSessionsState] = useState('idle');
+  const [sessionsError, setSessionsError] = useState(null);
+  const [revokeTarget, setRevokeTarget] = useState(null);
+
   const [auditEntries, setAuditEntries] = useState([]);
   const [auditState, setAuditState] = useState('idle');
   const [auditError, setAuditError] = useState(null);
+  const [auditFilter, setAuditFilter] = useState('all');
+  const [auditQuery, setAuditQuery] = useState('');
 
   const [newUsername, setNewUsername] = useState('');
   const [newPassword, setNewPassword] = useState('');
@@ -214,17 +296,20 @@ export function SecurityPage({ page, headingRef, onOpenChangePassword }) {
 
   const loadAdminData = useCallback(async () => {
     setUsersState('loading');
+    setSessionsState('loading');
     setAuditState('loading');
     setUsersError(null);
+    setSessionsError(null);
     setAuditError(null);
 
     try {
-      const [uRes, aRes] = await Promise.all([
+      const [uRes, sRes, aRes] = await Promise.all([
         fetch('/api/users', { credentials: 'same-origin' }),
-        fetch('/api/audit?limit=50', { credentials: 'same-origin' }),
+        fetch('/api/sessions', { credentials: 'same-origin' }),
+        fetch('/api/audit?limit=150', { credentials: 'same-origin' }),
       ]);
 
-      if (uRes.status === 401 || aRes.status === 401) {
+      if (uRes.status === 401 || sRes.status === 401 || aRes.status === 401) {
         await refreshSession();
         return;
       }
@@ -240,6 +325,17 @@ export function SecurityPage({ page, headingRef, onOpenChangePassword }) {
         setUsersError(`HTTP ${uRes.status}`);
       }
 
+      if (sRes.status === 403) {
+        setSessionsState('forbidden');
+      } else if (sRes.ok) {
+        const sData = await sRes.json();
+        setSessions(sData.sessions || []);
+        setSessionsState('ready');
+      } else {
+        setSessionsState('error');
+        setSessionsError(`HTTP ${sRes.status}`);
+      }
+
       if (aRes.status === 403) {
         setAuditState('forbidden');
       } else if (aRes.ok) {
@@ -252,8 +348,10 @@ export function SecurityPage({ page, headingRef, onOpenChangePassword }) {
       }
     } catch {
       setUsersState('error');
+      setSessionsState('error');
       setAuditState('error');
       setUsersError('Server unreachable.');
+      setSessionsError('Server unreachable.');
       setAuditError('Server unreachable.');
     }
   }, [refreshSession]);
@@ -263,6 +361,7 @@ export function SecurityPage({ page, headingRef, onOpenChangePassword }) {
       loadAdminData();
     } else {
       setUsersState('forbidden');
+      setSessionsState('forbidden');
       setAuditState('forbidden');
     }
   }, [isAdmin, loadAdminData]);
@@ -398,6 +497,36 @@ export function SecurityPage({ page, headingRef, onOpenChangePassword }) {
     }
   }
 
+  async function handleRevokeSession(sessionId) {
+    setActionMsg(null);
+    setActionErr(null);
+    setActionBusy(true);
+    try {
+      const res = await fetch(`/api/sessions/${encodeURIComponent(sessionId)}`, {
+        method: 'DELETE',
+        credentials: 'same-origin',
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.status === 401) {
+        await refreshSession();
+        return;
+      }
+      if (!res.ok) {
+        setActionErr(data.error || `HTTP ${res.status}`);
+        setRevokeTarget(null);
+        return;
+      }
+      setRevokeTarget(null);
+      setActionMsg(`Signed out "${data.revoked?.username || sessionId}" and released any held control.`);
+      loadAdminData();
+    } catch {
+      setActionErr('Server unreachable.');
+      setRevokeTarget(null);
+    } finally {
+      setActionBusy(false);
+    }
+  }
+
   async function testAdminEndpoint() {
     setRoleTestResult(null);
     try {
@@ -435,11 +564,23 @@ export function SecurityPage({ page, headingRef, onOpenChangePassword }) {
         </div>
       </div>
 
+      <div
+        role="note"
+        className="rounded-2xl border border-stale-border bg-stale-bg px-4 py-3 text-[13px] text-stale-ink"
+      >
+        <strong>Local HTTP is not encrypted.</strong> Keep local runs on <code className="rounded bg-surface px-1 py-0.5 text-[12px] font-semibold text-ink">127.0.0.1</code> or a trusted private demo network. Use HTTPS/WSS before running over shared Wi-Fi or the internet.
+      </div>
+
       {/* Active Session Card */}
       <section aria-labelledby="session-heading" className="sx-card-purple p-6 space-y-4">
-        <h2 id="session-heading" className="font-display text-[22px] font-bold text-ink">
-          Your Active Session
-        </h2>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 id="session-heading" className="font-display text-[22px] font-bold text-ink">
+            Your Active Session
+          </h2>
+          <span className="text-[12px] text-ink-muted">
+            Idle sign-out releases control and stops the rover. Active drive holds are protected.
+          </span>
+        </div>
         <dl className="grid grid-cols-1 gap-3 text-[14px] sm:grid-cols-2 lg:grid-cols-4">
           <div className="rounded-xl border border-border bg-surface p-3.5">
             <dt className="sx-section-label">Username</dt>
@@ -808,95 +949,275 @@ export function SecurityPage({ page, headingRef, onOpenChangePassword }) {
         )}
       </section>
 
-      {/* Admin: Audit Log */}
-      <section aria-labelledby="audit-heading" className="space-y-3">
-        <h2 id="audit-heading" className="font-display text-[22px] font-bold text-ink">
-          Security Audit Log (Failed Logins & Rejected Actions)
-        </h2>
+      {/* Admin: Active Sessions */}
+      <section aria-labelledby="active-sessions-heading" className="space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 id="active-sessions-heading" className="font-display text-[22px] font-bold text-ink">
+            Active Sessions (Admin only)
+          </h2>
+          {isAdmin && (
+            <button
+              type="button"
+              onClick={loadAdminData}
+              className="sx-btn-secondary sx-btn-compact min-h-11 gap-1.5 px-4 text-[13px]"
+            >
+              <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+              Refresh
+            </button>
+          )}
+        </div>
 
-        {auditState === 'forbidden' && (
+        {sessionsState === 'forbidden' && (
           <UnavailableBox
             compact
             title="Admin role required"
-            description="Only Admin accounts can read the security audit log."
+            description="Only Admin accounts can inspect active browser sessions."
           />
         )}
-        {auditState === 'loading' && <LoadingBox compact title="Loading audit log" />}
-        {auditState === 'error' && (
-          <ErrorBox compact title="Could not load audit log" description={auditError || 'Unknown error'} />
+        {sessionsState === 'loading' && <LoadingBox compact title="Loading active sessions" />}
+        {sessionsState === 'error' && (
+          <ErrorBox compact title="Could not load sessions" description={sessionsError || 'Unknown error'} />
         )}
-        {auditState === 'ready' && auditEntries.length === 0 && (
-          <EmptyBox compact title="No audit events yet" description="Events will appear here as logins and requests occur." />
+        {sessionsState === 'ready' && sessions.length === 0 && (
+          <EmptyBox compact title="No active sessions" description="Signed-in sessions appear here." />
         )}
-        {auditState === 'ready' && auditEntries.length > 0 && (
-          <div className="sx-card p-5">
-            <div className="space-y-2.5 md:hidden" aria-label="Security audit cards">
-              {auditEntries.map((entry, idx) => (
-                <article key={`${entry.epochMs}-${idx}`} className="rounded-xl border border-border bg-surface-subtle p-3.5 text-[13px] space-y-1">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span
-                      className={`inline-flex rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
-                        entry.event === 'login_failed' || entry.event === 'rejected_action' || entry.event === 'password_change_failed'
-                          ? 'border border-danger-solid bg-error-bg text-danger-ink-strong'
-                          : entry.event === 'session_expired'
-                            ? 'sx-badge-stale'
-                            : 'sx-badge-lavender'
-                      }`}
-                    >
-                      {entry.event}
-                    </span>
-                    <span className="text-[12px] text-ink-muted tabular-nums">{formatLocalDateTime(entry.epochMs)}</span>
-                  </div>
-                  <p className="text-[12px] text-ink">
-                    {entry.username ?? '—'} ({entry.role ?? '—'}) · {entry.channel}
-                    {entry.action ? ` · ${entry.action}` : ''}
-                  </p>
-                  {entry.reason && <p className="text-[12px] text-ink-muted break-words">{entry.reason}</p>}
-                </article>
-              ))}
+        {sessionsState === 'ready' && sessions.length > 0 && (
+          <div className="sx-card p-5 space-y-3">
+            <p className="text-[12px] text-ink-muted">
+              Only root (harsh) can sign out another Admin session. Signing out a controlling session releases control and stops the rover.
+            </p>
+            <div className="space-y-2.5 md:hidden" aria-label="Active session cards">
+              {sessions.map((s) => {
+                const revokable = canRevokeSession(user, s);
+                return (
+                  <article key={s.sessionId} className="rounded-xl border border-border bg-surface-subtle p-3.5 text-[13px] space-y-2">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="font-semibold text-ink">
+                        {s.username} ({s.role})
+                        {s.isCurrent ? ' · You' : ''}
+                      </span>
+                      <span className={s.holdingDrive ? 'sx-badge-stale px-2 py-0.5 text-[11px] font-semibold' : s.holdingControl ? 'sx-badge-live px-2 py-0.5 text-[11px] font-semibold' : 'sx-badge-lavender px-2 py-0.5 text-[11px] font-semibold'}>
+                        {s.holdingDrive ? 'Holding drive' : s.holdingControl ? 'Holding control' : 'Active'}
+                      </span>
+                    </div>
+                    <p className="text-[12px] text-ink">{s.browser}</p>
+                    <p className="text-[12px] text-ink-muted tabular-nums">
+                      Last activity: {formatLocalDateTime(s.lastActivityAt)}
+                    </p>
+                    {revokable ? (
+                      <button
+                        type="button"
+                        disabled={actionBusy}
+                        onClick={() => setRevokeTarget(s)}
+                        className="inline-flex min-h-11 items-center gap-1.5 rounded-full border border-danger-solid bg-error-bg px-4 py-2 text-[12px] font-semibold text-danger-ink-strong cursor-pointer"
+                      >
+                        <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
+                        Sign out
+                      </button>
+                    ) : (
+                      <p className="text-[12px] text-ink-muted">
+                        {s.isCurrent ? 'Current session' : s.isRoot ? 'Protected root' : 'Protected Admin'}
+                      </p>
+                    )}
+                  </article>
+                );
+              })}
             </div>
             <div className="hidden overflow-x-auto md:block">
-              <table className="w-full min-w-[680px] border-collapse text-left text-[13px]">
+              <table className="w-full min-w-[640px] border-collapse text-left text-[13px]">
                 <thead>
                   <tr className="border-b border-border text-[12px] uppercase tracking-[0.06em] text-ink-muted">
-                    <th className="py-2.5 pr-3 font-semibold">Time</th>
-                    <th className="py-2.5 pr-3 font-semibold">Event</th>
                     <th className="py-2.5 pr-3 font-semibold">User</th>
-                    <th className="py-2.5 pr-3 font-semibold">Role</th>
-                    <th className="py-2.5 pr-3 font-semibold">Channel</th>
-                    <th className="py-2.5 pr-3 font-semibold">Action</th>
-                    <th className="py-2.5 font-semibold">Reason</th>
+                    <th className="py-2.5 pr-3 font-semibold">Browser</th>
+                    <th className="py-2.5 pr-3 font-semibold">Last Activity</th>
+                    <th className="py-2.5 pr-3 font-semibold">Control</th>
+                    <th className="py-2.5 font-semibold">Action</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border">
-                  {auditEntries.map((entry, idx) => (
-                    <tr key={`${entry.epochMs}-${idx}`}>
-                      <td className="py-2.5 pr-3 text-ink-muted tabular-nums whitespace-nowrap">{formatLocalDateTime(entry.epochMs)}</td>
-                      <td className="py-2.5 pr-3">
-                        <span
-                          className={`inline-flex rounded-full px-2.5 py-0.5 text-[12px] font-semibold ${
-                            entry.event === 'login_failed' || entry.event === 'rejected_action' || entry.event === 'password_change_failed'
-                              ? 'border border-danger-solid bg-error-bg text-danger-ink-strong'
-                              : entry.event === 'session_expired'
-                                ? 'sx-badge-stale'
-                                : 'sx-badge-lavender'
-                          }`}
-                        >
-                          {entry.event}
-                        </span>
-                      </td>
-                      <td className="py-2.5 pr-3 text-ink">{entry.username ?? '—'}</td>
-                      <td className="py-2.5 pr-3 text-ink">{entry.role ?? '—'}</td>
-                      <td className="py-2.5 pr-3 text-ink-muted">{entry.channel}</td>
-                      <td className="py-2.5 pr-3 text-ink">{entry.action ?? '—'}</td>
-                      <td className="py-2.5 text-ink-muted">{entry.reason ?? '—'}</td>
-                    </tr>
-                  ))}
+                  {sessions.map((s) => {
+                    const revokable = canRevokeSession(user, s);
+                    return (
+                      <tr key={s.sessionId}>
+                        <td className="py-2.5 pr-3 font-semibold text-ink">
+                          <span className="inline-flex flex-wrap items-center gap-1.5">
+                            <span>{s.username}</span>
+                            <span className="sx-badge-lavender px-2 py-0.5 text-[11px] font-semibold">{s.role}</span>
+                            {s.isRoot && <span className="sx-badge-live px-2 py-0.5 text-[11px] font-semibold">Root</span>}
+                            {s.isCurrent && <span className="text-[11px] text-ink-muted">(You)</span>}
+                          </span>
+                        </td>
+                        <td className="py-2.5 pr-3 text-ink">{s.browser}</td>
+                        <td className="py-2.5 pr-3 text-ink-muted tabular-nums whitespace-nowrap">{formatLocalDateTime(s.lastActivityAt)}</td>
+                        <td className="py-2.5 pr-3">
+                          <span className={s.holdingDrive ? 'sx-badge-stale px-2 py-0.5 text-[11px] font-semibold' : s.holdingControl ? 'sx-badge-live px-2 py-0.5 text-[11px] font-semibold' : 'text-ink-muted'}>
+                            {s.holdingDrive ? 'Holding drive' : s.holdingControl ? 'Holding control' : 'Watching'}
+                          </span>
+                        </td>
+                        <td className="py-2.5">
+                          {revokable ? (
+                            <button
+                              type="button"
+                              disabled={actionBusy}
+                              onClick={() => setRevokeTarget(s)}
+                              className="inline-flex min-h-8 items-center gap-1 rounded-full border border-danger-solid bg-error-bg px-3 py-1 text-[12px] font-semibold text-danger-ink-strong cursor-pointer"
+                            >
+                              <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
+                              Sign out
+                            </button>
+                          ) : (
+                            <span className="text-[12px] text-ink-muted">
+                              {s.isCurrent ? 'Current session' : s.isRoot ? 'Protected root' : 'Protected Admin'}
+                            </span>
+                          )}
+                        </td>
+                      </tr>
+                    );
+                  })}
                 </tbody>
               </table>
             </div>
           </div>
         )}
+      </section>
+
+      {/* Admin: Access History */}
+      <section aria-labelledby="audit-heading" className="space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 id="audit-heading" className="font-display text-[22px] font-bold text-ink">
+              Access History
+            </h2>
+            <p className="text-[13px] text-ink-muted">
+              Logins, failed logins, sign-outs, account changes, and settings changes. No passwords or tokens are ever stored or shown.
+            </p>
+          </div>
+        </div>
+
+        {auditState === 'forbidden' && (
+          <UnavailableBox
+            compact
+            title="Admin role required"
+            description="Only Admin accounts can read access history."
+          />
+        )}
+        {auditState === 'loading' && <LoadingBox compact title="Loading access history" />}
+        {auditState === 'error' && (
+          <ErrorBox compact title="Could not load access history" description={auditError || 'Unknown error'} />
+        )}
+        {auditState === 'ready' && (() => {
+          const q = auditQuery.trim().toLowerCase();
+          const filtered = auditEntries.filter((entry) => {
+            if (auditFilter !== 'all' && classifyAuditEvent(entry.event) !== auditFilter) return false;
+            if (!q) return true;
+            return `${entry.event || ''} ${entry.username || ''} ${entry.role || ''} ${entry.action || ''} ${entry.reason || ''}`
+              .toLowerCase()
+              .includes(q);
+          });
+          return (
+            <div className="sx-card p-5 space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="flex flex-wrap gap-1.5" role="group" aria-label="Filter access history">
+                  {AUDIT_FILTERS.map((f) => (
+                    <button
+                      key={f.id}
+                      type="button"
+                      aria-pressed={auditFilter === f.id}
+                      onClick={() => setAuditFilter(f.id)}
+                      className={`min-h-11 rounded-full px-3.5 py-1.5 text-[12px] font-semibold cursor-pointer ${
+                        auditFilter === f.id
+                          ? 'bg-accent text-on-solid'
+                          : 'border border-border bg-canvas text-ink hover:bg-soft-purple/50'
+                      }`}
+                    >
+                      {f.label}
+                    </button>
+                  ))}
+                </div>
+                <input
+                  type="search"
+                  aria-label="Search access history"
+                  placeholder="Search user, event, or action..."
+                  value={auditQuery}
+                  onChange={(e) => setAuditQuery(e.target.value)}
+                  className="min-h-11 w-full rounded-[12px] border border-border-strong bg-surface px-3 py-2 text-[16px] text-ink sm:w-64 sm:text-[14px]"
+                />
+              </div>
+
+              {filtered.length === 0 ? (
+                <EmptyBox compact title="No matching events" description="Adjust the filter or search text to see access history." />
+              ) : (
+                <>
+                  <div className="space-y-2.5 md:hidden" aria-label="Access history cards">
+                    {filtered.map((entry, idx) => (
+                      <article key={`${entry.epochMs}-${idx}`} className="rounded-xl border border-border bg-surface-subtle p-3.5 text-[13px] space-y-1">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <span
+                            className={`inline-flex rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
+                              entry.event === 'login_failed' || entry.event === 'rejected_action' || entry.event === 'password_change_failed'
+                                ? 'border border-danger-solid bg-error-bg text-danger-ink-strong'
+                                : entry.event === 'session_expired' || entry.event === 'session_revoked'
+                                  ? 'sx-badge-stale'
+                                  : 'sx-badge-lavender'
+                            }`}
+                          >
+                            {entry.event}
+                          </span>
+                          <span className="text-[12px] text-ink-muted tabular-nums">{formatLocalDateTime(entry.epochMs)}</span>
+                        </div>
+                        <p className="text-[12px] text-ink">
+                          {entry.username ?? '—'} ({entry.role ?? '—'}) · {entry.channel}
+                          {entry.action ? ` · ${entry.action}` : ''}
+                        </p>
+                        {entry.reason && <p className="text-[12px] text-ink-muted break-words">{entry.reason}</p>}
+                      </article>
+                    ))}
+                  </div>
+                  <div className="hidden overflow-x-auto md:block">
+                    <table className="w-full min-w-[680px] border-collapse text-left text-[13px]">
+                      <thead>
+                        <tr className="border-b border-border text-[12px] uppercase tracking-[0.06em] text-ink-muted">
+                          <th className="py-2.5 pr-3 font-semibold">Time</th>
+                          <th className="py-2.5 pr-3 font-semibold">Event</th>
+                          <th className="py-2.5 pr-3 font-semibold">User</th>
+                          <th className="py-2.5 pr-3 font-semibold">Role</th>
+                          <th className="py-2.5 pr-3 font-semibold">Channel</th>
+                          <th className="py-2.5 pr-3 font-semibold">Action</th>
+                          <th className="py-2.5 font-semibold">Reason</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-border">
+                        {filtered.map((entry, idx) => (
+                          <tr key={`${entry.epochMs}-${idx}`}>
+                            <td className="py-2.5 pr-3 text-ink-muted tabular-nums whitespace-nowrap">{formatLocalDateTime(entry.epochMs)}</td>
+                            <td className="py-2.5 pr-3">
+                              <span
+                                className={`inline-flex rounded-full px-2.5 py-0.5 text-[12px] font-semibold ${
+                                  entry.event === 'login_failed' || entry.event === 'rejected_action' || entry.event === 'password_change_failed'
+                                    ? 'border border-danger-solid bg-error-bg text-danger-ink-strong'
+                                    : entry.event === 'session_expired' || entry.event === 'session_revoked'
+                                      ? 'sx-badge-stale'
+                                      : 'sx-badge-lavender'
+                                }`}
+                              >
+                                {entry.event}
+                              </span>
+                            </td>
+                            <td className="py-2.5 pr-3 text-ink">{entry.username ?? '—'}</td>
+                            <td className="py-2.5 pr-3 text-ink">{entry.role ?? '—'}</td>
+                            <td className="py-2.5 pr-3 text-ink-muted">{entry.channel}</td>
+                            <td className="py-2.5 pr-3 text-ink">{entry.action ?? '—'}</td>
+                            <td className="py-2.5 text-ink-muted">{entry.reason ?? '—'}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </>
+              )}
+            </div>
+          );
+        })()}
       </section>
 
       <ResetUserPasswordModal
@@ -910,6 +1231,12 @@ export function SecurityPage({ page, headingRef, onOpenChangePassword }) {
         busy={actionBusy}
         onCancel={() => setDeleteTarget(null)}
         onConfirm={handleDeleteUser}
+      />
+      <ConfirmRevokeSessionModal
+        target={revokeTarget}
+        busy={actionBusy}
+        onCancel={() => setRevokeTarget(null)}
+        onConfirm={handleRevokeSession}
       />
     </div>
   );

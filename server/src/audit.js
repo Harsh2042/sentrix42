@@ -16,6 +16,13 @@ export function setAuditMirror(fn) {
   auditMirror = typeof fn === 'function' ? fn : null;
 }
 
+const SENSITIVE_TEXT_RE = /(password|passwd|pwd|secret|token|api[_-]?key|wifi[_-]?psk|authorization|cookie|bearer)\s*[:=]\s*[^\s,;]+/gi;
+
+function sanitizeAuditText(val) {
+  if (val === null || val === undefined) return null;
+  return String(val).replace(SENSITIVE_TEXT_RE, '$1=[redacted]').slice(0, 240);
+}
+
 /**
  * Append-only structured security audit log.
  * Callers MUST NEVER pass passwords, raw session tokens, or secrets.
@@ -32,13 +39,13 @@ export function recordAudit({
   const entry = {
     timestamp: new Date().toISOString(),
     epochMs: Date.now(),
-    event,
-    username,
-    role,
-    channel,
-    action,
-    reason,
-    ip,
+    event: sanitizeAuditText(event),
+    username: sanitizeAuditText(username),
+    role: sanitizeAuditText(role),
+    channel: sanitizeAuditText(channel) || 'http',
+    action: sanitizeAuditText(action),
+    reason: sanitizeAuditText(reason),
+    ip: sanitizeAuditText(ip),
   };
 
   try {

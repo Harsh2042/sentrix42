@@ -468,6 +468,36 @@ export function installDemoRuntime() {
       ai: { confidenceThreshold: 0.5, alertsEnabled: true, updatedAt: null, updatedBy: null },
     },
     users: initialUsers,
+    sessions: [
+      {
+        sessionId: 'ses-demo-current',
+        userId: 'demo-admin',
+        username: 'demo_admin',
+        role: 'Admin',
+        isRoot: true,
+        browser: 'Browser preview (Demo)',
+        createdAt: startedAt,
+        lastActivityAt: startedAt,
+        expiresAt: startedAt + 15 * 60 * 1000,
+        isCurrent: true,
+        holdingControl: false,
+        holdingDrive: false,
+      },
+      {
+        sessionId: 'ses-demo-op',
+        userId: 'demo-operator',
+        username: 'demo_operator',
+        role: 'Operator',
+        isRoot: false,
+        browser: 'Sample Operator session (Simulated)',
+        createdAt: startedAt - 120000,
+        lastActivityAt: startedAt - 45000,
+        expiresAt: startedAt + 14 * 60 * 1000,
+        isCurrent: false,
+        holdingControl: false,
+        holdingDrive: false,
+      },
+    ],
     missions: seededMissions,
     devices: seededDevices,
     firmwareHistory: seededFirmware,
@@ -1264,6 +1294,38 @@ export function installDemoRuntime() {
       return jsonRes({ ok: true, deleted: { id: target.id, username: target.username } });
     }
     if (p === '/api/users') return isAdmin ? jsonRes({ users: state.users }) : jsonRes({ error: 'Admin only.' }, 403);
+    if (p === '/api/sessions' && method === 'GET') {
+      if (!isAdmin) return jsonRes({ error: 'Admin only.' }, 403);
+      return jsonRes({
+        sessions: state.sessions.map((s) => ({
+          ...s,
+          username: s.isCurrent ? currentUser.username : s.username,
+          role: s.isCurrent ? currentUser.role : s.role,
+          isRoot: s.isCurrent ? Boolean(currentUser.isRoot) : s.isRoot,
+          holdingControl: s.isCurrent && Boolean(activeTabOwner),
+          holdingDrive: s.isCurrent && state.speedPct > 0 && state.leaseExpiresAt > Date.now(),
+        })),
+        idleTimeoutMs: 15 * 60 * 1000,
+      });
+    }
+    const demoSesDelM = p.match(/^\/api\/sessions\/(ses-[a-zA-Z0-9-]+)$/);
+    if (demoSesDelM && method === 'DELETE') {
+      if (!isAdmin) return jsonRes({ error: 'Admin only.' }, 403);
+      const idx = state.sessions.findIndex((s) => s.sessionId === demoSesDelM[1]);
+      if (idx === -1) return jsonRes({ error: 'Active session not found.' }, 404);
+      const target = state.sessions[idx];
+      if (target.isRoot && !target.isCurrent) {
+        pushAudit('rejected_action', `revoke_session:${target.username}`, 'cannot_revoke_root_session');
+        return jsonRes({ error: 'The root account (harsh) cannot be signed out by another account.' }, 403);
+      }
+      if (target.role === 'Admin' && !target.isCurrent && !isRoot) {
+        pushAudit('rejected_action', `revoke_session:${target.username}`, 'only_root_can_revoke_other_admin_session');
+        return jsonRes({ error: 'Only the root account (harsh) can sign out another Admin session.' }, 403);
+      }
+      state.sessions.splice(idx, 1);
+      pushAudit('session_revoked', `revoke_session:${target.username}`, 'admin_sign_out');
+      return jsonRes({ ok: true, revoked: { sessionId: target.sessionId, username: target.username, role: target.role } });
+    }
     if (p === '/api/audit') return isAdmin ? jsonRes({ entries: state.audit }) : jsonRes({ error: 'Admin only.' }, 403);
 
     if (p === '/api/control/status') {

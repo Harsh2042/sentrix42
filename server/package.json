@@ -8,7 +8,7 @@
     "dev": "node --watch src/index.js",
     "setup-admin": "node src/setup-admin.js",
     "add-user": "node src/add-user.js",
-    "test": "node --test test/safety.test.js test/camera.test.js test/ai.test.js test/missions.test.js test/analytics.test.js test/schema-contract.test.js test/devices.test.js test/rbac-root.test.js test/settings.test.js"
+    "test": "node --test test/safety.test.js test/camera.test.js test/ai.test.js test/missions.test.js test/analytics.test.js test/schema-contract.test.js test/devices.test.js test/rbac-root.test.js test/settings.test.js test/security-sessions.test.js"
   },
   "dependencies": {
     "ws": "^8.18.0"

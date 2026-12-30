@@ -540,3 +540,21 @@ test('SettingsPage is wired in App.jsx, reuses shared endpoints, enforces 250-50
   assert.match(rc, /adminMovementLock/);
   assert.match(rc, /effectiveLeaseMs/);
 });
+
+test('SecurityPage shows unencrypted HTTP notice, active sessions, root-only Admin sign-out, and access history filters', () => {
+  const sec = fs.readFileSync(new URL('../src/pages/SecurityPage.jsx', import.meta.url), 'utf8');
+  const demo = fs.readFileSync(new URL('../src/lib/demoRuntime.js', import.meta.url), 'utf8');
+  const auth = fs.readFileSync(new URL('../src/context/AuthContext.jsx', import.meta.url), 'utf8');
+
+  assert.match(sec, /Local HTTP is not encrypted/);
+  assert.match(sec, /Active Sessions \(Admin only\)/);
+  assert.match(sec, /ConfirmRevokeSessionModal/);
+  assert.match(sec, /canRevokeSession/);
+  assert.match(sec, /Access History/);
+  assert.match(sec, /No passwords or tokens are ever stored or shown/);
+  assert.match(sec, /Logins & Sign-outs/);
+  assert.match(sec, /Settings/);
+  assert.match(demo, /p === '\/api\/sessions' && method === 'GET'/);
+  assert.match(demo, /only_root_can_revoke_other_admin_session/);
+  assert.match(auth, /setOnAuthExpired/);
+});

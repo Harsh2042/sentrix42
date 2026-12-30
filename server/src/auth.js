@@ -378,16 +378,38 @@ function clearLoginFailureBucket(ip, username) {
   failedLoginBuckets.delete(key);
 }
 
-export function createSession(user) {
+export function summarizeBrowser(userAgent) {
+  if (!userAgent || typeof userAgent !== 'string') return 'Unknown client';
+  const ua = userAgent;
+  let browser = 'Browser';
+  if (/Edg\//i.test(ua)) browser = 'Edge';
+  else if (/OPR\/|Opera/i.test(ua)) browser = 'Opera';
+  else if (/Chrome\/|CriOS\//i.test(ua)) browser = 'Chrome';
+  else if (/Firefox\/|FxiOS\//i.test(ua)) browser = 'Firefox';
+  else if (/Safari\//i.test(ua)) browser = 'Safari';
+  else if (/node|undici|curl/i.test(ua)) return 'API client';
+
+  let os = '';
+  if (/Windows/i.test(ua)) os = 'Windows';
+  else if (/iPhone|iPad|iPod/i.test(ua)) os = 'iOS';
+  else if (/Android/i.test(ua)) os = 'Android';
+  else if (/Mac OS X|Macintosh/i.test(ua)) os = 'macOS';
+  else if (/Linux/i.test(ua)) os = 'Linux';
+  return os ? `${browser} on ${os}` : browser;
+}
+
+export function createSession(user, { userAgent = null } = {}) {
   const rawToken = crypto.randomBytes(32).toString('hex');
   const tokenHash = hashToken(rawToken);
   const now = Date.now();
   const session = {
+    sessionId: `ses-${crypto.randomBytes(6).toString('hex')}`,
     tokenHash,
     userId: user.id,
     username: user.username,
     role: user.role,
     isRoot: Boolean(user.isRoot),
+    browser: summarizeBrowser(userAgent),
     createdAt: now,
     lastActivityAt: now,
     expiresAt: Math.min(now + config.sessionIdleTimeoutMs, now + config.sessionMaxAgeMs),
@@ -397,12 +419,102 @@ export function createSession(user) {
   return { rawToken, session };
 }
 
+export function listActiveSessions(currentTokenHash = null, { isHoldingControl = null, isHoldingDrive = null } = {}) {
+  const now = Date.now();
+  const rows = [];
+  for (const [hash, s] of sessions.entries()) {
+    const holdingDrive = typeof isHoldingDrive === 'function' ? Boolean(isHoldingDrive(hash)) : false;
+    if (!holdingDrive && (now >= s.expiresAt || now >= s.maxExpiresAt)) continue;
+    rows.push({
+      sessionId: s.sessionId,
+      userId: s.userId,
+      username: s.username,
+      role: s.role,
+      isRoot: Boolean(s.isRoot),
+      browser: s.browser || 'Unknown client',
+      createdAt: s.createdAt,
+      lastActivityAt: s.lastActivityAt,
+      expiresAt: s.expiresAt,
+      isCurrent: Boolean(currentTokenHash && hash === currentTokenHash),
+      holdingControl: typeof isHoldingControl === 'function' ? Boolean(isHoldingControl(hash)) : false,
+      holdingDrive,
+    });
+  }
+  return rows.sort((a, b) => {
+    if (a.isCurrent !== b.isCurrent) return a.isCurrent ? -1 : 1;
+    return b.lastActivityAt - a.lastActivityAt;
+  });
+}
+
+export function revokeSessionById({ sessionId, actor, ip = null }) {
+  if (!actor || actor.role !== 'Admin') {
+    return { ok: false, status: 403, error: 'Admin role required.' };
+  }
+  let targetHash = null;
+  let target = null;
+  for (const [hash, s] of sessions.entries()) {
+    if (s.sessionId === sessionId) {
+      targetHash = hash;
+      target = s;
+      break;
+    }
+  }
+  if (!target) {
+    return { ok: false, status: 404, error: 'Active session not found.' };
+  }
+  if (target.isRoot && target.userId !== actor.userId) {
+    recordAudit({
+      event: 'rejected_action',
+      username: actor.username,
+      role: actor.role,
+      channel: 'http',
+      action: `revoke_session:${target.username}`,
+      reason: 'cannot_revoke_root_session',
+      ip,
+    });
+    return { ok: false, status: 403, error: `The root account (${ROOT_USERNAME}) cannot be signed out by another account.` };
+  }
+  if (target.role === 'Admin' && target.userId !== actor.userId && !actor.isRoot) {
+    recordAudit({
+      event: 'rejected_action',
+      username: actor.username,
+      role: actor.role,
+      channel: 'http',
+      action: `revoke_session:${target.username}`,
+      reason: 'only_root_can_revoke_other_admin_session',
+      ip,
+    });
+    return { ok: false, status: 403, error: `Only the root account (${ROOT_USERNAME}) can sign out another Admin session.` };
+  }
+  sessions.delete(targetHash);
+  recordAudit({
+    event: 'session_revoked',
+    username: actor.username,
+    role: actor.role,
+    channel: 'http',
+    action: `revoke_session:${target.username}`,
+    reason: target.tokenHash === actor.tokenHash ? 'self_session_sign_out' : 'admin_sign_out',
+    ip,
+  });
+  return {
+    ok: true,
+    revokedHashes: [targetHash],
+    session: {
+      sessionId: target.sessionId,
+      username: target.username,
+      role: target.role,
+    },
+  };
+}
+
 export function getPublicSessionInfo(session) {
   return {
     id: session.userId,
+    sessionId: session.sessionId,
     username: session.username,
     role: session.role,
     isRoot: Boolean(session.isRoot),
+    browser: session.browser || 'Unknown client',
     createdAt: session.createdAt,
     lastActivityAt: session.lastActivityAt,
     expiresAt: session.expiresAt,
@@ -410,7 +522,7 @@ export function getPublicSessionInfo(session) {
   };
 }
 
-export function loginUser({ username, password, ip = null }) {
+export function loginUser({ username, password, ip = null, userAgent = null }) {
   const cleanUser = typeof username === 'string' ? username.trim() : '';
 
   if (isLoginRateLimited(ip, cleanUser)) {
@@ -478,7 +590,7 @@ export function loginUser({ username, password, ip = null }) {
   }
 
   clearLoginFailureBucket(ip, cleanUser);
-  const { rawToken, session } = createSession(user);
+  const { rawToken, session } = createSession(user, { userAgent });
   recordAudit({
     event: 'login_success',
     username: user.username,
@@ -492,13 +604,19 @@ export function loginUser({ username, password, ip = null }) {
   return { ok: true, rawToken, session };
 }
 
-export function validateSessionToken(rawToken, { touch = true, ip = null } = {}) {
+export function validateSessionToken(rawToken, { touch = true, ip = null, isHoldingDrive = null } = {}) {
   if (!rawToken || typeof rawToken !== 'string') return { ok: false, reason: 'missing' };
   const tokenHash = hashToken(rawToken);
   const session = sessions.get(tokenHash);
   if (!session) return { ok: false, reason: 'invalid' };
 
   const now = Date.now();
+  const holdingDrive = typeof isHoldingDrive === 'function' && Boolean(isHoldingDrive(tokenHash));
+  if (holdingDrive) {
+    session.lastActivityAt = now;
+    session.expiresAt = Math.max(session.expiresAt, now + config.sessionIdleTimeoutMs);
+    return { ok: true, session };
+  }
   if (now >= session.expiresAt || now >= session.maxExpiresAt) {
     sessions.delete(tokenHash);
     recordAudit({
@@ -549,10 +667,15 @@ export function revokeAllUserSessions(userId, exceptTokenHash = null) {
   return revokedHashes;
 }
 
-export function sweepExpiredSessions() {
+export function sweepExpiredSessions(isHoldingDrive = null) {
   const now = Date.now();
   const expiredHashes = [];
   for (const [hash, session] of sessions.entries()) {
+    if (typeof isHoldingDrive === 'function' && isHoldingDrive(hash)) {
+      session.lastActivityAt = now;
+      session.expiresAt = Math.max(session.expiresAt, now + config.sessionIdleTimeoutMs);
+      continue;
+    }
     if (now >= session.expiresAt || now >= session.maxExpiresAt) {
       sessions.delete(hash);
       expiredHashes.push(hash);
@@ -570,7 +693,7 @@ export function sweepExpiredSessions() {
   return expiredHashes;
 }
 
-export function changePassword({ session, currentPassword, newPassword, ip = null }) {
+export function changePassword({ session, currentPassword, newPassword, ip = null, userAgent = null }) {
   const users = loadUsers();
   const user = users.find((u) => u.id === session.userId);
   if (!user) {
@@ -605,7 +728,7 @@ export function changePassword({ session, currentPassword, newPassword, ip = nul
 
   // Rotate current session token and revoke all other sessions for this user.
   const revokedHashes = revokeAllUserSessions(user.id, null);
-  const { rawToken: newRawToken, session: newSession } = createSession(user);
+  const { rawToken: newRawToken, session: newSession } = createSession(user, { userAgent });
 
   recordAudit({
     event: 'password_changed',

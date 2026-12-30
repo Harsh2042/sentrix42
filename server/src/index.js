@@ -17,10 +17,12 @@ import {
   getPublicSessionInfo,
   hasAdminUser,
   isRoleAllowedForWsCommand,
+  listActiveSessions,
   listPublicUsers,
   loginUser,
   parseCookies,
   resetUserPassword,
+  revokeSessionById,
   revokeSessionByToken,
   sweepExpiredSessions,
   updateUser,
@@ -72,6 +74,15 @@ const clients = new Set();
 // Explicit single-person control ownership (null = nobody holds control).
 // { userId, username, role, tokenHash, acquiredAt }
 let controlOwner = null;
+// Track recent accepted control.move hold timestamps so idle sign-out never interrupts active driving.
+const lastDriveHoldAtByToken = new Map();
+const DRIVE_HOLD_PROTECT_MS = 1000;
+
+function isSessionHoldingDrive(tokenHash) {
+  if (!tokenHash || !controlOwner || controlOwner.tokenHash !== tokenHash) return false;
+  const lastAt = lastDriveHoldAtByToken.get(tokenHash) || 0;
+  return Date.now() - lastAt < DRIVE_HOLD_PROTECT_MS;
+}
 
 // Map request_id -> { client, commandType } for correlating rover command.ack replies.
 const pendingRequests = new Map();
@@ -364,7 +375,8 @@ function releaseControlOwner({ reason = 'operator_release', ip = null, auditEven
   if (!controlOwner) return;
   const prev = controlOwner;
   controlOwner = null;
-  sendSafeStopToRover(reason === 'link_loss' ? 'link_loss' : 'operator_release');
+  lastDriveHoldAtByToken.delete(prev.tokenHash);
+  sendSafeStopToRover(reason === 'link_loss' || reason === 'session_revoked' ? 'link_loss' : 'operator_release');
   missionService?.recordMoveStop(reason, prev.username);
   recordAudit({
     event: auditEvent,
@@ -404,7 +416,7 @@ function broadcastTelemetry(type, payload, source = 'rover', requestId = undefin
   }
   for (const client of clients) {
     // Re-check session hasn't expired before pushing telemetry.
-    const check = validateSessionToken(client.rawToken, { touch: false, ip: client.ip });
+    const check = validateSessionToken(client.rawToken, { touch: false, ip: client.ip, isHoldingDrive: isSessionHoldingDrive });
     if (!check.ok) {
       closeClientUnauthorized(client, 'Session expired');
       continue;
@@ -423,6 +435,7 @@ function closeClientUnauthorized(client, reason = 'Session expired') {
 
 function closeClientsByTokenHashes(hashes, reason = 'Session revoked') {
   const set = new Set(hashes);
+  for (const h of set) lastDriveHoldAtByToken.delete(h);
   if (controlOwner && set.has(controlOwner.tokenHash)) {
     releaseControlOwner({ reason: 'session_revoked', auditEvent: 'control_auto_released' });
   }
@@ -746,11 +759,18 @@ function handleRoverMessage(rawData) {
         pending.onAck(msg.payload);
       }
       if (pending.commandType === 'control.move' && msg.payload?.status === 'accepted') {
+        if (pending.client?.tokenHash && pending.moveSpeedPct > 0) {
+          lastDriveHoldAtByToken.set(pending.client.tokenHash, Date.now());
+        }
         missionService?.recordMoveStart({
           direction: pending.moveDirection,
           speedPct: pending.moveSpeedPct,
           actor: pending.client ? `${pending.client.username} (${pending.client.role})` : 'server',
         });
+      } else if (pending.commandType === 'control.move' && msg.payload?.status !== 'accepted') {
+        if (pending.client?.tokenHash) {
+          lastDriveHoldAtByToken.delete(pending.client.tokenHash);
+        }
       } else if (pending.commandType === 'control.stop' && msg.payload?.status === 'accepted') {
         missionService?.recordMoveStop(
           pending.stopReason || 'operator_stop',
@@ -1085,6 +1105,7 @@ function handleClientMessage(client, rawData) {
   const sessionCheck = validateSessionToken(client.rawToken, {
     touch: !isBackgroundPing,
     ip: client.ip,
+    isHoldingDrive: isSessionHoldingDrive,
   });
   if (!sessionCheck.ok) {
     recordAudit({
@@ -1367,7 +1388,13 @@ function handleClientMessage(client, rawData) {
     });
     broadcastTelemetry('telemetry.alerts', buildEmergencyAlertPayload(nextEm, 'raised'), 'server');
     missionService?.recordEstop({ reason: msg.payload.reason, actor: `${session.username} (${session.role})` });
-    forwardToRover(msg, client);
+    if (msg.type === 'control.move' && msg.payload.speed_pct > 0) {
+    lastDriveHoldAtByToken.set(client.tokenHash, Date.now());
+  } else if (msg.type === 'control.stop' || msg.type === 'control.estop' || msg.type === 'mode.set') {
+    lastDriveHoldAtByToken.delete(client.tokenHash);
+  }
+
+  forwardToRover(msg, client);
     return;
   }
 
@@ -1446,6 +1473,12 @@ function handleClientMessage(client, rawData) {
     });
   }
 
+  if (msg.type === 'control.move' && msg.payload.speed_pct > 0) {
+    lastDriveHoldAtByToken.set(client.tokenHash, Date.now());
+  } else if (msg.type === 'control.stop' || msg.type === 'control.estop' || msg.type === 'mode.set') {
+    lastDriveHoldAtByToken.delete(client.tokenHash);
+  }
+
   forwardToRover(msg, client);
 }
 
@@ -1483,7 +1516,7 @@ function readJsonBody(req, maxBytes = 4096) {
 function requireHttpSession(req, res, action, allowedRoles = null, { touch = true } = {}) {
   const ip = getClientIp(req);
   const rawToken = extractSessionToken(req);
-  const check = validateSessionToken(rawToken, { touch, ip });
+  const check = validateSessionToken(rawToken, { touch, ip, isHoldingDrive: isSessionHoldingDrive });
 
   if (!check.ok) {
     recordAudit({
@@ -2020,6 +2053,15 @@ const httpServer = http.createServer(async (req, res) => {
       return;
     }
     const pruned = pruneOldLogs(result.settings.retentionDays);
+    recordAudit({
+      event: 'log_retention_updated',
+      username: auth.session.username,
+      role: auth.session.role,
+      channel: 'http',
+      action,
+      reason: `retentionDays=${result.settings.retentionDays} pruned=${pruned}`,
+      ip,
+    });
     addLog({
       category: 'operator',
       part: 'server',
@@ -2770,6 +2812,7 @@ const httpServer = http.createServer(async (req, res) => {
       username: body.username,
       password: body.password,
       ip,
+      userAgent: req.headers['user-agent'] || null,
     });
 
     if (!result.ok) {
@@ -2842,6 +2885,7 @@ const httpServer = http.createServer(async (req, res) => {
       currentPassword: body.currentPassword,
       newPassword: body.newPassword,
       ip,
+      userAgent: req.headers['user-agent'] || null,
     });
 
     if (!result.ok) {
@@ -2984,6 +3028,35 @@ const httpServer = http.createServer(async (req, res) => {
     return;
   }
 
+  if (req.method === 'GET' && url.pathname === '/api/sessions') {
+    const auth = requireHttpSession(req, res, action, ['Admin'], { touch: false });
+    if (!auth) return;
+    const rows = listActiveSessions(auth.session.tokenHash, {
+      isHoldingControl: (hash) => Boolean(controlOwner && controlOwner.tokenHash === hash),
+      isHoldingDrive: isSessionHoldingDrive,
+    });
+    sendJson(res, 200, { sessions: rows, idleTimeoutMs: config.sessionIdleTimeoutMs });
+    return;
+  }
+
+  const sessionIdMatch = url.pathname.match(/^\/api\/sessions\/(ses-[a-f0-9]+)$/);
+  if (req.method === 'DELETE' && sessionIdMatch) {
+    const auth = requireHttpSession(req, res, action, ['Admin']);
+    if (!auth) return;
+    const result = revokeSessionById({
+      sessionId: sessionIdMatch[1],
+      actor: auth.session,
+      ip,
+    });
+    if (!result.ok) {
+      sendJson(res, result.status || 400, { error: result.error });
+      return;
+    }
+    closeClientsByTokenHashes(result.revokedHashes, 'Signed out by Admin');
+    sendJson(res, 200, { ok: true, revoked: result.session });
+    return;
+  }
+
   if (req.method === 'GET' && url.pathname === '/api/audit') {
     const auth = requireHttpSession(req, res, action, ['Admin']);
     if (!auth) return;
@@ -3094,12 +3167,12 @@ wss.on('connection', (ws, req, session, rawToken) => {
   });
 });
 
-// Sweep expired sessions periodically and drop active WS connections.
-const sweepIntervalMs = Math.min(15000, Math.max(1000, Math.floor(config.sessionIdleTimeoutMs / 4)));
+// Sweep expired sessions periodically and drop active WS connections (never while a drive control is held).
+const sweepIntervalMs = Math.min(15000, Math.max(250, Math.floor(config.sessionIdleTimeoutMs / 4)));
 const sessionSweepTimer = setInterval(() => {
-  const expiredHashes = sweepExpiredSessions();
+  const expiredHashes = sweepExpiredSessions(isSessionHoldingDrive);
   if (expiredHashes.length > 0) {
-    closeClientsByTokenHashes(expiredHashes, 'Session expired');
+    closeClientsByTokenHashes(expiredHashes, 'Session expired due to inactivity.');
   }
 }, sweepIntervalMs);
 
