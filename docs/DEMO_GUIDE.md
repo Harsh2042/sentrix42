@@ -10,9 +10,16 @@ Get-NetTCPConnection -State Listen -LocalPort 3001,4001,4002,4003,5173 -ErrorAct
   ForEach-Object { Stop-Process -Id $_.OwningProcess -Force -ErrorAction SilentlyContinue }
 ```
 
-## 2. How to Start Everything (PowerShell)
+## 2. How to Start Everything
 
-### Option A — Full Local Demo (Pretend Rover + Real Laptop Webcam + AI)
+### Fastest Way (Double-Click Scripts on Windows)
+
+- **Start:** Double-click **`start-demo.bat`** in the project folder (`sentrix 2/`). It stops old copies, checks that packages, the AI model, and your Admin account exist, starts pretend rover, real laptop webcam, backend server, web app, and AI detector (never pretend camera), and opens `http://localhost:5173` automatically. *(Works with spaces in the folder name.)*
+- **Stop:** Double-click **`stop-demo.bat`** when finished. It stops all services and releases the webcam and ports.
+
+### Manual PowerShell Way (Optional)
+
+#### Option A — Full Local Demo (Pretend Rover + Real Laptop Webcam + AI)
 
 Open **5 separate PowerShell windows** in `sentrix 2/`:
 
@@ -89,6 +96,8 @@ Open **`http://localhost:5173`** (for Options A or B) and sign in with your loca
 
 ## 5. Stop Everything After the Demo
 
+Double-click **`stop-demo.bat`** in the project folder, or run this in PowerShell:
+
 ```powershell
 Get-NetTCPConnection -State Listen -LocalPort 3001,4001,4002,4003,5173 -ErrorAction SilentlyContinue |
   ForEach-Object { Stop-Process -Id $_.OwningProcess -Force -ErrorAction SilentlyContinue }
@@ -96,6 +105,8 @@ Get-CimInstance Win32_Process |
   Where-Object { $_.CommandLine -match "detector\.py|webcam_server\.py" -and $_.Name -match "python" } |
   ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
 ```
+
+> **Config note (hardware switchover):** Server `ROVER_SIMULATED` (runtime env) and web app `VITE_SIMULATED` (build/dev-start env) are currently separate settings — when switching between pretend rover and real ESP32, make sure both match so data is never mislabelled.
 
 ## Related Files
 
