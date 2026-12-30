@@ -5,6 +5,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { test } from 'node:test';
 import { spawn, spawnSync } from 'node:child_process';
+import { waitForHealth } from './helpers.js';
 
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const getCookie = (res) => (res.headers.get('set-cookie') || '').split(';')[0];
@@ -43,7 +44,8 @@ test('schema contract: every canonical docs/messages.md field sent by pretend-ro
       stdio: 'ignore',
     });
     server = spawn(process.execPath, ['src/index.js'], { env: serverEnv, stdio: 'ignore' });
-    await wait(1600); // Allow initial telemetry + ping RTT
+    await waitForHealth(BASE, { requireRover: true });
+    await wait(450); // Allow initial telemetry + ping RTT
 
     const loginRes = await fetch(`${BASE}/api/auth/login`, {
       method: 'POST', headers: { 'Content-Type': 'application/json' },

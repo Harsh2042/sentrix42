@@ -6,6 +6,7 @@ import crypto from 'node:crypto';
 import { test } from 'node:test';
 import { spawn, spawnSync } from 'node:child_process';
 import { createRequire } from 'node:module';
+import { waitForHealth } from './helpers.js';
 const require = createRequire(import.meta.url);
 const WebSocket = require('ws');
 
@@ -46,7 +47,7 @@ test('settings: Admin-only RBAC, 100-500ms timeout, movement lock, single source
       stdio: 'ignore',
     });
     server = spawn(process.execPath, ['src/index.js'], { env: serverEnv, stdio: 'ignore' });
-    await wait(1200);
+    await waitForHealth(BASE, { requireRover: true });
 
     // Unauthenticated rejected
     assert.equal((await fetch(`${BASE}/api/settings`)).status, 401);

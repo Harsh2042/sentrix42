@@ -6,6 +6,7 @@ import crypto from 'node:crypto';
 import { test } from 'node:test';
 import { spawn, spawnSync } from 'node:child_process';
 import { createRequire } from 'node:module';
+import { waitForHealth } from './helpers.js';
 const require = createRequire(import.meta.url);
 const WebSocket = require('ws');
 
@@ -82,7 +83,7 @@ test('security & users: active sessions, root-only Admin sign-out, idle sign-out
       stdio: 'ignore',
     });
     server = spawn(process.execPath, ['src/index.js'], { env: serverEnv, stdio: 'ignore' });
-    await wait(1200);
+    await waitForHealth(BASE, { requireRover: true });
 
     const login = (username, password, ua) =>
       fetch(`${BASE}/api/auth/login`, {

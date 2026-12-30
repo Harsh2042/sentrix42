@@ -5,6 +5,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { test } from 'node:test';
 import { spawn, spawnSync } from 'node:child_process';
+import { waitForHealth } from './helpers.js';
 
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const getCookie = (res) => (res.headers.get('set-cookie') || '').split(';')[0];
@@ -46,7 +47,7 @@ test('devices: default 6 parts with Not confirmed, live simulated updates, Admin
       stdio: 'ignore',
     });
     server = spawn(process.execPath, ['src/index.js'], { env: serverEnv, stdio: 'ignore' });
-    await wait(1400);
+    await waitForHealth(BASE, { requireRover: true });
 
     // 1. Auth required (401).
     assert.equal((await fetch(`${BASE}/api/devices`)).status, 401);

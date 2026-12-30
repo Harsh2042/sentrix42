@@ -6,6 +6,7 @@ import crypto from 'node:crypto';
 import { test } from 'node:test';
 import { spawn, spawnSync } from 'node:child_process';
 import { createRequire } from 'node:module';
+import { waitForHealth } from './helpers.js';
 
 const require = createRequire(import.meta.url);
 const WebSocket = require('ws');
@@ -64,7 +65,7 @@ test('missions: RBAC, single mission, pause/end stop+standby, resume safe, 5s re
       stdio: 'ignore',
     });
     server = spawn(process.execPath, ['src/index.js'], { env: serverEnv, stdio: 'ignore' });
-    await wait(1200);
+    await waitForHealth(BASE, { requireRover: true });
 
     // 1. Unauthenticated blocked (401).
     assert.equal((await fetch(`${BASE}/api/missions`)).status, 401);
@@ -230,7 +231,7 @@ test('missions: RBAC, single mission, pause/end stop+standby, resume safe, 5s re
     server.kill();
     await wait(500);
     server = spawn(process.execPath, ['src/index.js'], { env: serverEnv, stdio: 'ignore' });
-    await wait(1200);
+    await waitForHealth(BASE, { requireRover: true });
 
     const admCookie2 = await login('adm_m', admPw);
     const m2After = await (await fetch(`${BASE}/api/missions/${m2.missionId}`, { headers: { Cookie: admCookie2 } })).json();

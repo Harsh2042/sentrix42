@@ -5,6 +5,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { test } from 'node:test';
 import { spawn, spawnSync } from 'node:child_process';
+import { waitForHealth } from './helpers.js';
 
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const getCookie = (res) => (res.headers.get('set-cookie') || '').split(';')[0];
@@ -56,7 +57,7 @@ test('analytics: stored data only, simulated vs real separation, daily/weekly bu
       stdio: 'ignore',
     });
     server = spawn(process.execPath, ['src/index.js'], { env: serverEnv, stdio: 'ignore' });
-    await wait(1200);
+    await waitForHealth(BASE, { requireRover: true });
 
     // 1. Unauthenticated blocked (401).
     assert.equal((await fetch(`${BASE}/api/analytics`)).status, 401);

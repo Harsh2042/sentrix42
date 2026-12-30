@@ -6,6 +6,7 @@ import crypto from 'node:crypto';
 import { test } from 'node:test';
 import { spawn, spawnSync } from 'node:child_process';
 import { createRequire } from 'node:module';
+import { waitForHealth } from './helpers.js';
 
 const require = createRequire(import.meta.url);
 const WebSocket = require('ws');
@@ -39,7 +40,7 @@ test('AI ingest returns 503 when AI_INGEST_TOKEN is not configured', async () =>
     });
     assert.equal(setup.status, 0, setup.stderr);
     server = spawn(process.execPath, ['src/index.js'], { env: serverEnv, stdio: 'ignore' });
-    await wait(900);
+    await waitForHealth(`http://127.0.0.1:${SERVER_PORT}`);
 
     const res = await fetch(`http://127.0.0.1:${SERVER_PORT}/api/ai/ingest`, {
       method: 'POST',
@@ -90,7 +91,7 @@ test('AI service: token isolation, forbidden control keys, single-event dedupe, 
       stdio: 'ignore',
     });
     server = spawn(process.execPath, ['src/index.js'], { env: serverEnv, stdio: 'ignore' });
-    await wait(1100);
+    await waitForHealth(BASE, { requireRover: true });
 
     // 1. Login Admin, Operator, Viewer.
     const admCookie = getCookie(await fetch(`${BASE}/api/auth/login`, {

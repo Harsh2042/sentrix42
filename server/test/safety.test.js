@@ -6,6 +6,7 @@ import crypto from 'node:crypto';
 import { test } from 'node:test';
 import { spawn, spawnSync } from 'node:child_process';
 import { createRequire } from 'node:module';
+import { waitForHealth } from './helpers.js';
 const require = createRequire(import.meta.url);
 const WebSocket = require('ws');
 
@@ -90,7 +91,7 @@ test('full safety suite: speed limit, estop latch, 300ms stop, RBAC, single driv
       stdio: 'ignore',
     });
     server = spawn(process.execPath, ['src/index.js'], { env: serverEnv, stdio: 'ignore' });
-    await wait(1200);
+    await waitForHealth(BASE, { requireRover: true });
 
     // Login users
     const admCookie = getCookie(await fetch(`${BASE}/api/auth/login`, {
@@ -298,7 +299,7 @@ test('two tabs with the same login: only one tab may drive; other tab can watch 
       stdio: 'ignore',
     });
     server = spawn(process.execPath, ['src/index.js'], { env: serverEnv, stdio: 'ignore' });
-    await wait(1200);
+    await waitForHealth(BASE, { requireRover: true });
 
     // ONE login session shared by BOTH tabs!
     const cookie = getCookie(await fetch(`${BASE}/api/auth/login`, {
@@ -409,7 +410,7 @@ test('6-mode movement matrix: only manual and assisted allow control.move; auton
       stdio: 'ignore',
     });
     server = spawn(process.execPath, ['src/index.js'], { env: serverEnv, stdio: 'ignore' });
-    await wait(1200);
+    await waitForHealth(BASE, { requireRover: true });
 
     const cookie = getCookie(await fetch(`${BASE}/api/auth/login`, {
       method: 'POST',
@@ -520,7 +521,7 @@ test('/api/sim/* is Admin-only and server proxies to pretend-rover', async () =>
       stdio: 'ignore',
     });
     server = spawn(process.execPath, ['src/index.js'], { env: serverEnv, stdio: 'ignore' });
-    await wait(1200);
+    await waitForHealth(BASE, { requireRover: true });
 
     // Unauthenticated -> 401
     assert.equal((await fetch(`${BASE}/api/sim/status`)).status, 401);
@@ -585,7 +586,7 @@ test('server skips /sim HTTP calls when ROVER_SIMULATED=false (real rover)', asy
       stdio: 'ignore',
     });
     server = spawn(process.execPath, ['src/index.js'], { env: serverEnv, stdio: 'ignore' });
-    await wait(1200);
+    await waitForHealth(BASE, { requireRover: true });
 
     const admC = getCookie(await fetch(`${BASE}/api/auth/login`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username: 'adm_real', password: admPw }) }));
 

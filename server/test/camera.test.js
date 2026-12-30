@@ -6,6 +6,7 @@ import crypto from 'node:crypto';
 import { test } from 'node:test';
 import { spawn, spawnSync } from 'node:child_process';
 import { createRequire } from 'node:module';
+import { waitForHealth } from './helpers.js';
 
 const require = createRequire(import.meta.url);
 const WebSocket = require('ws');
@@ -90,7 +91,7 @@ test('camera proxy: auth/RBAC, viewer toggle, snapshot, stale, driving while str
       stdio: 'ignore',
     });
     server = spawn(process.execPath, ['src/index.js'], { env: serverEnv, stdio: 'ignore' });
-    await wait(1200);
+    await waitForHealth(BASE, { requireRover: true });
 
     // 1. No login => no video, no snapshot, no status (all 401).
     assert.equal((await fetch(`${BASE}/api/camera/stream`)).status, 401);
