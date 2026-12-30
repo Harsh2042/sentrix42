@@ -13,7 +13,7 @@ const WebSocket = require('ws');
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const getCookie = (res) => (res.headers.get('set-cookie') || '').split(';')[0];
 
-test('settings: Admin-only RBAC, 100-500ms timeout, movement lock, single source, backup/restore, restart preserves E-stop', async () => {
+test('settings: Admin-only RBAC, 250-500ms timeout, movement lock, single source, backup/restore, restart preserves E-stop', async () => {
   const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'sentrix2-settings-'));
   const admPw = crypto.randomBytes(12).toString('base64url');
   const opPw = crypto.randomBytes(12).toString('base64url');

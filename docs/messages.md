@@ -188,7 +188,7 @@ Commands rover motion for a bounded dead-man lease (`lease_ms`, default `300` ms
 
 - **Direction:** `web_app → server → rover`
 - **How often it is sent:** Every `100 ms` (`10 Hz`) continuously while the operator commands movement; not sent when idle. Max accepted rate: `20 Hz` (bursts above limit rejected with `RATE_LIMITED`). With `lease_ms: 300`, the rover tolerates up to 2 missed frames before auto-stopping.
-- **Prerequisites:** `mode == "manual"`, `estop_latched == false`, `physical_estop_engaged == false`, caller holds control authority, battery not critical.
+- **Prerequisites:** `mode` is `"manual"` or `"assisted"`, `estop_latched == false`, `physical_estop_engaged == false`, movement lock is off, caller holds control authority, battery not critical.
 
 #### Example
 
@@ -223,7 +223,7 @@ Commands rover motion for a bounded dead-man lease (`lease_ms`, default `300` ms
 
 #### Error Codes
 
-`INVALID_PAYLOAD`, `INVALID_DIRECTION`, `INVALID_RANGE`, `INVALID_LEASE`, `UNSUPPORTED_DIRECTION`, `UNSUPPORTED_VERSION`, `MESSAGE_TOO_LARGE`, `DUPLICATE_SEQ`, `OUT_OF_ORDER_SEQ`, `FORBIDDEN_FIELD`, `UNAUTHORIZED`, `NOT_CONTROLLER`, `STALE_COMMAND`, `FUTURE_TIMESTAMP`, `RATE_LIMITED`, `INVALID_MODE`, `ESTOP_ACTIVE`, `PHYSICAL_ESTOP_ENGAGED`, `BATTERY_CRITICAL`, `FAULT_ACTIVE`, `MOTOR_FAULT`, `ROVER_OFFLINE`, `ROVER_BUSY`.
+`INVALID_PAYLOAD`, `INVALID_DIRECTION`, `INVALID_RANGE`, `INVALID_LEASE`, `UNSUPPORTED_DIRECTION`, `UNSUPPORTED_VERSION`, `MESSAGE_TOO_LARGE`, `DUPLICATE_SEQ`, `OUT_OF_ORDER_SEQ`, `FORBIDDEN_FIELD`, `UNAUTHORIZED`, `NOT_CONTROLLER`, `MOVEMENT_LOCKED`, `STALE_COMMAND`, `FUTURE_TIMESTAMP`, `RATE_LIMITED`, `INVALID_MODE`, `ESTOP_ACTIVE`, `PHYSICAL_ESTOP_ENGAGED`, `BATTERY_CRITICAL`, `FAULT_ACTIVE`, `MOTOR_FAULT`, `ROVER_OFFLINE`, `ROVER_BUSY`.
 
 *(Accepted `command.ack.payload.result`: `{ "applied_direction": string, "applied_speed_pct": number, "lease_expires_at": integer }` in Unix `ms`.)*
 
@@ -1063,6 +1063,7 @@ Alert events carry codes from Section 7 (most commonly `LEASE_EXPIRED`, `ESTOP_A
 | `RATE_LIMITED` | Traffic | Sender exceeded allowed rate for this command type |
 | `UNAUTHORIZED` | Security | Session is not authenticated for this command |
 | `NOT_CONTROLLER` | Authority | Session does not hold active motion/mode control authority |
+| `MOVEMENT_LOCKED` | Safety | Admin movement lock is enabled in Settings; `control.move` rejected without triggering E-stop |
 | `INVALID_DIRECTION` | Command | `direction` value is not in allowed enum |
 | `UNSUPPORTED_DIRECTION` | Hardware | Drivetrain does not support the requested direction (e.g., pivot) |
 | `INVALID_RANGE` | Command | Numeric field outside allowed min/max bounds (e.g., `speed_pct`, `max_age_ms`) |

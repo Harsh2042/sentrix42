@@ -24,6 +24,7 @@ Web control, telemetry, safety, and diagnostics console for the SENTRIX rover, b
   - [`docs/SENTRIX_Software_Project_Brief.pdf`](docs/SENTRIX_Software_Project_Brief.pdf) — Software project brief.
   - [`docs/VERIFY_REPORT.md`](docs/VERIFY_REPORT.md) — Verification report covering Phases 1–22, Settings, Security & Users, and About.
   - [`docs/FINAL_TEST.md`](docs/FINAL_TEST.md) — Final acceptance test report against the brief PDF Section 8 checklist.
+  - [`docs/HANDOVER.md`](docs/HANDOVER.md) — Master handover index linking every guide and reference file.
 
 *(The `firmware/` folder is intentionally omitted until the ESP32 firmware phase begins.)*
 
@@ -163,3 +164,34 @@ ai\.venv\Scripts\python.exe ai/detector.py
 ```powershell
 ai\.venv\Scripts\python.exe -m pytest ai/test_ai.py -v
 ```
+
+## 7. Troubleshooting
+
+### Wrong folder
+- Run `npm --prefix pretend-rover start`, `npm --prefix server start`, `npm --prefix web run dev`, and `npm test` from the **repository root** (`sentrix 2/`).
+- If you run `cd server` first, use `npm run setup-admin`, `npm run add-user`, `npm run set-root`, or `npm start` without `--prefix server`.
+- **Error `Cannot find module 'src/setup-admin.js'`:** you ran a server command from the wrong folder; change into `server/` or use `npm --prefix server`.
+
+### Port already in use (`EADDRINUSE`)
+Check which process is using a SENTRIX port (`3001` server, `4001` pretend rover, `4002` pretend camera, `4003` webcam, `5173` web app) and stop it:
+
+```powershell
+Get-NetTCPConnection -State Listen -LocalPort 3001,4001,4002,4003,5173 -ErrorAction SilentlyContinue |
+  Select-Object LocalPort, OwningProcess
+Stop-Process -Id <PID> -Force
+```
+
+*(Stop old copies before starting a fresh one. Never run two copies of `server/` against the same `server/data/` folder.)*
+
+### Webcam errors (`ai/webcam_server.py`)
+- **`cap_msmf ... Error: -1072875772` or no frames:** Close other apps using the webcam (Teams, Zoom, Camera app). `webcam_server.py` automatically falls back from `MSMF` to `cv2.CAP_DSHOW` on Windows and prints one short warning per outage instead of spamming logs.
+- **Grey / flat static picture on the AI page:** Check if the laptop's **physical privacy shutter** or camera-off function key is closed, and verify **Windows Settings → Privacy & security → Camera** allows desktop apps.
+- **`Another copy is already running`:** Stop the old `webcam_server.py` process first (only one copy can own the webcam).
+- **`HTTP 403` when opening `http://127.0.0.1:4003` in a browser:** Expected by design. `webcam_server.py` blocks direct browser access so video only flows through the logged-in server at `http://localhost:5173`.
+- **Camera offline for > 2 s:** Open **Live Surveillance** or **AI Intelligence** — status shows `Offline`/`Stale`. Rover driving and Emergency Stop keep working normally.
+
+### Forgotten password
+- There is **no default password**, and passwords are stored only as `scrypt` hashes inside `server/data/users.json` (they cannot be read back).
+- **If another Admin can sign in:** Open **Security & Users** to reset the password (only the single root Admin account can reset another Admin's password).
+- **If you are locked out of the root Admin account:** Stop the server, back up or delete `server/data/users.json`, and run `cd server` then `npm run setup-admin` to create a new root Admin account. *(Delete only `users.json` — keep `sentrix-logs.sqlite`, `settings.json`, and other data files.)*
+- To move the root Admin flag to an existing local Admin account without changing any password, run `cd server` then `npm run set-root`.
