@@ -17,7 +17,6 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import {
-  IS_SIMULATED,
   useRoverConnection,
 } from '../context/RoverConnectionContext';
 import { ErrorBox } from '../components/StateBox';
@@ -50,7 +49,8 @@ function formatUptime(ms) {
 }
 
 function SimBadge() {
-  if (!IS_SIMULATED) return null;
+  const { isSimulated } = useRoverConnection();
+  if (!isSimulated) return null;
   return (
     <span className="sx-badge-lavender inline-flex items-center px-2.5 py-0.5 text-[12px] font-semibold">
       Simulated
@@ -219,7 +219,7 @@ export function SystemHealthPage({ page, headingRef }) {
   }, [refreshServerHealth]);
 
   const fetchSimStatus = useCallback(async () => {
-    if (!IS_SIMULATED || !isAdmin) {
+    if (!conn.isSimulated || !isAdmin) {
       setSimStatus(null);
       return;
     }
@@ -232,7 +232,7 @@ export function SystemHealthPage({ page, headingRef }) {
     } catch {
       // ignore
     }
-  }, [isAdmin]);
+  }, [conn.isSimulated, isAdmin]);
 
   useEffect(() => {
     fetchSimStatus();
@@ -442,7 +442,7 @@ export function SystemHealthPage({ page, headingRef }) {
           </div>
         </div>
 
-        {IS_SIMULATED && isAdmin && simStatus?.simulated === true && (
+        {conn.isSimulated && isAdmin && simStatus?.simulated === true && (
           <button
             type="button"
             onClick={toggleAiInstalled}
@@ -476,7 +476,7 @@ export function SystemHealthPage({ page, headingRef }) {
           name="ESP32 Controller"
           icon={Cpu}
           healthState={espHealth}
-          simulated={IS_SIMULATED}
+          simulated={conn.isSimulated}
           connectionStateText={roverConnected ? 'Online' : 'Offline'}
           lastUpdatedAt={sysMeta.entry?.timestamp ?? null}
           ageMs={sysMeta.ageMs}
@@ -495,7 +495,7 @@ export function SystemHealthPage({ page, headingRef }) {
           name="Motor Driver"
           icon={Cog}
           healthState={motorHealth}
-          simulated={IS_SIMULATED}
+          simulated={conn.isSimulated}
           connectionStateText={motorMeta.entry ? (motorMeta.stale ? 'Stale' : 'Reporting') : 'No Data'}
           lastUpdatedAt={motorMeta.entry?.timestamp ?? null}
           ageMs={motorMeta.ageMs}
@@ -516,7 +516,7 @@ export function SystemHealthPage({ page, headingRef }) {
           name="Sensors"
           icon={Radar}
           healthState={sensorHealth}
-          simulated={IS_SIMULATED}
+          simulated={conn.isSimulated}
           connectionStateText={sensorMeta.entry ? (sensorMeta.stale ? 'Stale' : 'Reporting') : 'No Data'}
           lastUpdatedAt={sensorMeta.entry?.timestamp ?? null}
           ageMs={sensorMeta.ageMs}
@@ -533,7 +533,7 @@ export function SystemHealthPage({ page, headingRef }) {
           name="Camera"
           icon={Camera}
           healthState={camHealth}
-          simulated={IS_SIMULATED}
+          simulated={conn.isSimulated}
           connectionStateText={camMeta.entry ? (camMeta.stale ? 'Stale' : camMeta.entry.data.status) : 'No Data'}
           lastUpdatedAt={camMeta.entry?.timestamp ?? null}
           ageMs={camMeta.ageMs}
@@ -550,7 +550,7 @@ export function SystemHealthPage({ page, headingRef }) {
           name="AI Computer"
           icon={BrainCircuit}
           healthState={aiHealth}
-          simulated={IS_SIMULATED}
+          simulated={conn.isSimulated}
           connectionStateText={
             aiHealth === 'not_installed'
               ? 'Not Installed'

@@ -1,3 +1,4 @@
+import crypto from 'node:crypto';
 import http from 'node:http';
 import readline from 'node:readline';
 import { WebSocketServer } from 'ws';
@@ -10,6 +11,26 @@ import {
 const HOST = process.env.HOST || '127.0.0.1';
 const PORT = Number(process.env.PORT || 4001);
 const WS_PATH = process.env.WS_PATH || '/ws/rover';
+const ROVER_AUTH_TOKEN = (process.env.ROVER_AUTH_TOKEN || '').trim();
+const IS_LOOPBACK_HOST = HOST === '127.0.0.1' || HOST === 'localhost' || HOST === '::1';
+
+if (!IS_LOOPBACK_HOST && !ROVER_AUTH_TOKEN) {
+  console.error('[SIMULATED] ERROR: Refusing non-loopback bind without ROVER_AUTH_TOKEN.');
+  process.exit(1);
+}
+if (IS_LOOPBACK_HOST && !ROVER_AUTH_TOKEN) {
+  console.warn('[SIMULATED] WARNING: ROVER_AUTH_TOKEN is not set (loopback dev only). Set ROVER_AUTH_TOKEN to require Bearer auth.');
+}
+
+function isRoverAuthorized(authHeader) {
+  if (!ROVER_AUTH_TOKEN) return true;
+  if (typeof authHeader !== 'string' || !authHeader.startsWith('Bearer ')) return false;
+  const provided = authHeader.slice(7).trim();
+  const a = Buffer.from(provided, 'utf8');
+  const b = Buffer.from(ROVER_AUTH_TOKEN, 'utf8');
+  if (a.length !== b.length) return false;
+  return crypto.timingSafeEqual(a, b);
+}
 const SIM_ALLOWED_ORIGIN = process.env.SIM_ALLOWED_ORIGIN || 'http://localhost:5173';
 const ALLOWED_ORIGINS = new Set([
   SIM_ALLOWED_ORIGIN,
@@ -1172,8 +1193,18 @@ server.on('upgrade', (req, socket, head) => {
     socket.destroy();
     return;
   }
+  if (!isRoverAuthorized(req.headers.authorization)) {
+    socket.write('HTTP/1.1 401 Unauthorized\r\nWWW-Authenticate: Bearer\r\nConnection: close\r\n\r\n');
+    socket.destroy();
+    return;
+  }
   if (simState.faults.lostConnection) {
-    socket.write('HTTP/1.1 503 Service Unavailable\r\n\r\n');
+    socket.write('HTTP/1.1 503 Service Unavailable\r\nConnection: close\r\n\r\n');
+    socket.destroy();
+    return;
+  }
+  if (activeSocket && (activeSocket.readyState === activeSocket.OPEN || activeSocket.readyState === activeSocket.CONNECTING)) {
+    socket.write('HTTP/1.1 409 Conflict\r\nConnection: close\r\n\r\n');
     socket.destroy();
     return;
   }
@@ -1183,9 +1214,6 @@ server.on('upgrade', (req, socket, head) => {
 });
 
 wss.on('connection', (ws) => {
-  if (activeSocket && activeSocket.readyState === activeSocket.OPEN) {
-    activeSocket.close(1012, 'Replaced by newer server connection');
-  }
   activeSocket = ws;
   outSeq = 0;
   lastInSeq = 0;

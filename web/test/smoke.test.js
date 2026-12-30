@@ -581,3 +581,22 @@ test('AboutPage is wired in App.jsx, shows TECHEXPO 2027, honest statuses, Not c
   assert.doesNotMatch(ap, /useAuth|user\.username|passwordHash|currentPassword/i);
   assert.doesNotMatch(ap, /https?:\/\//i);
 });
+
+test('Simulated labels come solely from server ROVER_SIMULATED (no VITE_SIMULATED override)', () => {
+  const ctx = fs.readFileSync(new URL('../src/context/RoverConnectionContext.jsx', import.meta.url), 'utf8');
+  const mgr = fs.readFileSync(new URL('../src/lib/wsManager.js', import.meta.url), 'utf8');
+  const demo = fs.readFileSync(new URL('../src/lib/demoRuntime.js', import.meta.url), 'utf8');
+  assert.doesNotMatch(ctx, /VITE_SIMULATED|export const IS_SIMULATED/);
+  assert.match(ctx, /roverSimulated: snapshot\.roverSimulated/);
+  assert.match(ctx, /isSimulated: snapshot\.roverSimulated !== false/);
+  assert.match(mgr, /roverSimulated: data\.roverSimulated/);
+  assert.match(mgr, /msg\.payload\?\.simulated/);
+  assert.match(demo, /roverSimulated: true/);
+
+  const pagesDir = new URL('../src/pages/', import.meta.url);
+  for (const name of fs.readdirSync(pagesDir)) {
+    if (!name.endsWith('.jsx')) continue;
+    const src = fs.readFileSync(new URL(name, pagesDir), 'utf8');
+    assert.doesNotMatch(src, /\bIS_SIMULATED\b|\bVITE_SIMULATED\b/, `${name} still references static IS_SIMULATED/VITE_SIMULATED`);
+  }
+});

@@ -11,7 +11,6 @@ import {
   WifiOff,
 } from 'lucide-react';
 import {
-  IS_SIMULATED,
   useRoverConnection,
 } from '../context/RoverConnectionContext';
 import { useAuth } from '../context/AuthContext';
@@ -75,7 +74,8 @@ function sanitizeDisplayUrl(rawUrl) {
 }
 
 function SimBadge() {
-  if (!IS_SIMULATED) return null;
+  const { isSimulated } = useRoverConnection();
+  if (!isSimulated) return null;
   return (
     <span className="sx-badge-lavender inline-flex items-center px-2.5 py-0.5 text-[12px] font-semibold">
       Simulated
@@ -127,7 +127,7 @@ export function NetworkPage({ page, headingRef }) {
     Boolean(serverHealthError) || conn.roverLinkState === 'disconnected';
 
   const fetchSimStatus = useCallback(async () => {
-    if (!IS_SIMULATED || !isAdmin) {
+    if (!conn.isSimulated || !isAdmin) {
       setSimStatus(null);
       return;
     }
@@ -140,7 +140,7 @@ export function NetworkPage({ page, headingRef }) {
     } catch {
       // ignore if server simulator API is unavailable
     }
-  }, [isAdmin]);
+  }, [conn.isSimulated, isAdmin]);
 
   useEffect(() => {
     fetchSimStatus();
@@ -416,7 +416,7 @@ export function NetworkPage({ page, headingRef }) {
               </button>
             )}
 
-            {IS_SIMULATED && isAdmin && simStatus?.simulated === true && (
+            {conn.isSimulated && isAdmin && simStatus?.simulated === true && (
               <button
                 type="button"
                 onClick={toggleWeakSignal}

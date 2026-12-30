@@ -12,7 +12,6 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import {
-  IS_SIMULATED,
   useRoverConnection,
 } from '../context/RoverConnectionContext';
 import { EmptyBox, ErrorBox, LoadingBox } from '../components/StateBox';
@@ -73,7 +72,8 @@ function formatTime(epochMs) {
 }
 
 function SimBadge() {
-  if (!IS_SIMULATED) return null;
+  const { isSimulated } = useRoverConnection();
+  if (!isSimulated) return null;
   return (
     <span className="sx-badge-lavender inline-flex items-center px-2.5 py-0.5 text-[12px] font-semibold">
       Simulated
@@ -160,7 +160,7 @@ export function AlertsPage({ page, headingRef }) {
   }, [fetchAlerts, conn.alerts.length]);
 
   const fetchSimStatus = useCallback(async () => {
-    if (!IS_SIMULATED || !isAdmin) {
+    if (!conn.isSimulated || !isAdmin) {
       setSimStatus(null);
       return;
     }
@@ -173,7 +173,7 @@ export function AlertsPage({ page, headingRef }) {
     } catch {
       // ignore
     }
-  }, [isAdmin]);
+  }, [conn.isSimulated, isAdmin]);
 
   useEffect(() => {
     fetchSimStatus();
@@ -433,7 +433,7 @@ export function AlertsPage({ page, headingRef }) {
 
       {actionErr && <ErrorBox compact title="Action rejected" description={actionErr} />}
 
-      {IS_SIMULATED && isAdmin && simStatus?.simulated === true && (
+      {conn.isSimulated && isAdmin && simStatus?.simulated === true && (
         <section className="sx-card-pink flex flex-wrap items-center gap-2 p-4 text-[12px]">
           <span className="sx-section-label flex items-center gap-1">
             <FlaskConical className="h-3.5 w-3.5" aria-hidden="true" />

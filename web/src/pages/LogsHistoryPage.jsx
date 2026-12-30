@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Download, RefreshCw, Search, Settings } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
-import { IS_SIMULATED } from '../context/RoverConnectionContext';
+import { useRoverConnection } from '../context/RoverConnectionContext';
 import { EmptyBox, ErrorBox, LoadingBox, UnavailableBox } from '../components/StateBox';
 
 const SIMULATED_SOURCES = new Set([
@@ -41,7 +41,8 @@ function formatLocalDateTime(iso) {
 }
 
 function SimBadge() {
-  if (!IS_SIMULATED) return null;
+  const { isSimulated } = useRoverConnection();
+  if (!isSimulated) return null;
   return (
     <span className="sx-badge-lavender inline-flex items-center px-2.5 py-0.5 text-[12px] font-semibold">
       Simulated
@@ -49,8 +50,8 @@ function SimBadge() {
   );
 }
 
-function isSimulatedRow(row) {
-  if (!IS_SIMULATED || !row) return false;
+function isSimulatedRow(row, isSimulated) {
+  if (!isSimulated || !row) return false;
   return SIMULATED_SOURCES.has(row.source) || SIMULATED_PARTS.has(row.part);
 }
 
@@ -93,6 +94,7 @@ const LEVEL_BADGE = {
 export function LogsHistoryPage({ page, headingRef }) {
   const Icon = page.icon;
   const { user, refreshSession } = useAuth();
+  const { isSimulated } = useRoverConnection();
   const canReadLogs = user?.role === 'Admin' || user?.role === 'Operator';
   const isAdmin = user?.role === 'Admin';
 
@@ -422,7 +424,7 @@ export function LogsHistoryPage({ page, headingRef }) {
                         <span>{row.part}</span>
                         <span className="inline-flex items-center gap-1">
                           {row.source}
-                          {isSimulatedRow(row) && <SimBadge />}
+                          {isSimulatedRow(row, isSimulated) && <SimBadge />}
                         </span>
                         {row.sessionId && <span className="break-all">Session: {row.sessionId}</span>}
                       </div>
@@ -460,7 +462,7 @@ export function LogsHistoryPage({ page, headingRef }) {
                           <td className="py-2.5 pr-3 text-ink-muted">
                             <span className="inline-flex flex-wrap items-center gap-1.5">
                               <span>{row.source}</span>
-                              {isSimulatedRow(row) && <SimBadge />}
+                              {isSimulatedRow(row, isSimulated) && <SimBadge />}
                             </span>
                           </td>
                           <td className="py-2.5 pr-3 text-ink-muted">{row.sessionId || '—'}</td>

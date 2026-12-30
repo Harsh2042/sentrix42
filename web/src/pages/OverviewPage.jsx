@@ -21,7 +21,6 @@ import {
   WifiOff,
 } from 'lucide-react';
 import {
-  IS_SIMULATED,
   useRoverConnection,
 } from '../context/RoverConnectionContext';
 import { useAuth } from '../context/AuthContext';
@@ -93,9 +92,9 @@ function formatBytes(bytes) {
   return `${bytes} B`;
 }
 
-function sourceLabel(source) {
+function sourceLabel(source, isSimulated) {
   if (!source) return 'Unknown';
-  if (source === 'rover') return IS_SIMULATED ? 'Simulated rover' : 'Rover';
+  if (source === 'rover') return isSimulated ? 'Simulated rover' : 'Rover';
   if (source === 'server') return 'Server';
   return source;
 }
@@ -107,7 +106,8 @@ function humanizeStatus(val) {
 }
 
 function SimBadge({ label = 'Simulated' }) {
-  if (!IS_SIMULATED) return null;
+  const { isSimulated } = useRoverConnection();
+  if (!isSimulated) return null;
   return (
     <span className="sx-badge-lavender inline-flex items-center px-2.5 py-0.5 text-[12px] font-semibold">
       {label}
@@ -116,6 +116,7 @@ function SimBadge({ label = 'Simulated' }) {
 }
 
 function FreshnessFooter({ entry, ageMs, stale, staleAfterMs }) {
+  const { isSimulated } = useRoverConnection();
   if (!entry) return null;
   const staleText = formatStaleLabel(staleAfterMs);
   return (
@@ -123,7 +124,7 @@ function FreshnessFooter({ entry, ageMs, stale, staleAfterMs }) {
       <span>
         {stale ? staleText : 'Live'} · Last updated: {formatLocalTime(entry.timestamp)} ({formatAge(ageMs)})
       </span>
-      <span>{sourceLabel(entry.source)}</span>
+      <span>{sourceLabel(entry.source, isSimulated)}</span>
     </div>
   );
 }
@@ -260,7 +261,7 @@ export function OverviewPage({ page, headingRef, onNavigate }) {
   }, [fetchActivity]);
 
   const fetchSimStatus = useCallback(async () => {
-    if (!IS_SIMULATED || !isAdmin) {
+    if (!conn.isSimulated || !isAdmin) {
       setSimStatus(null);
       setSimError(null);
       return;
@@ -274,14 +275,14 @@ export function OverviewPage({ page, headingRef, onNavigate }) {
     } catch {
       setSimError('Test controls unavailable right now.');
     }
-  }, [isAdmin]);
+  }, [conn.isSimulated, isAdmin]);
 
   useEffect(() => {
     fetchSimStatus();
-    if (!IS_SIMULATED || !isAdmin) return undefined;
+    if (!conn.isSimulated || !isAdmin) return undefined;
     const id = setInterval(fetchSimStatus, 3000);
     return () => clearInterval(id);
-  }, [fetchSimStatus, isAdmin]);
+  }, [fetchSimStatus, conn.isSimulated, isAdmin]);
 
   async function toggleSimFault(key) {
     if (!isAdmin) return;
@@ -361,7 +362,7 @@ export function OverviewPage({ page, headingRef, onNavigate }) {
       items.push({
         id: `mh-${mh.id}`,
         epochMs: mh.epochMs,
-        source: mh.source === 'rover' ? sourceLabel('rover') : mh.source,
+        source: mh.source === 'rover' ? sourceLabel('rover', conn.isSimulated) : mh.source,
         label: `Mode changed from ${formatModeLabel(mh.fromMode, false)} to ${formatModeLabel(mh.toMode, false)}`,
         detail: mh.status === 'rejected' ? (mh.reason || 'Change refused') : '',
         tone: mh.status === 'rejected' ? 'error' : 'info',
@@ -384,7 +385,7 @@ export function OverviewPage({ page, headingRef, onNavigate }) {
       items.push({
         id: `al-${al.alert_id}-${al.event}-${al.timestamp}`,
         epochMs: al.timestamp,
-        source: sourceLabel(al.source || 'rover'),
+        source: sourceLabel(al.source || 'rover', conn.isSimulated),
         label: al.message || humanizeStatus(al.code),
         detail: humanizeStatus(al.event),
         tone: al.active ? 'error' : 'info',
@@ -441,7 +442,7 @@ export function OverviewPage({ page, headingRef, onNavigate }) {
                 ? `Live · ${formatAge(lastConnAge)}`
                 : `Stale · ${formatAge(lastConnAge)}`}
           </span>
-          <span>Source: <strong className="text-ink">{IS_SIMULATED ? 'Simulated rover' : 'Rover'}</strong></span>
+          <span>Source: <strong className="text-ink">{conn.isSimulated ? 'Simulated rover' : 'Rover'}</strong></span>
         </div>
       </div>
 
@@ -734,7 +735,7 @@ export function OverviewPage({ page, headingRef, onNavigate }) {
             samples={conn.history.battery}
             valueKey="value"
             unit="V"
-            source={sourceLabel(batMeta.entry?.source || 'rover')}
+            source={sourceLabel(batMeta.entry?.source || 'rover', conn.isSimulated)}
             freshnessLabel={batMeta.entry ? formatAge(batMeta.ageMs) : 'Unknown'}
             lastUpdatedAt={batMeta.entry?.timestamp ?? null}
             stale={batMeta.stale}
@@ -746,7 +747,7 @@ export function OverviewPage({ page, headingRef, onNavigate }) {
             samples={conn.history.sensor}
             valueKey="value"
             unit="m"
-            source={sourceLabel(sensorMeta.entry?.source || 'rover')}
+            source={sourceLabel(sensorMeta.entry?.source || 'rover', conn.isSimulated)}
             freshnessLabel={sensorMeta.entry ? formatAge(sensorMeta.ageMs) : 'Unknown'}
             lastUpdatedAt={sensorMeta.entry?.timestamp ?? null}
             stale={sensorMeta.stale}
@@ -758,7 +759,7 @@ export function OverviewPage({ page, headingRef, onNavigate }) {
             samples={conn.history.connection}
             valueKey="rssi"
             unit="dBm"
-            source={sourceLabel(netMeta.entry?.source || 'rover')}
+            source={sourceLabel(netMeta.entry?.source || 'rover', conn.isSimulated)}
             freshnessLabel={netMeta.entry ? formatAge(netMeta.ageMs) : 'Unknown'}
             lastUpdatedAt={netMeta.entry?.timestamp ?? null}
             stale={netMeta.stale}
@@ -827,7 +828,7 @@ export function OverviewPage({ page, headingRef, onNavigate }) {
                 ]}
               />
               <p className="border-t border-border pt-2 text-[12px] text-ink-muted">
-                Last updated: {formatLocalTime(lastAi.timestamp)} ({formatAge(Math.max(0, conn.nowMs - lastAi.receivedAt))}) · {sourceLabel(lastAi.source)}
+                Last updated: {formatLocalTime(lastAi.timestamp)} ({formatAge(Math.max(0, conn.nowMs - lastAi.receivedAt))}) · {sourceLabel(lastAi.source, conn.isSimulated)}
               </p>
             </>
           ) : (
@@ -981,7 +982,7 @@ export function OverviewPage({ page, headingRef, onNavigate }) {
             </div>
           </div>
 
-          {IS_SIMULATED && isAdmin && simStatus?.simulated === true && (
+          {conn.isSimulated && isAdmin && simStatus?.simulated === true && (
             <div className="space-y-2">
               {simError && (
                 <p className="text-[12px] font-semibold text-error-ink">{simError}</p>

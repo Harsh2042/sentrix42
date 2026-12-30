@@ -15,7 +15,6 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import {
-  IS_SIMULATED,
   useRoverConnection,
 } from '../context/RoverConnectionContext';
 import { TAB_ID } from '../lib/wsManager';
@@ -89,7 +88,8 @@ function formatLocalTime(epochMs) {
 }
 
 function SimBadge() {
-  if (!IS_SIMULATED) return null;
+  const { isSimulated } = useRoverConnection();
+  if (!isSimulated) return null;
   return (
     <span className="sx-badge-lavender inline-flex items-center px-2.5 py-0.5 text-[12px] font-semibold">
       Simulated

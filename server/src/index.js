@@ -453,6 +453,7 @@ function buildServerNetworkPayload() {
     link_state: linkState,
     transport: 'unknown',
     network_label: 'rover-link',
+    simulated: config.roverSimulated,
     rssi_dbm: null,
     rtt_ms: roverLastRttMs,
     packet_loss_pct: null,
@@ -604,7 +605,11 @@ function connectToRover() {
   setRoverLinkState(hasEverConnectedRover ? 'reconnecting' : 'connecting');
   console.log(`[server] Connecting to rover at ${config.roverUrl} ...`);
 
-  const ws = new WebSocket(config.roverUrl, { maxPayload: 4096 });
+  const wsOptions = { maxPayload: 4096 };
+  if (config.roverAuthToken) {
+    wsOptions.headers = { Authorization: `Bearer ${config.roverAuthToken}` };
+  }
+  const ws = new WebSocket(config.roverUrl, wsOptions);
   roverWs = ws;
 
   ws.on('open', () => {
@@ -719,6 +724,25 @@ function connectToRover() {
           'server'
         );
       }
+      setRoverLinkState('disconnected');
+      scheduleRoverReconnect();
+    }
+  });
+
+  ws.on('unexpected-response', (_req, res) => {
+    const code = res.statusCode || 0;
+    if (code === 401) {
+      console.error('[server] Rover rejected WebSocket handshake (401 Unauthorized). Check ROVER_AUTH_TOKEN.');
+    } else if (code === 409) {
+      console.error('[server] Rover refused WebSocket handshake (409 Conflict): another client is already connected.');
+    } else {
+      console.warn(`[server] Rover returned unexpected HTTP status ${code} during WebSocket handshake.`);
+    }
+    try { res.resume(); } catch {}
+    clearRoverTimers();
+    if (roverWs === ws) {
+      roverWs = null;
+      rejectPendingOnRoverLoss();
       setRoverLinkState('disconnected');
       scheduleRoverReconnect();
     }
@@ -1607,6 +1631,7 @@ const httpServer = http.createServer(async (req, res) => {
     sendJson(res, 200, {
       status: 'ok',
       roverLinkState,
+      roverSimulated: config.roverSimulated,
       serverEstopLatched: em.estopLatched,
       emergencyStatus: em.status,
       clients: clients.size,
@@ -1620,7 +1645,7 @@ const httpServer = http.createServer(async (req, res) => {
   if (req.method === 'GET' && url.pathname === '/api/emergency/status') {
     const auth = requireHttpSession(req, res, action, null, { touch: false });
     if (!auth) return;
-    sendJson(res, 200, getEmergencyState());
+    sendJson(res, 200, { ...getEmergencyState(), roverSimulated: config.roverSimulated });
     return;
   }
 
@@ -3255,7 +3280,10 @@ httpServer.listen(config.port, config.host, () => {
     description: `Server started (ROVER_URL configured). Retention: ${getLogRetentionSettings().retentionDays} days.`,
   });
   console.log(`[server] Listening on http://${config.host}:${config.port} (WS: ${config.wsPath})`);
-  console.log(`[server] Configured rover address (ROVER_URL): ${config.roverUrl}`);
+  console.log(`[server] Configured rover address (ROVER_URL): ${config.roverUrl} (simulated=${config.roverSimulated})`);
+  if (!config.roverSimulated && !config.roverAuthToken) {
+    console.warn('[server] WARNING: ROVER_SIMULATED=false but ROVER_AUTH_TOKEN is empty. Real ESP32 firmware requires a shared token.');
+  }
   if (!hasAdminUser()) {
     console.warn('[server] WARNING: No Admin account exists yet. Run "npm run setup-admin" in server/ to create the first Admin.');
   }

@@ -37,6 +37,9 @@ export const config = {
   wsPath: process.env.WS_PATH || '/ws/client',
   roverUrl,
   roverSimulated,
+  // Shared secret token sent at WebSocket HTTP upgrade (Authorization: Bearer <token>).
+  // Required by ESP32 firmware so other devices on the Wi-Fi cannot connect or drive it.
+  roverAuthToken: (process.env.ROVER_AUTH_TOKEN || '').trim(),
   // Optional camera base URL (never hardcoded in server/web code; configure via .env or Admin camera settings).
   cameraUrl: (process.env.CAMERA_URL || '').trim(),
   // Optional Phase 18 AI ingest bearer token (no default secret; can ONLY POST to /api/ai/ingest).

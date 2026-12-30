@@ -7,6 +7,7 @@ import {
   TELEMETRY_INTERVAL_MS,
 } from './telemetryRates.js';
 import { hasValidGpsFix, shouldAppendGpsPoint } from './geo.js';
+import { IS_DEMO_MODE } from './demoFlag.js';
 
 const PROTOCOL_VERSION = '1.0';
 const MAX_MESSAGE_BYTES = 4096;
@@ -145,6 +146,7 @@ class RoverWsManager {
       connectionState: 'disconnected',
       roverLinkState: 'unknown',
       roverLinkTimestamp: null,
+      roverSimulated: IS_DEMO_MODE ? true : null,
       reconnectAttempt: 0,
       outSeq: 0,
       inSeq: 0,
@@ -195,9 +197,12 @@ class RoverWsManager {
 
   applyServerEmergencyStatus(data) {
     if (!data || typeof data !== 'object') return;
+    const simPatch =
+      typeof data.roverSimulated === 'boolean' ? { roverSimulated: data.roverSimulated } : {};
     if (!data.estopLatched) {
       if (this.state.emergency.latched) {
         this.updateState({
+          ...simPatch,
           emergency: {
             latched: false,
             status: 'idle',
@@ -206,6 +211,8 @@ class RoverWsManager {
             resetNotice: this.state.emergency.resetNotice,
           },
         });
+      } else if ('roverSimulated' in simPatch) {
+        this.updateState(simPatch);
       }
       return;
     }
@@ -217,6 +224,7 @@ class RoverWsManager {
           ? 'Stop sent'
           : 'Not confirmed. Use the physical stop.';
     this.updateState({
+      ...simPatch,
       emergency: {
         latched: true,
         status,
@@ -761,8 +769,13 @@ class RoverWsManager {
     if (msg.type === 'telemetry.network' && msg.source === 'server') {
       const nextLink = msg.payload?.link_state || 'unknown';
       const prevLink = this.state.roverLinkState;
+      const simPatch =
+        typeof msg.payload?.simulated === 'boolean'
+          ? { roverSimulated: msg.payload.simulated }
+          : {};
       this.updateState({
         ...basePatch,
+        ...simPatch,
         roverLinkState: nextLink,
         roverLinkTimestamp: msg.timestamp,
       });

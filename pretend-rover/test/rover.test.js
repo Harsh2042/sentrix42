@@ -243,3 +243,69 @@ test('pretend-rover /sim/* refuses direct browser calls (Origin / Sec-Fetch-Site
     rover.kill();
   }
 });
+
+test('pretend-rover enforces ROVER_AUTH_TOKEN (401) and single active connection (409)', async () => {
+  const { spawnSync } = await import('node:child_process');
+  // Non-loopback bind without token must exit non-zero.
+  const badBind = spawnSync(process.execPath, ['src/index.js'], {
+    env: { ...process.env, PORT: '4298', HOST: '0.0.0.0', ROVER_AUTH_TOKEN: '' },
+    encoding: 'utf8',
+    timeout: 2000,
+  });
+  assert.notEqual(badBind.status, 0);
+
+  const PORT = '4297';
+  const TOKEN = 'test-rover-secret-token-123456';
+  const rover = spawn(process.execPath, ['src/index.js'], {
+    env: { ...process.env, PORT, HOST: '127.0.0.1', ROVER_AUTH_TOKEN: TOKEN },
+    stdio: 'ignore',
+  });
+  let ws1;
+  let ws2;
+  const openWith = (headers) =>
+    new Promise((resolve) => {
+      const sock = new WebSocket(`ws://127.0.0.1:${PORT}/ws/rover`, { headers });
+      sock.once('open', () => resolve({ ok: true, sock }));
+      sock.once('unexpected-response', (_req, res) => {
+        res.resume();
+        resolve({ ok: false, status: res.statusCode, sock });
+      });
+      sock.once('error', () => {});
+    });
+  try {
+    for (let i = 0; i < 25; i++) {
+      try { if ((await fetch(`http://127.0.0.1:${PORT}/health`)).ok) break; } catch {}
+      await wait(100);
+    }
+
+    const noTok = await openWith({});
+    assert.equal(noTok.ok, false);
+    assert.equal(noTok.status, 401);
+
+    const wrongTok = await openWith({ Authorization: 'Bearer wrong-token' });
+    assert.equal(wrongTok.ok, false);
+    assert.equal(wrongTok.status, 401);
+
+    const first = await openWith({ Authorization: `Bearer ${TOKEN}` });
+    assert.equal(first.ok, true);
+    ws1 = first.sock;
+
+    // Second concurrent client with valid token must be refused with 409; ws1 stays open!
+    const second = await openWith({ Authorization: `Bearer ${TOKEN}` });
+    assert.equal(second.ok, false);
+    assert.equal(second.status, 409);
+    assert.equal(ws1.readyState, WebSocket.OPEN);
+
+    ws1.close();
+    await wait(150);
+
+    // After ws1 disconnects, a new authorized connection succeeds.
+    const retry = await openWith({ Authorization: `Bearer ${TOKEN}` });
+    assert.equal(retry.ok, true);
+    ws2 = retry.sock;
+  } finally {
+    try { ws1?.close(); } catch {}
+    try { ws2?.close(); } catch {}
+    rover.kill();
+  }
+});

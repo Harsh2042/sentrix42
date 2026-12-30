@@ -907,7 +907,7 @@ export function installDemoRuntime() {
         state.direction = 'none';
         state.speedPct = 0;
         state.leaseExpiresAt = 0;
-        broadcast('telemetry.network', { link_state: 'disconnected', error_code: 'COMM_LOSS' }, 'server');
+        broadcast('telemetry.network', { link_state: 'disconnected', simulated: true, error_code: 'COMM_LOSS' }, 'server');
         for (const ws of [...sockets]) {
           ws._dropForLinkLoss();
         }
@@ -946,7 +946,7 @@ export function installDemoRuntime() {
         }
         this.readyState = DemoWebSocket.OPEN;
         this._emit('open', {});
-        this._deliver('telemetry.network', { link_state: 'connected', error_code: null }, 'server');
+        this._deliver('telemetry.network', { link_state: 'connected', simulated: true, error_code: null }, 'server');
         const p = payloads();
         for (const k of ['system', 'network', 'battery', 'motors', 'sensors', 'camera', 'ai']) {
           this._deliver(`telemetry.${k}`, p[k], 'rover');
@@ -1378,7 +1378,7 @@ export function installDemoRuntime() {
       });
     }
 
-    if (p === '/api/emergency/status') return jsonRes({ estopLatched: state.estopLatched, status: state.estopStatus, triggeredAt: state.estopTriggeredAt });
+    if (p === '/api/emergency/status') return jsonRes({ estopLatched: state.estopLatched, status: state.estopStatus, triggeredAt: state.estopTriggeredAt, roverSimulated: true });
     if (p === '/api/sim/status') {
       if (!isAdmin) return jsonRes({ error: 'Admin role required.' }, 403);
       return jsonRes({ ...getSimStatus(), available: true });

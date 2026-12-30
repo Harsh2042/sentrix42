@@ -12,7 +12,7 @@ flowchart LR
     R["Pretend Rover (pretend-rover/ :4001)"]
     C["Pretend Camera (pretend-camera/ :4002)"]
     A["Python AI Service (ai/ :4003 + detector.py)"]
-    E["Future Real ESP32 (firmware/ - Not built)"]
+    E["Future Real ESP32 (firmware/ v0.1 LED-only - NOT TESTED)"]
 
     B -- "HTTP /api/* + WS /ws/client?tabId=..." --> S
     S -- "read/write" --> D
@@ -45,7 +45,7 @@ The brief PDF (Section 2, page 4) describes the Node.js backend as *"Optional ba
 - Proxies MJPEG camera (`CAMERA_URL`) and Admin-only `/api/sim/*` faults (skipped when `ROVER_SIMULATED=false`).
 - Accepts AI observations solely on `POST /api/ai/ingest` with scoped `AI_INGEST_TOKEN` (no control rights).
 - Persists users, emergency latch, alerts, mode history, `settings.json`, `audit.jsonl`, `ai-snapshots/`, and `sentrix-logs.sqlite` (logs, missions, analytics samples, device inventory) in `server/data/`.
-- Connects upstream to `ROVER_URL` with exponential backoff (`1–5 s`) and `1 s` heartbeat.
+- Connects upstream to `ROVER_URL` with `Authorization: Bearer <ROVER_AUTH_TOKEN>`, exponential backoff (`1–5 s`), and `1 s` heartbeat; single `ROVER_SIMULATED` drives SQLite, `/api/sim/*`, and UI `Simulated` badges.
 
 ### 3. Pretend Rover (`pretend-rover/`)
 - Listens on `ws://127.0.0.1:4001/ws/rover`.
@@ -57,5 +57,5 @@ The brief PDF (Section 2, page 4) describes the Node.js backend as *"Optional ba
 - `pretend-camera/` serves a standalone simulated MJPEG stream on `127.0.0.1:4002` (isolated from rover control; refuses direct browser origins).
 - `ai/webcam_server.py` serves local webcam MJPEG on `127.0.0.1:4003` only; `ai/detector.py` runs offline `yolo26n.pt` (AGPL-3.0, accuracy `Not measured`) and posts neutral detection events to `POST /api/ai/ingest` without movement control rights.
 
-### 5. Future Hardware Layer (`Not built / Planned`)
-- Real ESP32 firmware (`firmware/` — not built yet): will implement [messages.md](../messages.md) and independent hardwired physical E-stop cutoff once hardware models are confirmed in [parts-list.md](../parts-list.md).
+### 5. ESP32 Firmware (`firmware/` v0.1 LED-only — `NOT TESTED`)
+- `firmware/` contains an Arduino + PlatformIO sketch (`0.1.0-esp32-led`, built-in LED GPIO `2` proxy, **no motors** yet, motor/sensor pins `TBD`). Enforces `ROVER_AUTH_TOKEN`, single active link, `standby` startup, `250–500 ms` lease stop, and latched E-stop; keeps Wi-Fi/token in gitignored `secrets.h`. PlatformIO compilation and board testing remain `NOT TESTED`.

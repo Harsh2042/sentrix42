@@ -26,7 +26,7 @@ Web control, telemetry, safety, and diagnostics console for the SENTRIX rover, b
   - [`docs/FINAL_TEST.md`](docs/FINAL_TEST.md) — Final acceptance test report against the brief PDF Section 8 checklist.
   - [`docs/HANDOVER.md`](docs/HANDOVER.md) — Master handover index linking every guide and reference file.
 
-*(The `firmware/` folder is intentionally omitted until the ESP32 firmware phase begins.)*
+*(The `firmware/` folder now holds the v0.1 LED-only Arduino/PlatformIO scaffold — no motors wired yet, not compiled or board-tested.)*
 
 ## 1. Install Dependencies
 
@@ -91,10 +91,11 @@ The rover WebSocket endpoint is controlled by one environment setting on the ser
 
 ```env
 ROVER_URL=ws://<esp32-ip>:<port>/ws/rover
+ROVER_AUTH_TOKEN=<same-random-token-as-firmware-secrets.h>
 ROVER_SIMULATED=false
 ```
 
-When using real hardware, set `VITE_SIMULATED=false` in `web/.env.local`. (Fault controls are proxied through Admin-only server `/api/sim/*` endpoints and automatically disabled when `ROVER_SIMULATED=false`.)
+`ROVER_SIMULATED` on the server is the **single setting** controlling SQLite `is_simulated`, `/api/sim/*` fault buttons (automatically disabled when `false`), and every **`Simulated`** badge in the web UI. *(There is no separate `VITE_SIMULATED` override.)*
 
 ## 4. Build the Frontend
 

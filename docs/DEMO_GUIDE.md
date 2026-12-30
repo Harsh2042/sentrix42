@@ -106,7 +106,7 @@ Get-CimInstance Win32_Process |
   ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
 ```
 
-> **Config note (hardware switchover):** Server `ROVER_SIMULATED` (runtime env) and web app `VITE_SIMULATED` (build/dev-start env) are currently separate settings — when switching between pretend rover and real ESP32, make sure both match so data is never mislabelled.
+> **Config note (hardware switchover):** `ROVER_SIMULATED` on the server is now the single source of truth for SQLite `is_simulated`, `/api/sim/*` fault buttons, and all UI **`Simulated`** badges (no separate `VITE_SIMULATED` override). Set `ROVER_URL`, `ROVER_AUTH_TOKEN`, and `ROVER_SIMULATED=false` on `server/` when connecting a real ESP32.
 
 ## Related Files
 

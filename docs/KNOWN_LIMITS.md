@@ -6,7 +6,7 @@ This file lists what is **not built**, **not tested yet**, and **simulated** tod
 
 | Item | Why It Is Not Built | Brief Required? |
 | --- | --- | --- |
-| **ESP32 firmware (`firmware/`)** | Waiting for final board, motor driver, sensor, and pin selections in [parts-list.md](parts-list.md) and [PIN_MAP.md](PIN_MAP.md). | **Yes** — required for real-hardware prototype. |
+| **ESP32 motor/sensor firmware** | First LED-only version (`firmware/`, `v0.1.0-esp32-led`, no motors) is written with token auth, single connection, lease stop, and E-stop latch — **but not compiled yet (PlatformIO not installed) and NOT TESTED on a physical board**. Motor/sensor code waits for confirmed parts in [parts-list.md](parts-list.md) and [PIN_MAP.md](PIN_MAP.md). | **Yes** — required for real-hardware prototype. |
 | **Autonomous navigation & route planning** | Explicitly future scope; turned off in the UI and rejected by the server (`MODE_TRANSITION_DENIED`). | **No** — future scope only. |
 | **Video recording** | Waiting for the final camera choice and storage plan. | **No** — optional / conditional. |
 | **Remote firmware flashing (OTA upload)** | Excluded on purpose for safety; Device Management only records manual update notes. | **No** — excluded from first prototype. |

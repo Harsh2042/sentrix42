@@ -14,7 +14,6 @@ import {
   Wrench,
 } from 'lucide-react';
 import {
-  IS_SIMULATED,
   useRoverConnection,
 } from '../context/RoverConnectionContext';
 import { useAuth } from '../context/AuthContext';
@@ -36,7 +35,8 @@ function formatAge(ageMs) {
 }
 
 function SimBadge() {
-  if (!IS_SIMULATED) return null;
+  const { isSimulated } = useRoverConnection();
+  if (!isSimulated) return null;
   return (
     <span className="sx-badge-lavender inline-flex items-center px-2.5 py-0.5 text-[12px] font-semibold">
       Simulated
@@ -246,7 +246,7 @@ export function SensorMonitoringPage({ page, headingRef }) {
     conn.connectionState !== 'connected' || conn.roverLinkState !== 'connected';
 
   const fetchSimStatus = useCallback(async () => {
-    if (!IS_SIMULATED || !isAdmin) {
+    if (!conn.isSimulated || !isAdmin) {
       setSimStatus(null);
       return;
     }
@@ -259,7 +259,7 @@ export function SensorMonitoringPage({ page, headingRef }) {
     } catch {
       // ignore if sim API not running
     }
-  }, [isAdmin]);
+  }, [conn.isSimulated, isAdmin]);
 
   useEffect(() => {
     fetchSimStatus();
@@ -416,7 +416,7 @@ export function SensorMonitoringPage({ page, headingRef }) {
         </div>
 
         {/* Quick simulated sensor test buttons */}
-        {IS_SIMULATED && isAdmin && simStatus?.simulated === true && (
+        {conn.isSimulated && isAdmin && simStatus?.simulated === true && (
           <div className="sx-card-pink flex flex-wrap items-center gap-2 px-4 py-3">
             <span className="flex items-center gap-1.5 text-[12px] font-semibold uppercase tracking-[0.08em] text-ink">
               <FlaskConical className="h-4 w-4 text-accent" aria-hidden="true" />

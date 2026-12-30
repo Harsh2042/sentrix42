@@ -6,7 +6,7 @@
 
 1. **Finalize parts & pins:** Replace every `TBD` in [parts-list.md](parts-list.md) and [PIN_MAP.md](PIN_MAP.md) (check 3.3 V logic, motor stall current, and separate power rails for logic vs motors).
 2. **Hardwired Emergency Stop:** Wire the physical NC emergency stop button to cut **motor power directly** (independent of ESP32/Wi-Fi). Wire an optional aux pin so firmware reports `physical_estop_engaged`.
-3. **WebSocket link & safe startup:** Connect ESP32 to local Wi-Fi (store Wi-Fi credentials in gitignored `secrets.h`, never in messages or Git). Serve WebSocket `/ws/rover` speaking JSON **`version: "1.0"`** from [messages.md](messages.md).
+3. **WebSocket link & safe startup:** `firmware/` v0.1 (`0.1.0-esp32-led`, LED-only, no motors) is already scaffolded in `firmware/`. Copy `firmware/include/secrets.example.h` → `firmware/include/secrets.h` (gitignored), fill Wi-Fi and a random 16+ char `ROVER_AUTH_TOKEN`, and serve WebSocket `/ws/rover` speaking JSON **`version: "1.0"`** from [messages.md](messages.md).
 4. **Bench motion + safety stops:** Implement `control.move`, `control.stop`, `control.estop`, `control.estop_reset`, `mode.set`, `system.ping`, and `telemetry.request` **with wheels off the ground**.
 5. **Real readings only:** Emit `telemetry.system`, `network`, `battery`, `motors`, `sensors`, and `alerts` at the rates in [messages.md](messages.md). Omit or send `null` for any sensor not fitted (never send fake `0`).
 
@@ -25,11 +25,14 @@ Update `server/.env` (or set environment variables in PowerShell) to point to th
 
 ```env
 ROVER_URL=ws://<esp32-ip>:<port>/ws/rover
+ROVER_AUTH_TOKEN=<same-random-token-as-secrets.h>
 ROVER_SIMULATED=false
 ROVER_MAX_SPEED_PCT=<your-tested-safe-limit>
 ```
 
-Set `VITE_SIMULATED=false` in `web/.env.local`. Then start `server/` and `web/` normally — simulation fault buttons automatically disable when `ROVER_SIMULATED=false`.
+The server sends `Authorization: Bearer <ROVER_AUTH_TOKEN>` on the WebSocket HTTP Upgrade handshake (never inside JSON messages). `ROVER_SIMULATED=false` automatically turns off **`Simulated`** labels and `/api/sim/*` fault buttons across the entire web app — there is no separate frontend simulated flag.
+
+> **Current status:** `firmware/` v0.1 is **NOT TESTED** on a physical board and has **not been compiled yet** (PlatformIO is not installed). Motor pins stay `TBD`.
 
 ## 4. How to Test (Wheels Off the Ground First!)
 

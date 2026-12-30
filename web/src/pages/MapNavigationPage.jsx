@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   AlertTriangle,
   ClockAlert,
@@ -14,7 +14,6 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import {
-  IS_SIMULATED,
   useRoverConnection,
 } from '../context/RoverConnectionContext';
 import {
@@ -33,10 +32,13 @@ import {
   projectToMeters,
 } from '../lib/geo';
 
-const STORAGE_KEY = IS_SIMULATED
-  ? 'sentrix.map.markers.sim.v1'
-  : 'sentrix.map.markers.real.v1';
 const MAX_MARKERS = 20;
+
+function markerStorageKey(isSimulated) {
+  return isSimulated
+    ? 'sentrix.map.markers.sim.v1'
+    : 'sentrix.map.markers.real.v1';
+}
 
 function formatLocalTime(epochMs) {
   if (epochMs == null) return 'Unknown';
@@ -65,9 +67,9 @@ function formatMeters(m) {
   return `${m.toFixed(1)} m`;
 }
 
-function loadMarkers() {
+function loadMarkers(isSimulated) {
   try {
-    const raw = window.localStorage.getItem(STORAGE_KEY);
+    const raw = window.localStorage.getItem(markerStorageKey(isSimulated));
     if (!raw) return [];
     const parsed = JSON.parse(raw);
     if (!Array.isArray(parsed)) return [];
@@ -85,16 +87,17 @@ function loadMarkers() {
   }
 }
 
-function saveMarkers(list) {
+function saveMarkers(list, isSimulated) {
   try {
-    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(list));
+    window.localStorage.setItem(markerStorageKey(isSimulated), JSON.stringify(list));
   } catch {
     // ignore storage quota errors
   }
 }
 
 function SimBadge() {
-  if (!IS_SIMULATED) return null;
+  const { isSimulated } = useRoverConnection();
+  if (!isSimulated) return null;
   return (
     <span className="sx-badge-lavender inline-flex items-center px-2.5 py-0.5 text-[12px] font-semibold">
       Simulated
@@ -118,6 +121,7 @@ function OfflineCoordinatePlot({
   headingDeg,
   trail,
   markers,
+  isSimulated,
 }) {
   const W = 560;
   const H = 340;
@@ -189,7 +193,7 @@ function OfflineCoordinatePlot({
         viewBox={`0 0 ${W} ${H}`}
         className="h-auto w-full rounded-2xl border border-border bg-canvas"
         role="img"
-        aria-label={`Offline coordinate plot showing ${IS_SIMULATED ? 'simulated ' : ''}rover position, ${trailSvg.length} trail points, and ${markers.length} markers`}
+        aria-label={`Offline coordinate plot showing ${isSimulated ? 'simulated ' : ''}rover position, ${trailSvg.length} trail points, and ${markers.length} markers`}
       >
         {/* Grid */}
         {[-1, -0.5, 0, 0.5, 1].map((frac) => {
@@ -229,7 +233,7 @@ function OfflineCoordinatePlot({
         </g>
 
         {/* Simulated watermark inside plot */}
-        {IS_SIMULATED && (
+        {isSimulated && (
           <g transform="translate(14, 14)">
             <rect width="92" height="22" rx="11" fill="var(--color-soft-purple)" stroke="var(--color-soft-purple-border)" />
             <text x="46" y="15" textAnchor="middle" fontSize="10" fontWeight="700" fill="var(--color-accent-pressed)">
@@ -342,7 +346,10 @@ export function MapNavigationPage({ page, headingRef }) {
   const conn = useRoverConnection();
   const canEditMarkers = user?.role === 'Admin' || user?.role === 'Operator';
 
-  const [markers, setMarkers] = useState(loadMarkers);
+  const [markers, setMarkers] = useState(() => loadMarkers(conn.isSimulated));
+  useEffect(() => {
+    setMarkers(loadMarkers(conn.isSimulated));
+  }, [conn.isSimulated]);
   const [markerLabel, setMarkerLabel] = useState('');
   const [markerLat, setMarkerLat] = useState('');
   const [markerLon, setMarkerLon] = useState('');
@@ -365,7 +372,7 @@ export function MapNavigationPage({ page, headingRef }) {
   else if (gpsMeta.freshnessUnknown) gpsState = 'unknown';
   else if (gpsMeta.stale) gpsState = 'stale';
   else if (!gpsHasCoords) gpsState = 'no_fix';
-  else gpsState = IS_SIMULATED ? 'simulated' : 'live';
+  else gpsState = conn.isSimulated ? 'simulated' : 'live';
 
   const badge = GPS_BADGE_CONFIG[gpsState] || GPS_BADGE_CONFIG.unavailable;
   const BadgeIcon = badge.icon;
@@ -431,12 +438,12 @@ export function MapNavigationPage({ page, headingRef }) {
         label,
         lat: Number(lat.toFixed(6)),
         lon: Number(lon.toFixed(6)),
-        simulated: IS_SIMULATED,
+        simulated: conn.isSimulated,
         createdAt: Date.now(),
       },
     ];
     setMarkers(next);
-    saveMarkers(next);
+    saveMarkers(next, conn.isSimulated);
     setMarkerLabel('');
     setMarkerLat('');
     setMarkerLon('');
@@ -445,12 +452,12 @@ export function MapNavigationPage({ page, headingRef }) {
   function handleRemoveMarker(id) {
     const next = markers.filter((m) => m.id !== id);
     setMarkers(next);
-    saveMarkers(next);
+    saveMarkers(next, conn.isSimulated);
   }
 
   function handleClearAllMarkers() {
     setMarkers([]);
-    saveMarkers([]);
+    saveMarkers([], conn.isSimulated);
     setConfirmClearMarkers(false);
   }
 
@@ -495,13 +502,13 @@ export function MapNavigationPage({ page, headingRef }) {
         <div className="space-y-1">
           <p className="sx-section-label">Location Notice</p>
           <p className="font-medium">
-            {IS_SIMULATED
+            {conn.isSimulated
               ? 'Simulated position — not a real GPS location. '
               : ''}
             Autonomous navigation and route following are future features and are turned off. Indoor mapping requires a separate localization system not yet installed.
           </p>
         </div>
-        {IS_SIMULATED && (
+        {conn.isSimulated && (
           <span className="sx-badge-lavender px-3 py-1 text-[12px] font-semibold">
             Simulated Data
           </span>
@@ -571,6 +578,7 @@ export function MapNavigationPage({ page, headingRef }) {
           </div>
 
           <OfflineCoordinatePlot
+            isSimulated={conn.isSimulated}
             gps={gps}
             gpsValid={gpsHasCoords && gpsState !== 'disconnected' && gpsState !== 'unavailable'}
             headingDeg={effectiveHeading}

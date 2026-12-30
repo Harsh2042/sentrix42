@@ -12,7 +12,8 @@ import {
 
 const RoverConnectionContext = createContext(null);
 
-export const IS_SIMULATED = import.meta.env.VITE_SIMULATED !== 'false';
+// Single source of truth: server config ROVER_SIMULATED (hydrated via /api/emergency/status and server telemetry.network).
+// Defaults safely to true only until the server reports false, so pretend data is never shown as real hardware.
 
 /**
  * Provides ONE shared WebSocket connection across all 19 pages.
@@ -153,7 +154,8 @@ export function RoverConnectionProvider({ children }) {
       staleAfterMs: STALE_AFTER_MS,
       telemetryIntervals: TELEMETRY_INTERVAL_MS,
       streamStaleAfterMs: STREAM_STALE_AFTER_MS,
-      isSimulated: IS_SIMULATED,
+      roverSimulated: snapshot.roverSimulated,
+      isSimulated: snapshot.roverSimulated !== false,
       activeAlertCount,
       unreadAlertCount,
       refreshUnreadAlerts,

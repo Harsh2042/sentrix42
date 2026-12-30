@@ -91,6 +91,13 @@ All participants **MUST** enforce these rules. Any message violating a rule **MU
 - **Mode transition safety:** Changing mode via `mode.set` immediately stops motors and cancels any active `control.move` lease.
 - **Configured speed limit (firmware + server):** Both the server and rover firmware **MUST** enforce the saved safe speed/output limit (always `<=` the hardware maximum). Any `control.move` whose `speed_pct` exceeds the saved limit **MUST** be rejected with `INVALID_RANGE` — never silently clamped or executed. The UI slider must also stop at the saved limit.
 
+### 2.7 Rover Link Authentication & Single-Connection Rule
+
+- **Secret token on HTTP Upgrade handshake:** The server sends `Authorization: Bearer <ROVER_AUTH_TOKEN>` when opening the WebSocket connection to `ROVER_URL`. The token **MUST NEVER** appear inside JSON message payloads (`FORBIDDEN_FIELD`).
+- **Constant-time check (`HTTP 401`):** Real ESP32 firmware **MUST** always require a non-empty `ROVER_AUTH_TOKEN` (stored in gitignored `firmware/include/secrets.h`) and reject missing or wrong tokens with `401 Unauthorized` before upgrading the socket. `pretend-rover` enforces the same check whenever `ROVER_AUTH_TOKEN` is set or when binding to a non-loopback host.
+- **Single rover connection (`HTTP 409`):** A rover (real ESP32 or `pretend-rover`) allows **only one active WebSocket connection at a time**. If a second client tries to connect while a link is already active, the rover **MUST** reject the new client (`HTTP 409 Conflict`, or immediate disconnect without affecting the active session) and **MUST NOT** drop the existing authorized server, reset `seq`, or trigger a motion glitch.
+- **One `Simulated` setting (`ROVER_SIMULATED`):** The server's `ROVER_SIMULATED` setting (defaulting to `true` only for loopback `ROVER_URL`) is the single source of truth for SQLite `is_simulated`, `/api/sim/*` fault access, and the web UI's **`Simulated`** badges (sent to the browser via `/api/emergency/status`, `/health`, and server `telemetry.network.simulated`).
+
 ---
 
 ## 3. Common Message Envelope

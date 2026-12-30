@@ -17,7 +17,6 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import {
-  IS_SIMULATED,
   useRoverConnection,
 } from '../context/RoverConnectionContext';
 import { IS_DEMO_MODE } from '../lib/demoFlag';
@@ -62,7 +61,8 @@ function formatAgeShort(ageMs) {
 }
 
 function SimBadge() {
-  if (!IS_SIMULATED) return null;
+  const { isSimulated } = useRoverConnection();
+  if (!isSimulated) return null;
   return (
     <span className="sx-badge-lavender inline-flex items-center px-2.5 py-0.5 text-[12px] font-semibold">
       Simulated
@@ -514,7 +514,7 @@ export function RobotControlPage({ page, headingRef }) {
   }, [fetchControlStatus]);
 
   useEffect(() => {
-    if (!IS_SIMULATED || !isAdmin) {
+    if (!conn.isSimulated || !isAdmin) {
       setSimEncoders(null);
       return;
     }
@@ -525,7 +525,7 @@ export function RobotControlPage({ page, headingRef }) {
         else setSimEncoders(null);
       })
       .catch(() => {});
-  }, [isAdmin]);
+  }, [conn.isSimulated, isAdmin]);
 
   const sysMeta = conn.getStreamMeta('system');
   const motorMeta = conn.getStreamMeta('motors');
@@ -1115,7 +1115,7 @@ export function RobotControlPage({ page, headingRef }) {
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="text-[15px] font-bold text-ink">Rover & Motors</h2>
           <div className="flex items-center gap-2">
-            {IS_SIMULATED && isAdmin && simEncoders !== null && (
+            {conn.isSimulated && isAdmin && simEncoders !== null && (
               <button
                 type="button"
                 onClick={toggleSimEncoders}

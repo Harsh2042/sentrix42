@@ -12,7 +12,8 @@
 | Motor power rail | `TBD` | Battery pack + BMS + main fuse (`TBD` V / `TBD` A). |
 | Brownout detector | Enabled (target) | Report resets in `telemetry.system` (`BROWNOUT_DETECTED`). |
 | Hardware watchdog | Enabled (target) | Stop motors immediately on watchdog trip. |
-| Firmware location | `firmware/` (`Not built yet`) | Do not create pin definitions until parts are confirmed. |
+| Firmware location | `firmware/` (`v0.1.0-esp32-led`, LED-only) | Motor/sensor pins remain `TBD`; compilation & board tests `NOT TESTED`. |
+| Built-in status LED | `GPIO 2` (`STATUS_LED_PIN`) | Proxy for v0.1 no-motor testing (OFF stopped, ON moving, blink E-stop). |
 
 ## 2. Planned Pin Assignments (All `TBD`)
 
@@ -53,7 +54,8 @@ These match `server/src/config.js` and [messages.md](messages.md):
 | Setting | Default | Notes |
 | --- | --- | --- |
 | Server rover address setting | `ROVER_URL=ws://<esp32-ip>:<port>/ws/rover` | Single setting in `server/.env` |
-| Real hardware flag | `ROVER_SIMULATED=false` | Disables simulation fault endpoints on the server |
+| Rover handshake token | `ROVER_AUTH_TOKEN=<random-token>` | Sent as `Authorization: Bearer` on WS upgrade; **never** in JSON or Git |
+| Real hardware flag | `ROVER_SIMULATED=false` | Single source of truth for SQLite, `/api/sim/*`, and UI `Simulated` badges |
 | Message format | JSON `version: "1.0"` | Max `4096 B` per message |
 | Drive command renewal | `100 ms` | Sent while control is held |
 | Stop timeout (`lease_ms`) | `250–500 ms` (default `300 ms`) | Must stop motors if no valid move command arrives |

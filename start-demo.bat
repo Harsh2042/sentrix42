@@ -57,11 +57,18 @@ if not exist "%ROOT%\server\data\users.json" (
 echo [1/6] Stopping any old SENTRIX copies...
 call "%ROOT%\stop-demo.bat" --quiet
 
-echo [2/6] Preparing random session AI token...
+echo [2/6] Preparing random session tokens...
 set "AI_INGEST_TOKEN="
 for /f "usebackq delims=" %%T in (`node -e "console.log(require('crypto').randomBytes(24).toString('base64url'))"`) do set "AI_INGEST_TOKEN=%%T"
 if not defined AI_INGEST_TOKEN (
   echo ERROR: Failed to generate session AI token.
+  goto :fail
+)
+set "ROVER_AUTH_TOKEN="
+for /f "usebackq delims=" %%R in (`node -e "console.log(require('crypto').randomBytes(24).toString('base64url'))"`) do set "ROVER_AUTH_TOKEN=%%R"
+if not defined ROVER_AUTH_TOKEN (
+  echo ERROR: Failed to generate session rover token.
+  set "AI_INGEST_TOKEN="
   goto :fail
 )
 
@@ -91,6 +98,7 @@ if errorlevel 1 (
   echo ERROR: Server or web app did not become ready in time.
   echo Check the open SENTRIX windows for error messages.
   set "AI_INGEST_TOKEN="
+  set "ROVER_AUTH_TOKEN="
   goto :fail
 )
 
@@ -98,6 +106,7 @@ echo [5/6] Starting AI object detector...
 start "SENTRIX - AI Detector" /D "%ROOT%" cmd /k "ai\.venv\Scripts\python.exe ai/detector.py"
 
 set "AI_INGEST_TOKEN="
+set "ROVER_AUTH_TOKEN="
 
 echo [6/6] Opening http://localhost:5173 ...
 if not defined SENTRIX_NO_BROWSER start "" "http://localhost:5173"

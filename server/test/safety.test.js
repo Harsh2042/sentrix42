@@ -609,9 +609,67 @@ test('server skips /sim HTTP calls when ROVER_SIMULATED=false (real rover)', asy
     // Safe restart must NOT call HTTP /sim/restart when ROVER_SIMULATED=false (returns 501)
     const rstRes = await fetch(`${BASE}/api/system/restart`, { method: 'POST', headers: { Cookie: admC } });
     assert.equal(rstRes.status, 501);
+
+    // Single source of truth: /health and /api/emergency/status report roverSimulated: false
+    const hlth = await (await fetch(`${BASE}/health`)).json();
+    assert.equal(hlth.roverSimulated, false);
+    const em = await (await fetch(`${BASE}/api/emergency/status`, { headers: { Cookie: admC } })).json();
+    assert.equal(em.roverSimulated, false);
   } finally {
     if (server) server.kill();
     if (rover) rover.kill();
+    await wait(300);
+    fs.rmSync(tempDir, { recursive: true, force: true });
+  }
+});
+
+test('server authenticates to ROVER_AUTH_TOKEN-protected rover and rejects wrong token', async () => {
+  const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'sentrix2-roverauth-'));
+  const admPw = crypto.randomBytes(12).toString('base64url');
+  const TOKEN = crypto.randomBytes(18).toString('base64url');
+  const ROVER_PORT = '4197';
+  const SERVER_PORT = '3197';
+  const BASE = `http://127.0.0.1:${SERVER_PORT}`;
+  let rover, serverOk, serverBad;
+  try {
+    assert.equal(spawnSync(process.execPath, ['src/setup-admin.js'], {
+      env: { ...process.env, DATA_DIR: tempDir, ADMIN_USERNAME: 'adm_ra', ADMIN_PASSWORD: admPw },
+      encoding: 'utf8',
+    }).status, 0);
+    rover = spawn(process.execPath, ['../pretend-rover/src/index.js'], {
+      env: { ...process.env, PORT: ROVER_PORT, HOST: '127.0.0.1', ROVER_AUTH_TOKEN: TOKEN },
+      stdio: 'ignore',
+    });
+    for (let i = 0; i < 25; i++) {
+      try { if ((await fetch(`http://127.0.0.1:${ROVER_PORT}/health`)).ok) break; } catch {}
+      await wait(100);
+    }
+
+    // Wrong token must stay disconnected.
+    serverBad = spawn(process.execPath, ['src/index.js'], {
+      env: { ...process.env, DATA_DIR: tempDir, PORT: SERVER_PORT, ROVER_URL: `ws://127.0.0.1:${ROVER_PORT}/ws/rover`, ROVER_AUTH_TOKEN: 'wrong-token-value' },
+      stdio: 'ignore',
+    });
+    await waitForHealth(BASE);
+    await wait(400);
+    const badHealth = await (await fetch(`${BASE}/health`)).json();
+    assert.notEqual(badHealth.roverLinkState, 'connected');
+    serverBad.kill();
+    await wait(300);
+
+    // Matching token connects cleanly and reports roverSimulated: true.
+    serverOk = spawn(process.execPath, ['src/index.js'], {
+      env: { ...process.env, DATA_DIR: tempDir, PORT: SERVER_PORT, ROVER_URL: `ws://127.0.0.1:${ROVER_PORT}/ws/rover`, ROVER_AUTH_TOKEN: TOKEN },
+      stdio: 'ignore',
+    });
+    await waitForHealth(BASE, { requireRover: true });
+    const okHealth = await (await fetch(`${BASE}/health`)).json();
+    assert.equal(okHealth.roverLinkState, 'connected');
+    assert.equal(okHealth.roverSimulated, true);
+  } finally {
+    serverBad?.kill();
+    serverOk?.kill();
+    rover?.kill();
     await wait(300);
     fs.rmSync(tempDir, { recursive: true, force: true });
   }
