@@ -8,16 +8,18 @@
 flowchart LR
     B["Browser (web/ - React + Vite :5173)"]
     S["Node.js Server (server/ :3001)"]
-    D["server/data/ (SQLite + JSON files)"]
+    D["server/data/ (SQLite + JSON + ai-snapshots/)"]
     R["Pretend Rover (pretend-rover/ :4001)"]
-    E["Future Real ESP32 (TBD)"]
-    A["Future AI Computer + Camera (TBD)"]
+    C["Pretend Camera (pretend-camera/ :4002)"]
+    A["Python AI Service (ai/ :4003 + detector.py)"]
+    E["Future Real ESP32 (firmware/ - Not built)"]
 
     B -- "HTTP /api/* + WS /ws/client?tabId=..." --> S
     S -- "read/write" --> D
     S -- "WS /ws/rover (ROVER_URL)" --> R
-    S -. "swap ROVER_URL later" .-> E
-    A -. "separate video stream + telemetry.ai" .-> S
+    S -- "MJPEG proxy (CAMERA_URL)" --> C
+    A -- "POST /api/ai/ingest (AI_INGEST_TOKEN)" --> S
+    S -. "swap ROVER_URL + ROVER_SIMULATED=false" .-> E
 ```
 
 ## Disagreement with Brief PDF
@@ -27,25 +29,33 @@ The brief PDF (Section 2, page 4) describes the Node.js backend as *"Optional ba
 ## Component Responsibilities
 
 ### 1. Web App (`web/`)
-- Displays UI (19 routes, 11 built, 8 placeholder).
-- Holds **one** `wsManager` connection (`RoverConnectionProvider`) and one in-memory `TAB_ID` per tab.
-- Sends REST calls for auth, control lock, settings, alerts, logs, and safe restart.
+- Displays UI (**19 built routes, 0 placeholders**), lazy-loaded per page with offline bundled fonts (`Archivo`, `IBM Plex Sans`).
+- Holds **one** `wsManager` connection (`RoverConnectionProvider`), `SettingsContext`, and one in-memory `TAB_ID` per tab.
+- Sends REST calls for auth, sessions, control lock, settings, camera proxy, AI history, missions, analytics, devices, alerts, logs, and safe restart.
+- Supports opt-in browser-only Demo Mode (`VITE_DEMO_MODE=true`) that never calls `localhost` or a real rover.
+- Fires Emergency Stop and Stop immediately on `pointerdown` for multi-touch safety; keeps Reset inside a deliberate confirmation modal.
 - Never stores passwords or tokens in `localStorage` or `sessionStorage`.
 
 ### 2. Server (`server/`)
-- Single HTTP + WS server (`127.0.0.1:3001`).
-- Verifies `HttpOnly` cookie session and role on every HTTP route and WS message.
-- Enforces single-tab control ownership (`tokenHash` + `tabId`).
-- Validates message envelope, version, size (`4096 B`), `seq`, freshness, forbidden fields, and saved speed limit.
-- Persists emergency latch, alerts, mode history, settings, users, audit log, and SQLite logs in `server/data/`.
+- Single HTTP + WS server (`127.0.0.1:3001`, unencrypted local HTTP/WS unless deployed behind HTTPS/WSS).
+- Verifies `HttpOnly; SameSite=Strict` cookie session, role, and flag-based `isRoot` rules on every HTTP route and WS message.
+- Lists active sessions (no tokens/hashes), allows root-only Admin sign-out, and protects active drive holds from idle timeout expiry.
+- Enforces single-tab control ownership (`tokenHash` + `tabId`), `250–500 ms` lease (`300 ms` default), movement lock, and saved speed limit.
+- Validates message envelope, version (`1.0`), size (`4096 B`), `seq`, freshness, and forbidden fields.
+- Proxies MJPEG camera (`CAMERA_URL`) and Admin-only `/api/sim/*` faults (skipped when `ROVER_SIMULATED=false`).
+- Accepts AI observations solely on `POST /api/ai/ingest` with scoped `AI_INGEST_TOKEN` (no control rights).
+- Persists users, emergency latch, alerts, mode history, `settings.json`, `audit.jsonl`, `ai-snapshots/`, and `sentrix-logs.sqlite` (logs, missions, analytics samples, device inventory) in `server/data/`.
 - Connects upstream to `ROVER_URL` with exponential backoff (`1–5 s`) and `1 s` heartbeat.
 
 ### 3. Pretend Rover (`pretend-rover/`)
 - Listens on `ws://127.0.0.1:4001/ws/rover`.
-- Enforces mode checks, `300 ms` motion lease, speed limit (synced via `POST /sim/limits`), E-stop latch, and `stopMotion('link_loss')` on close.
-- Emits the 7 periodic telemetry streams plus event-driven `telemetry.alerts`.
-- Exposes HTTP fault-injection API (`/sim/status`, `/sim/faults`, `/sim/drop`, `/sim/limits`, `/sim/restart`) for testing only.
+- Enforces mode checks, `250–500 ms` motion lease (`300 ms` default), speed limit (synced via `POST /sim/limits`), E-stop latch, and `stopMotion('link_loss')` on close.
+- Emits telemetry at configured cadences (`100 ms` ultrasonic, `200 ms` motors/encoders, `1 s` battery/system/network/GPS/IR, `2 s` temperature) plus immediate IR/alert/estop events.
+- Exposes HTTP fault-injection API (`/sim/status`, `/sim/faults`, `/sim/drop`, `/sim/limits`, `/sim/restart`) strictly for server-side proxy calls; refuses direct browser `Origin` / `Sec-Fetch-Site` requests.
 
-### 4. Future Hardware Layers (`Planned`)
-- Real ESP32 firmware (`firmware/` — `TBD`): will implement [messages.md](../messages.md) and independent physical E-stop cutoff.
-- Camera & AI computer (`ai/` — `TBD`): video frames will stay off the JSON control link.
+### 4. Pretend Camera (`pretend-camera/`) & AI Service (`ai/`)
+- `pretend-camera/` serves a standalone simulated MJPEG stream on `127.0.0.1:4002` (isolated from rover control; refuses direct browser origins).
+- `ai/webcam_server.py` serves local webcam MJPEG on `127.0.0.1:4003` only; `ai/detector.py` runs offline `yolo26n.pt` (AGPL-3.0, accuracy `Not measured`) and posts neutral detection events to `POST /api/ai/ingest` without movement control rights.
+
+### 5. Future Hardware Layer (`Not built / Planned`)
+- Real ESP32 firmware (`firmware/` — not built yet): will implement [messages.md](../messages.md) and independent hardwired physical E-stop cutoff once hardware models are confirmed in [parts-list.md](../parts-list.md).

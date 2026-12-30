@@ -18,13 +18,13 @@ Build one responsive web platform (**SENTRIX / Sentrix 2**) for laptop and mobil
 
 - **Event:** TECHEXPO 2027 (from the brief PDF).
 - **Roles:** Administrator (`Admin`), Operator (`Operator`), and Viewer (`Viewer`).
-- **Platform:** Laptop and mobile browsers (tested in Microsoft Edge at desktop and `360 px` Overview).
+- **Platform:** Laptop and mobile browsers (tested in Microsoft Edge at `1366×768`, `1280×720`, and `360–915 px` emulation across all 19 pages; physical phone testing remains pending).
 
 ## Scope Today
 
-- **Built (with simulated rover):** Login/roles, shared WebSocket connection, Overview, Robot Control, Operating Modes, Sensor Monitoring, Battery & Power, Motor Management, System Health, Alerts, Logs & History (SQLite + CSV), Network, Security & Users, and Emergency Stop.
-- **Not built yet (placeholder pages):** Live Surveillance, AI Intelligence, Map & Navigation, Analytics & Reports, Device Management, Settings, About, and Mission Sessions.
-- **Not built yet (hardware/software):** Real ESP32 firmware (`firmware/`), real AI service (`ai/`), physical rover hardware (`TBD` in [parts-list.md](../parts-list.md)).
+- **Built (tested with simulated rover/camera):** All **19** web pages — Overview, Robot Control, Live Surveillance, AI Intelligence, Sensor Monitoring, Battery & Power, Motor Management, System Health, Alerts, Operating Modes, Map & Navigation, Logs & History (SQLite + CSV), Analytics & Reports, Device Management, Network, Settings, Security & Users, About (`TECHEXPO 2027`), and Mission Sessions — plus login/roles (flag-based `isRoot`), shared WebSocket manager, Emergency Stop latch, `pretend-rover/`, `pretend-camera/`, and local Python `ai/` detector (`yolo26n.pt` / AGPL-3.0, observations only).
+- **Not built yet:** ESP32 firmware (`firmware/`), autonomous navigation & route planning (future scope), video recording (waits on final camera choice), and remote firmware flashing (excluded for prototype safety).
+- **Not tested yet / Hardware `TBD`:** Physical emergency stop & real rover driving, real ESP32 sensors/encoders/current sensor/GPS (`Not confirmed` in [parts-list.md](../parts-list.md)), real rover camera & AI detection accuracy (`Not measured`), physical iOS/Android phone touch testing, and HTTPS/WSS encrypted local deployment.
 
 ## Known Differences from the Brief PDF
 
@@ -34,7 +34,7 @@ Build one responsive web platform (**SENTRIX / Sentrix 2**) for laptop and mobil
 | Backend server | Optional | Required Node.js server (`server/`) |
 | Storage | Browser/local storage for prototype | Server SQLite DB + JSON files (`server/data/`) |
 | Message format | Flat example JSON + single `telemetry` message | Versioned envelope + 8 separate `telemetry.*` streams ([messages.md](../messages.md)) |
-| Hardware | Real ESP32 target | Simulated by `pretend-rover/` (`SIMULATED` badges); hardware is `TBD` |
+| Hardware | Real ESP32 target | Simulated by `pretend-rover/` & `pretend-camera/` (`Simulated` badges); hardware is `Not confirmed` / `TBD` |
 
 ## Key Rule
 
