@@ -394,14 +394,26 @@
 
 ---
 
+## About Page (Page 18)
+
+| Check | Result | Proof |
+| --- | --- | --- |
+| Build metadata (`__APP_VERSION__`, `__APP_COMMIT__`, `__APP_LAST_UPDATED__`), `JSON v1.0` rules (`250–500 ms` lease), and `AboutPage` unit checks (no `useAuth`/secrets/external URLs) | PASS | `web/vite.config.js` + `web/src/pages/AboutPage.jsx` + `web/test/smoke.test.js` (`24/24 PASS`, `task-4361` default & Demo Mode Vite builds clean). |
+| `SENTRIX`, `TECHEXPO 2027`, goals, team fields resolving `[team name]`/`[names and roles]` to `"Not added yet"` (no brackets rendered), credits (`LaunchKit UI design by Omoniyi`, `Ultralytics YOLO (AGPL-3.0)`), and zero account usernames/passwords inside `#main-content` | PASS | Edge `verify-about-edge.mjs` (`ABOUT-IDENTITY-AND-TEAM`: `hasNotAdded=true, hasBrackets=false`; `ABOUT-CREDITS-AND-NO-ACCOUNTS`: `leakedUser=false, leakedPw=false`); `about-desktop-1280x720.png`. |
+| Software structure (`web/`, `server/`, `pretend-rover/`, `pretend-camera/`, `ai/`, `firmware/`), honest feature statuses using only `Tested with pretend rover` (`19`), `Not tested yet` (`5`), and `Not built` (`4`), and all `11` hardware parts marked `Not confirmed` | PASS | Edge `verify-about-edge.mjs` (`ABOUT-STATUSES-AND-PARTS`: `ok=true`) + `AboutPage.jsx`. |
+| `360×740` mobile layout (`sw=360, cw=360`, buttons `>= 44 px`, all `45` table rows rendered as mobile cards, zero console errors) | PASS | Edge `verify-about-edge.mjs` (`ABOUT-MOBILE-360`: `sw=360, cw=360, shortBtns=[], cardsVisible=45`; `ABOUT-NO-CONSOLE-ERRORS`: `consoleErrs=[]`); `about-mobile-360x740.png`. |
+| Final team details, confirmed hardware part models, real rover verification, and physical phone checks | NOT TESTED | Team brackets left unfilled (`Not added yet`), parts remain `Not confirmed`, and no physical rover/phone is connected. |
+
+---
+
 ## Summary Totals
 
-Totals are counted strictly from every table row in **First Check**, **Phases 1–22**, **Telemetry Cadence**, **Design System Rollout**, **Mobile UI/UX, Performance & Vercel Optimization**, **Settings Page**, and **Security & Users** (verified programmatically via regex; excludes *Required Documents*):
+Totals are counted strictly from every table row in **First Check**, **Phases 1–22**, **Telemetry Cadence**, **Design System Rollout**, **Mobile UI/UX, Performance & Vercel Optimization**, **Settings Page**, **Security & Users**, and **About Page** (verified programmatically via regex; excludes *Required Documents*):
 
-- **PASS:** 111
+- **PASS:** 115
 - **FAIL:** 3 *(0 safety/code bugs: historical pre-Git history + superseded `PROTOCOL.md`/`PARTS.md` names)*
-- **NOT TESTED:** 64 *(17 real-hardware checks + 1 physical phone touch check + 1 HTTPS/WSS transport check + 45 UI sub-items/earlier checks not re-run)*
-- **Total checks:** 178
+- **NOT TESTED:** 65 *(17 real-hardware checks + 1 physical phone touch check + 1 HTTPS/WSS transport check + 1 team/hardware/device check + 45 UI sub-items/earlier checks not re-run)*
+- **Total checks:** 183
 
 ### Remaining 3 FAIL Rows
 

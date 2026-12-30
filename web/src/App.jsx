@@ -35,6 +35,7 @@ const AnalyticsReportsPage = lazy(() => import('./pages/AnalyticsReportsPage').t
 const DeviceManagementPage = lazy(() => import('./pages/DeviceManagementPage').then((m) => ({ default: m.DeviceManagementPage })));
 const MapNavigationPage = lazy(() => import('./pages/MapNavigationPage').then((m) => ({ default: m.MapNavigationPage })));
 const SettingsPage = lazy(() => import('./pages/SettingsPage').then((m) => ({ default: m.SettingsPage })));
+const AboutPage = lazy(() => import('./pages/AboutPage').then((m) => ({ default: m.AboutPage })));
 
 function readPageIdFromHash() {
   const raw = window.location.hash.replace(/^#\/?/, '').trim();
@@ -244,6 +245,8 @@ function AuthenticatedShell() {
               headingRef={headingRef}
               onNavigate={handleSelectPage}
             />
+          ) : activePage.id === 'about' ? (
+            <AboutPage page={activePage} headingRef={headingRef} />
           ) : (
             <PlaceholderPage
               page={activePage}

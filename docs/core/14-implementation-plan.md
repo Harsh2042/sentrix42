@@ -35,12 +35,12 @@ Status of the build phases in this repository (`sentrix 2`). Note that the brief
 | Root RBAC & Demo Samples | Flag-based `isRoot` root protection (`npm run set-root` CLI only, zero hardcoded usernames), teammate Admin restrictions, `npm run add-user` hidden-password CLI, Demo Mode `Missions`/`Analytics`/`Devices` sample data (`ae18044`) | Built (teammate names & demo password skipped by user for now) |
 | Settings Page (brief p. 13 / Page 16) | Consolidated `settings.json` single source of truth, `SettingsContext`, `SettingsPage.jsx`, `robotName`/date-time format, `stopTimeoutMs` `250–500 ms`, `joystickSensitivity`, `movementLock`, sensor limits/units, camera/AI/logs reuse, backup/restore (no secrets), safe restart preserving E-stop, `Not supported` markers, Admin-only writes | Built |
 | Security & Users (brief p. 14 / Page 17) | Active sessions (`user`, `browser`, `lastActivityAt`, control status), sign-out releasing control & stopping rover, drive-hold protection against idle sign-out, root-only (`isRoot`) sign-out of other Admins, filtered Access History (logins, failed logins, sign-outs, account/settings changes; no passwords), unencrypted local HTTP notice | Built |
+| About Page (Page 18) | `SENTRIX`, `TECHEXPO 2027`, goals, build metadata (`version`, `commit`, `last updated`), `JSON v1.0` rules, `Not added yet` team placeholders, `LaunchKit` & `Ultralytics YOLO (AGPL-3.0)` credits, software structure, honest 3-label feature statuses, `Not confirmed` hardware parts, zero accounts/secrets | Built (team info & hardware models pending) |
 
 ## Remaining Phases (`Planned` / `TBD`)
 
 | Next Work | Depends On | Status |
 | --- | --- | --- |
-| Remaining placeholder page (`About` team/build details) | User approval / team info | Planned |
 | Video recording | Final camera choice (`TBD`) | Planned (`TBD`) |
 | Real ESP32 firmware (`firmware/`) | Parts finalized in [parts-list.md](../parts-list.md) | Planned (`TBD`) |
 | Real GPS receiver, encoders, current sensor & assembled rover | Hardware selected and wired | Planned (`TBD`) |

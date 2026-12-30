@@ -558,3 +558,26 @@ test('SecurityPage shows unencrypted HTTP notice, active sessions, root-only Adm
   assert.match(demo, /only_root_can_revoke_other_admin_session/);
   assert.match(auth, /setOnAuthExpired/);
 });
+
+test('AboutPage is wired in App.jsx, shows TECHEXPO 2027, honest statuses, Not confirmed parts, Not added yet team, credits, and no usernames/passwords', () => {
+  const app = fs.readFileSync(new URL('../src/App.jsx', import.meta.url), 'utf8');
+  const viteCfg = fs.readFileSync(new URL('../vite.config.js', import.meta.url), 'utf8');
+  const ap = fs.readFileSync(new URL('../src/pages/AboutPage.jsx', import.meta.url), 'utf8');
+
+  assert.match(app, /AboutPage/);
+  assert.match(app, /activePage\.id === 'about'/);
+  assert.match(viteCfg, /__APP_VERSION__/);
+  assert.match(viteCfg, /__APP_LAST_UPDATED__/);
+
+  assert.match(ap, /TECHEXPO 2027/);
+  assert.match(ap, /Tested with pretend rover/);
+  assert.match(ap, /Not tested yet/);
+  assert.match(ap, /Not built/);
+  assert.match(ap, /Not confirmed/);
+  assert.match(ap, /Not added yet/);
+  assert.match(ap, /LaunchKit UI design by Omoniyi/);
+  assert.match(ap, /Ultralytics YOLO \(AGPL-3\.0\)/);
+  assert.match(ap, /250–500 ms/);
+  assert.doesNotMatch(ap, /useAuth|user\.username|passwordHash|currentPassword/i);
+  assert.doesNotMatch(ap, /https?:\/\//i);
+});

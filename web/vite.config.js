@@ -1,7 +1,29 @@
 import { execSync } from 'node:child_process';
+import fs from 'node:fs';
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
+
+function readAppVersion() {
+  try {
+    const pkg = JSON.parse(fs.readFileSync(new URL('./package.json', import.meta.url), 'utf8'));
+    return typeof pkg.version === 'string' && pkg.version ? pkg.version : 'Unknown';
+  } catch {
+    return 'Unknown';
+  }
+}
+
+function readLastUpdatedDate() {
+  try {
+    return (
+      execSync('git log -1 --format=%cs', { stdio: ['ignore', 'pipe', 'ignore'] })
+        .toString()
+        .trim() || 'Unknown'
+    );
+  } catch {
+    return 'Unknown';
+  }
+}
 
 function readCommitSha() {
   const envSha = (process.env.VERCEL_GIT_COMMIT_SHA || process.env.GITHUB_SHA || '').trim();
@@ -21,6 +43,8 @@ export default defineConfig({
   plugins: [react(), tailwindcss()],
   define: {
     __APP_COMMIT__: JSON.stringify(readCommitSha()),
+    __APP_VERSION__: JSON.stringify(readAppVersion()),
+    __APP_LAST_UPDATED__: JSON.stringify(readLastUpdatedDate()),
   },
   build: {
     target: 'es2020',
