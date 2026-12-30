@@ -6,6 +6,7 @@ import { recordAudit } from './audit.js';
 
 export const ROLES = ['Admin', 'Operator', 'Viewer'];
 export const ROLE_SET = new Set(ROLES);
+export const ROOT_USERNAME = 'harsh';
 
 const USERNAME_RE = /^[a-zA-Z0-9._@-]{3,32}$/;
 const SCRYPT_N = 16384;
@@ -56,6 +57,7 @@ export function listPublicUsers() {
     id: u.id,
     username: u.username,
     role: u.role,
+    isRoot: Boolean(u.isRoot),
     createdAt: u.createdAt,
     passwordChangedAt: u.passwordChangedAt,
     disabled: Boolean(u.disabled),
@@ -112,24 +114,38 @@ export function verifyPassword(password, storedHash) {
 // Dummy hash so unknown usernames still take roughly constant scrypt verification time.
 const DUMMY_HASH = hashPassword(crypto.randomBytes(24).toString('hex'));
 
-export function createUser({ username, password, role, actor = null, ip = null, isSetup = false }) {
+export function createUser({ username, password, role, actor = null, ip = null, isSetup = false, isRoot = false }) {
   const userErr = validateUsername(username);
-  if (userErr) return { ok: false, error: userErr };
-  if (!ROLE_SET.has(role)) return { ok: false, error: 'Role must be Admin, Operator, or Viewer.' };
+  if (userErr) return { ok: false, status: 400, error: userErr };
+  if (!ROLE_SET.has(role)) return { ok: false, status: 400, error: 'Role must be Admin, Operator, or Viewer.' };
+  if (!isSetup && role === 'Admin' && !actor?.isRoot) {
+    recordAudit({
+      event: 'rejected_action',
+      username: actor?.username || null,
+      role: actor?.role || null,
+      channel: 'http',
+      action: `create_user:${username}:Admin`,
+      reason: 'only_root_can_create_admin',
+      ip,
+    });
+    return { ok: false, status: 403, error: `Only the root account (${ROOT_USERNAME}) can create an Admin account.` };
+  }
   const pwdErr = validatePassword(password, username);
-  if (pwdErr) return { ok: false, error: pwdErr };
+  if (pwdErr) return { ok: false, status: 400, error: pwdErr };
 
   const users = loadUsers();
   const normalized = username.toLowerCase();
   if (users.some((u) => u.username.toLowerCase() === normalized)) {
-    return { ok: false, error: 'Username already exists.' };
+    return { ok: false, status: 409, error: 'Username already exists.' };
   }
 
+  const rootFlag = Boolean(isSetup && isRoot && role === 'Admin');
   const now = new Date().toISOString();
   const record = {
     id: `usr-${crypto.randomBytes(8).toString('hex')}`,
     username,
     role,
+    isRoot: rootFlag,
     passwordHash: hashPassword(password),
     createdAt: now,
     passwordChangedAt: now,
@@ -143,7 +159,7 @@ export function createUser({ username, password, role, actor = null, ip = null, 
     username: actor?.username || (isSetup ? username : null),
     role: actor?.role || (isSetup ? role : null),
     channel: isSetup ? 'cli' : 'http',
-    action: isSetup ? 'setup-admin' : `create_user:${username}:${role}`,
+    action: isSetup ? (rootFlag ? 'setup-root-admin' : `cli_create_user:${username}:${role}`) : `create_user:${username}:${role}`,
     reason: null,
     ip,
   });
@@ -154,11 +170,187 @@ export function createUser({ username, password, role, actor = null, ip = null, 
       id: record.id,
       username: record.username,
       role: record.role,
+      isRoot: Boolean(record.isRoot),
       createdAt: record.createdAt,
       passwordChangedAt: record.passwordChangedAt,
       disabled: false,
     },
   };
+}
+
+function checkCanManageTargetUser(actor, target, action, ip) {
+  if (!actor || actor.role !== 'Admin') {
+    return { ok: false, status: 403, error: 'Admin role required.' };
+  }
+  if (target.isRoot && actor.userId !== target.id) {
+    recordAudit({
+      event: 'rejected_action',
+      username: actor.username,
+      role: actor.role,
+      channel: 'http',
+      action,
+      reason: 'cannot_modify_root_account',
+      ip,
+    });
+    return { ok: false, status: 403, error: `The root account (${ROOT_USERNAME}) cannot be modified, disabled, demoted, deleted, or reset by another account.` };
+  }
+  if (target.role === 'Admin' && target.id !== actor.userId && !actor.isRoot) {
+    recordAudit({
+      event: 'rejected_action',
+      username: actor.username,
+      role: actor.role,
+      channel: 'http',
+      action,
+      reason: 'only_root_can_manage_other_admins',
+      ip,
+    });
+    return { ok: false, status: 403, error: `Only the root account (${ROOT_USERNAME}) can manage another Admin account.` };
+  }
+  return { ok: true };
+}
+
+export function updateUser({ userId, role, disabled, actor, ip = null }) {
+  const users = loadUsers();
+  const target = users.find((u) => u.id === userId);
+  if (!target) return { ok: false, status: 404, error: 'Account not found.' };
+
+  const perm = checkCanManageTargetUser(actor, target, `update_user:${target.username}`, ip);
+  if (!perm.ok) return perm;
+
+  if (role !== undefined) {
+    if (!ROLE_SET.has(role)) return { ok: false, status: 400, error: 'Role must be Admin, Operator, or Viewer.' };
+    if (role === 'Admin' && target.role !== 'Admin' && !actor.isRoot) {
+      recordAudit({
+        event: 'rejected_action',
+        username: actor.username,
+        role: actor.role,
+        channel: 'http',
+        action: `promote_user:${target.username}:Admin`,
+        reason: 'only_root_can_promote_admin',
+        ip,
+      });
+      return { ok: false, status: 403, error: `Only the root account (${ROOT_USERNAME}) can change an account into Admin.` };
+    }
+    if (target.isRoot && role !== 'Admin') {
+      return { ok: false, status: 400, error: 'The root account cannot be demoted.' };
+    }
+    if (target.id === actor.userId && role !== 'Admin') {
+      return { ok: false, status: 400, error: 'You cannot demote your own active Admin account.' };
+    }
+  }
+
+  if (disabled !== undefined) {
+    if (typeof disabled !== 'boolean') return { ok: false, status: 400, error: 'disabled must be true or false.' };
+    if (target.isRoot && disabled) {
+      return { ok: false, status: 400, error: 'The root account cannot be disabled.' };
+    }
+    if (target.id === actor.userId && disabled) {
+      return { ok: false, status: 400, error: 'You cannot disable your own active account.' };
+    }
+  }
+
+  let changed = false;
+  let revoke = false;
+  if (role !== undefined && role !== target.role) {
+    target.role = role;
+    changed = true;
+    revoke = true;
+  }
+  if (disabled !== undefined && disabled !== Boolean(target.disabled)) {
+    target.disabled = disabled;
+    changed = true;
+    if (disabled) revoke = true;
+  }
+
+  if (changed) {
+    saveUsers(users);
+    recordAudit({
+      event: 'user_updated',
+      username: actor.username,
+      role: actor.role,
+      channel: 'http',
+      action: `update_user:${target.username}:role=${target.role}:disabled=${Boolean(target.disabled)}`,
+      reason: null,
+      ip,
+    });
+  }
+
+  const revokedHashes = revoke ? revokeAllUserSessions(target.id, null) : [];
+  return {
+    ok: true,
+    revokedHashes,
+    user: {
+      id: target.id,
+      username: target.username,
+      role: target.role,
+      isRoot: Boolean(target.isRoot),
+      createdAt: target.createdAt,
+      passwordChangedAt: target.passwordChangedAt,
+      disabled: Boolean(target.disabled),
+    },
+  };
+}
+
+export function resetUserPassword({ userId, newPassword, actor, ip = null }) {
+  const users = loadUsers();
+  const target = users.find((u) => u.id === userId);
+  if (!target) return { ok: false, status: 404, error: 'Account not found.' };
+
+  const perm = checkCanManageTargetUser(actor, target, `reset_password:${target.username}`, ip);
+  if (!perm.ok) return perm;
+
+  if (target.id === actor.userId) {
+    return { ok: false, status: 400, error: 'Use Change Password to update your own password.' };
+  }
+
+  const pwdErr = validatePassword(newPassword, target.username);
+  if (pwdErr) return { ok: false, status: 400, error: pwdErr };
+
+  target.passwordHash = hashPassword(newPassword);
+  target.passwordChangedAt = new Date().toISOString();
+  saveUsers(users);
+
+  const revokedHashes = revokeAllUserSessions(target.id, null);
+  recordAudit({
+    event: 'user_password_reset',
+    username: actor.username,
+    role: actor.role,
+    channel: 'http',
+    action: `reset_password:${target.username}`,
+    reason: null,
+    ip,
+  });
+
+  return { ok: true, revokedHashes, user: { id: target.id, username: target.username, role: target.role, isRoot: Boolean(target.isRoot) } };
+}
+
+export function deleteUser({ userId, actor, ip = null }) {
+  const users = loadUsers();
+  const idx = users.findIndex((u) => u.id === userId);
+  if (idx === -1) return { ok: false, status: 404, error: 'Account not found.' };
+  const target = users[idx];
+
+  const perm = checkCanManageTargetUser(actor, target, `delete_user:${target.username}`, ip);
+  if (!perm.ok) return perm;
+
+  if (target.id === actor.userId) {
+    return { ok: false, status: 400, error: 'You cannot delete your own active account.' };
+  }
+
+  users.splice(idx, 1);
+  saveUsers(users);
+  const revokedHashes = revokeAllUserSessions(target.id, null);
+  recordAudit({
+    event: 'user_deleted',
+    username: actor.username,
+    role: actor.role,
+    channel: 'http',
+    action: `delete_user:${target.username}`,
+    reason: null,
+    ip,
+  });
+
+  return { ok: true, revokedHashes, deleted: { id: target.id, username: target.username } };
 }
 
 function hashToken(rawToken) {
@@ -195,6 +387,7 @@ export function createSession(user) {
     userId: user.id,
     username: user.username,
     role: user.role,
+    isRoot: Boolean(user.isRoot),
     createdAt: now,
     lastActivityAt: now,
     expiresAt: Math.min(now + config.sessionIdleTimeoutMs, now + config.sessionMaxAgeMs),
@@ -206,8 +399,10 @@ export function createSession(user) {
 
 export function getPublicSessionInfo(session) {
   return {
+    id: session.userId,
     username: session.username,
     role: session.role,
+    isRoot: Boolean(session.isRoot),
     createdAt: session.createdAt,
     lastActivityAt: session.lastActivityAt,
     expiresAt: session.expiresAt,

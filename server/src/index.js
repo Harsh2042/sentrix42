@@ -10,6 +10,7 @@ import {
 import {
   changePassword,
   createUser,
+  deleteUser,
   formatClearSessionCookie,
   formatSessionCookie,
   getPublicSessionInfo,
@@ -18,8 +19,10 @@ import {
   listPublicUsers,
   loginUser,
   parseCookies,
+  resetUserPassword,
   revokeSessionByToken,
   sweepExpiredSessions,
+  updateUser,
   validateSessionToken,
 } from './auth.js';
 import { readRecentAudit, recordAudit, setAuditMirror } from './audit.js';
@@ -2650,20 +2653,99 @@ const httpServer = http.createServer(async (req, res) => {
     });
 
     if (!result.ok) {
-      recordAudit({
-        event: 'rejected_action',
-        username: auth.session.username,
-        role: auth.session.role,
-        channel: 'http',
-        action,
-        reason: result.error,
-        ip,
-      });
-      sendJson(res, 400, { error: result.error });
+      const status = result.status || 400;
+      if (status !== 403) {
+        recordAudit({
+          event: 'rejected_action',
+          username: auth.session.username,
+          role: auth.session.role,
+          channel: 'http',
+          action,
+          reason: result.error,
+          ip,
+        });
+      }
+      sendJson(res, status, { error: result.error });
       return;
     }
 
     sendJson(res, 201, { user: result.user });
+    return;
+  }
+
+  const userResetMatch = url.pathname.match(/^\/api\/users\/([^/]+)\/reset-password$/);
+  if (req.method === 'POST' && userResetMatch) {
+    const auth = requireHttpSession(req, res, action, ['Admin']);
+    if (!auth) return;
+    let body;
+    try {
+      body = await readJsonBody(req);
+    } catch (err) {
+      sendJson(res, 400, { error: err.message });
+      return;
+    }
+    const result = resetUserPassword({
+      userId: decodeURIComponent(userResetMatch[1]),
+      newPassword: body.newPassword,
+      actor: auth.session,
+      ip,
+    });
+    if (!result.ok) {
+      sendJson(res, result.status || 400, { error: result.error });
+      return;
+    }
+    if (result.revokedHashes?.length) {
+      closeClientsByTokenHashes(result.revokedHashes, 'Password reset by root Admin');
+    }
+    sendJson(res, 200, { ok: true, user: result.user });
+    return;
+  }
+
+  const userIdMatch = url.pathname.match(/^\/api\/users\/([^/]+)$/);
+  if (userIdMatch && (req.method === 'PATCH' || req.method === 'PUT')) {
+    const auth = requireHttpSession(req, res, action, ['Admin']);
+    if (!auth) return;
+    let body;
+    try {
+      body = await readJsonBody(req);
+    } catch (err) {
+      sendJson(res, 400, { error: err.message });
+      return;
+    }
+    const result = updateUser({
+      userId: decodeURIComponent(userIdMatch[1]),
+      role: body.role,
+      disabled: body.disabled,
+      actor: auth.session,
+      ip,
+    });
+    if (!result.ok) {
+      sendJson(res, result.status || 400, { error: result.error });
+      return;
+    }
+    if (result.revokedHashes?.length) {
+      closeClientsByTokenHashes(result.revokedHashes, 'Account permissions changed');
+    }
+    sendJson(res, 200, { user: result.user });
+    return;
+  }
+
+  if (userIdMatch && req.method === 'DELETE') {
+    const auth = requireHttpSession(req, res, action, ['Admin']);
+    if (!auth) return;
+    const result = deleteUser({
+      userId: decodeURIComponent(userIdMatch[1]),
+      actor: auth.session,
+      ip,
+    });
+    if (!result.ok) {
+      sendJson(res, result.status || 400, { error: result.error });
+      return;
+    }
+    if (result.revokedHashes?.length) {
+      closeClientsByTokenHashes(result.revokedHashes, 'Account deleted');
+    }
+    sendJson(res, 200, { ok: true, deleted: result.deleted });
     return;
   }
 

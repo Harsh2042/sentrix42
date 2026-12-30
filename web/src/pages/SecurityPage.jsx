@@ -1,10 +1,21 @@
 import { useCallback, useEffect, useState } from 'react';
-import { KeyRound, LogOut, RefreshCw, ShieldAlert, UserPlus } from 'lucide-react';
+import {
+  KeyRound,
+  LogOut,
+  RefreshCw,
+  ShieldAlert,
+  ShieldCheck,
+  Trash2,
+  UserPlus,
+  UserX,
+  UserCheck,
+  X,
+} from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
-import { IS_DEMO_MODE } from '../lib/demoFlag';
 import { EmptyBox, ErrorBox, LoadingBox, UnavailableBox } from '../components/StateBox';
 
-const ROLES = ['Viewer', 'Operator', 'Admin'];
+const ALL_ROLES = ['Viewer', 'Operator', 'Admin'];
+const TEAMMATE_ROLES = ['Viewer', 'Operator'];
 
 function formatLocalTime(epochMs) {
   if (epochMs == null) return 'Unknown';
@@ -29,13 +40,157 @@ function formatLocalDateTime(epochMs) {
   });
 }
 
+function canManageUser(actor, target) {
+  if (!actor || actor.role !== 'Admin') return false;
+  if (target.isRoot) return false;
+  if (target.id && actor.id && target.id === actor.id) return false;
+  if (target.username?.toLowerCase() === actor.username?.toLowerCase()) return false;
+  if (target.role === 'Admin' && !actor.isRoot) return false;
+  return true;
+}
+
+function ResetUserPasswordModal({ target, busy, onCancel, onSubmit }) {
+  const [newPassword, setNewPassword] = useState('');
+  const [err, setErr] = useState(null);
+
+  useEffect(() => {
+    if (target) {
+      setNewPassword('');
+      setErr(null);
+    }
+  }, [target]);
+
+  if (!target) return null;
+
+  async function handleForm(event) {
+    event.preventDefault();
+    if (newPassword.length < 8) {
+      setErr('Password must be at least 8 characters.');
+      return;
+    }
+    setErr(null);
+    const errorText = await onSubmit(target.id, newPassword);
+    if (errorText) setErr(errorText);
+  }
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-ink/60 p-4"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="reset-user-pw-title"
+    >
+      <div className="sx-card w-full max-w-md space-y-4 p-6 shadow-lg">
+        <div className="flex items-center justify-between gap-2">
+          <h3 id="reset-user-pw-title" className="font-display text-[20px] font-bold text-ink">
+            Reset Password: {target.username}
+          </h3>
+          <button
+            type="button"
+            onClick={onCancel}
+            aria-label="Close reset password dialog"
+            className="inline-flex h-11 w-11 items-center justify-center rounded-full border border-border bg-surface text-ink hover:bg-surface-subtle cursor-pointer"
+          >
+            <X className="h-4.5 w-4.5" aria-hidden="true" />
+          </button>
+        </div>
+        {err && <ErrorBox compact title="Reset failed" description={err} />}
+        <form onSubmit={handleForm} className="space-y-3">
+          <div className="space-y-1">
+            <label htmlFor="reset-target-pw" className="sx-section-label block">
+              New password (min 8 chars, stored hashed)
+            </label>
+            <input
+              id="reset-target-pw"
+              type="password"
+              autoComplete="new-password"
+              required
+              minLength={8}
+              value={newPassword}
+              onChange={(e) => setNewPassword(e.target.value)}
+              className="border border-border-strong bg-surface w-full px-3 py-2 text-[14px] text-ink"
+            />
+          </div>
+          <div className="flex flex-wrap justify-end gap-2 pt-1">
+            <button
+              type="button"
+              onClick={onCancel}
+              className="sx-btn-secondary sx-btn-compact min-h-11 px-5 text-[14px]"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              disabled={busy}
+              className="sx-btn-primary sx-btn-compact min-h-11 px-5 text-[14px]"
+            >
+              {busy ? 'Resetting...' : 'Reset Password'}
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+}
+
+function ConfirmDeleteUserModal({ target, busy, onCancel, onConfirm }) {
+  if (!target) return null;
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-ink/60 p-4"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="delete-user-title"
+    >
+      <div className="w-full max-w-md space-y-4 rounded-2xl border-2 border-danger-solid bg-surface p-6 shadow-lg">
+        <div className="flex items-center justify-between gap-2">
+          <h3 id="delete-user-title" className="font-display text-[20px] font-bold text-ink">
+            Delete Account?
+          </h3>
+          <button
+            type="button"
+            onClick={onCancel}
+            aria-label="Close delete dialog"
+            className="inline-flex h-11 w-11 items-center justify-center rounded-full border border-border bg-surface text-ink hover:bg-surface-subtle cursor-pointer"
+          >
+            <X className="h-4.5 w-4.5" aria-hidden="true" />
+          </button>
+        </div>
+        <p className="text-[14px] text-ink-muted">
+          Permanently remove <strong className="text-ink">{target.username}</strong> ({target.role}) and sign out all active sessions?
+        </p>
+        <div className="flex flex-wrap justify-end gap-2">
+          <button
+            type="button"
+            onClick={onCancel}
+            className="sx-btn-secondary sx-btn-compact min-h-11 px-5 text-[14px]"
+          >
+            Cancel
+          </button>
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => onConfirm(target.id)}
+            className="inline-flex min-h-11 items-center gap-2 rounded-full bg-danger-solid px-5 py-2 text-[14px] font-semibold text-on-solid hover:bg-danger-solid-hover cursor-pointer disabled:opacity-50"
+          >
+            <Trash2 className="h-4 w-4" aria-hidden="true" />
+            {busy ? 'Deleting...' : 'Delete Account'}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export function SecurityPage({ page, headingRef, onOpenChangePassword }) {
   const Icon = page.icon;
   const { user, logout, refreshSession } = useAuth();
   const isAdmin = user?.role === 'Admin';
+  const isRoot = Boolean(user?.isRoot);
+  const allowedCreateRoles = isRoot ? ALL_ROLES : TEAMMATE_ROLES;
 
   const [users, setUsers] = useState([]);
-  const [usersState, setUsersState] = useState('idle'); // idle | loading | ready | forbidden | error
+  const [usersState, setUsersState] = useState('idle');
   const [usersError, setUsersError] = useState(null);
 
   const [auditEntries, setAuditEntries] = useState([]);
@@ -48,6 +203,12 @@ export function SecurityPage({ page, headingRef, onOpenChangePassword }) {
   const [createMsg, setCreateMsg] = useState(null);
   const [createErr, setCreateErr] = useState(null);
   const [creating, setCreating] = useState(false);
+
+  const [actionMsg, setActionMsg] = useState(null);
+  const [actionErr, setActionErr] = useState(null);
+  const [actionBusy, setActionBusy] = useState(false);
+  const [resetTarget, setResetTarget] = useState(null);
+  const [deleteTarget, setDeleteTarget] = useState(null);
 
   const [roleTestResult, setRoleTestResult] = useState(null);
 
@@ -106,6 +267,12 @@ export function SecurityPage({ page, headingRef, onOpenChangePassword }) {
     }
   }, [isAdmin, loadAdminData]);
 
+  useEffect(() => {
+    if (!isRoot && newRole === 'Admin') {
+      setNewRole('Operator');
+    }
+  }, [isRoot, newRole]);
+
   async function handleCreateUser(event) {
     event.preventDefault();
     setCreateMsg(null);
@@ -142,6 +309,95 @@ export function SecurityPage({ page, headingRef, onOpenChangePassword }) {
     }
   }
 
+  async function handleUpdateUser(target, patch) {
+    setActionMsg(null);
+    setActionErr(null);
+    setActionBusy(true);
+    try {
+      const res = await fetch(`/api/users/${encodeURIComponent(target.id)}`, {
+        method: 'PATCH',
+        credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(patch),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.status === 401) {
+        await refreshSession();
+        return;
+      }
+      if (!res.ok) {
+        setActionErr(data.error || `HTTP ${res.status}`);
+        return;
+      }
+      setActionMsg(`Updated account "${target.username}".`);
+      loadAdminData();
+    } catch {
+      setActionErr('Server unreachable.');
+    } finally {
+      setActionBusy(false);
+    }
+  }
+
+  async function handleResetUserPassword(targetId, password) {
+    setActionMsg(null);
+    setActionErr(null);
+    setActionBusy(true);
+    try {
+      const res = await fetch(`/api/users/${encodeURIComponent(targetId)}/reset-password`, {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ newPassword: password }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.status === 401) {
+        await refreshSession();
+        return null;
+      }
+      if (!res.ok) {
+        return data.error || `HTTP ${res.status}`;
+      }
+      setResetTarget(null);
+      setActionMsg(`Password reset for "${data.user?.username || targetId}".`);
+      loadAdminData();
+      return null;
+    } catch {
+      return 'Server unreachable.';
+    } finally {
+      setActionBusy(false);
+    }
+  }
+
+  async function handleDeleteUser(targetId) {
+    setActionMsg(null);
+    setActionErr(null);
+    setActionBusy(true);
+    try {
+      const res = await fetch(`/api/users/${encodeURIComponent(targetId)}`, {
+        method: 'DELETE',
+        credentials: 'same-origin',
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.status === 401) {
+        await refreshSession();
+        return;
+      }
+      if (!res.ok) {
+        setActionErr(data.error || `HTTP ${res.status}`);
+        setDeleteTarget(null);
+        return;
+      }
+      setDeleteTarget(null);
+      setActionMsg(`Deleted account "${data.deleted?.username || targetId}".`);
+      loadAdminData();
+    } catch {
+      setActionErr('Server unreachable.');
+      setDeleteTarget(null);
+    } finally {
+      setActionBusy(false);
+    }
+  }
+
   async function testAdminEndpoint() {
     setRoleTestResult(null);
     try {
@@ -174,7 +430,7 @@ export function SecurityPage({ page, headingRef, onOpenChangePassword }) {
             {page.title}
           </h1>
           <p className="text-[15px] text-ink-muted">
-            Session timeout, password management, role access (Admin, Operator, Viewer), and security log.
+            Session timeout, password management, role access (Root Admin, Admin, Operator, Viewer), and security log.
           </p>
         </div>
       </div>
@@ -187,11 +443,22 @@ export function SecurityPage({ page, headingRef, onOpenChangePassword }) {
         <dl className="grid grid-cols-1 gap-3 text-[14px] sm:grid-cols-2 lg:grid-cols-4">
           <div className="rounded-xl border border-border bg-surface p-3.5">
             <dt className="sx-section-label">Username</dt>
-            <dd className="mt-1 font-semibold text-ink">{user?.username || 'Unknown'}</dd>
+            <dd className="mt-1 flex flex-wrap items-center gap-1.5 font-semibold text-ink">
+              <span>{user?.username || 'Unknown'}</span>
+              {isRoot && (
+                <span className="sx-badge-live inline-flex items-center gap-1 px-2 py-0.5 text-[11px] font-semibold">
+                  <ShieldCheck className="h-3 w-3" aria-hidden="true" />
+                  Root
+                </span>
+              )}
+            </dd>
           </div>
           <div className="rounded-xl border border-border bg-surface p-3.5">
             <dt className="sx-section-label">Role</dt>
-            <dd className="mt-1 font-semibold text-ink">{user?.role || 'Unknown'}</dd>
+            <dd className="mt-1 font-semibold text-ink">
+              {user?.role || 'Unknown'}
+              {isRoot ? ' (Root Owner)' : ''}
+            </dd>
           </div>
           <div className="rounded-xl border border-border bg-surface p-3.5">
             <dt className="sx-section-label">Idle Timeout</dt>
@@ -211,12 +478,10 @@ export function SecurityPage({ page, headingRef, onOpenChangePassword }) {
           <button
             type="button"
             onClick={onOpenChangePassword}
-            disabled={IS_DEMO_MODE}
-            title={IS_DEMO_MODE ? 'Password changes are disabled in Demo Mode' : undefined}
             className="sx-btn-primary sx-btn-compact min-h-11 gap-2 px-5 text-[14px]"
           >
             <KeyRound className="h-4 w-4" aria-hidden="true" />
-            {IS_DEMO_MODE ? 'Change Password (Disabled in Demo)' : 'Change Password'}
+            Change Password
           </button>
           <button
             type="button"
@@ -266,6 +531,13 @@ export function SecurityPage({ page, headingRef, onOpenChangePassword }) {
           )}
         </div>
 
+        {actionErr && <ErrorBox compact title="Action rejected" description={actionErr} />}
+        {actionMsg && (
+          <div role="status" className="rounded-xl border border-accent bg-soft-purple p-3 text-[14px] font-medium text-ink">
+            {actionMsg}
+          </div>
+        )}
+
         {usersState === 'forbidden' && (
           <UnavailableBox
             compact
@@ -278,46 +550,170 @@ export function SecurityPage({ page, headingRef, onOpenChangePassword }) {
           <ErrorBox compact title="Could not load users" description={usersError || 'Unknown error'} />
         )}
         {usersState === 'ready' && (
-          <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-            <div className="sx-card p-5">
-              <div className="space-y-2.5 md:hidden" aria-label="User account cards">
-                {users.map((u) => (
-                  <article key={u.id} className="rounded-xl border border-border bg-surface-subtle p-3.5 text-[13px] space-y-1">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="font-semibold text-ink break-words">{u.username}</span>
-                      <span className="sx-badge-lavender shrink-0 px-2.5 py-0.5 text-[11px] font-semibold">
-                        {u.role}
-                      </span>
-                    </div>
-                    <p className="text-[12px] text-ink-muted tabular-nums">
-                      Password changed: {u.passwordChangedAt ? formatLocalDateTime(u.passwordChangedAt) : 'Unknown'}
-                    </p>
-                  </article>
-                ))}
+          <div className="grid grid-cols-1 gap-4 xl:grid-cols-12">
+            <div className="sx-card p-5 xl:col-span-7">
+              <div className="space-y-3 md:hidden" aria-label="User account cards">
+                {users.map((u) => {
+                  const manageable = canManageUser(user, u);
+                  return (
+                    <article key={u.id} className="rounded-xl border border-border bg-surface-subtle p-3.5 text-[13px] space-y-2">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="font-semibold text-ink break-words">{u.username}</span>
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          {u.isRoot && (
+                            <span className="sx-badge-live px-2 py-0.5 text-[11px] font-semibold">Root</span>
+                          )}
+                          <span className="sx-badge-lavender shrink-0 px-2.5 py-0.5 text-[11px] font-semibold">
+                            {u.role}
+                          </span>
+                          {u.disabled && (
+                            <span className="sx-badge-offline px-2 py-0.5 text-[11px] font-semibold">Disabled</span>
+                          )}
+                        </div>
+                      </div>
+                      <p className="text-[12px] text-ink-muted tabular-nums">
+                        Password changed: {u.passwordChangedAt ? formatLocalDateTime(u.passwordChangedAt) : 'Unknown'}
+                      </p>
+                      {manageable ? (
+                        <div className="flex flex-wrap items-center gap-2 pt-1">
+                          <select
+                            aria-label={`Role for ${u.username}`}
+                            disabled={actionBusy}
+                            value={u.role}
+                            onChange={(e) => handleUpdateUser(u, { role: e.target.value })}
+                            className="border border-border-strong bg-surface min-h-11 px-3 py-1.5 text-[13px] text-ink"
+                          >
+                            {(isRoot ? ALL_ROLES : TEAMMATE_ROLES).map((r) => (
+                              <option key={r} value={r}>{r}</option>
+                            ))}
+                          </select>
+                          <button
+                            type="button"
+                            disabled={actionBusy}
+                            onClick={() => handleUpdateUser(u, { disabled: !u.disabled })}
+                            className="sx-btn-secondary sx-btn-compact min-h-11 gap-1 px-3 text-[12px]"
+                          >
+                            {u.disabled ? <UserCheck className="h-3.5 w-3.5" aria-hidden="true" /> : <UserX className="h-3.5 w-3.5" aria-hidden="true" />}
+                            {u.disabled ? 'Enable' : 'Disable'}
+                          </button>
+                          <button
+                            type="button"
+                            disabled={actionBusy}
+                            onClick={() => setResetTarget(u)}
+                            className="sx-btn-secondary sx-btn-compact min-h-11 gap-1 px-3 text-[12px]"
+                          >
+                            <KeyRound className="h-3.5 w-3.5" aria-hidden="true" />
+                            Reset PW
+                          </button>
+                          <button
+                            type="button"
+                            disabled={actionBusy}
+                            onClick={() => setDeleteTarget(u)}
+                            className="inline-flex min-h-11 items-center gap-1 rounded-full border border-danger-solid bg-error-bg px-3 py-1.5 text-[12px] font-semibold text-danger-ink-strong cursor-pointer"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                            Delete
+                          </button>
+                        </div>
+                      ) : (
+                        <p className="text-[12px] text-ink-muted">
+                          {u.isRoot
+                            ? 'Protected root account'
+                            : u.username?.toLowerCase() === user?.username?.toLowerCase()
+                              ? 'Your account (use Change Password above)'
+                              : 'Protected Admin account'}
+                        </p>
+                      )}
+                    </article>
+                  );
+                })}
               </div>
+
               <div className="hidden overflow-x-auto md:block">
-                <table className="w-full border-collapse text-left text-[13px]">
+                <table className="w-full min-w-[600px] border-collapse text-left text-[13px]">
                   <thead>
                     <tr className="border-b border-border text-[12px] uppercase tracking-[0.06em] text-ink-muted">
                       <th className="py-2.5 pr-3 font-semibold">Username</th>
                       <th className="py-2.5 pr-3 font-semibold">Role</th>
-                      <th className="py-2.5 font-semibold">Password Changed</th>
+                      <th className="py-2.5 pr-3 font-semibold">Password Changed</th>
+                      <th className="py-2.5 font-semibold">Manage</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-border">
-                    {users.map((u) => (
-                      <tr key={u.id}>
-                        <td className="py-2.5 pr-3 font-semibold text-ink">{u.username}</td>
-                        <td className="py-2.5 pr-3">
-                          <span className="sx-badge-lavender px-2.5 py-0.5 text-[12px] font-semibold">
-                            {u.role}
-                          </span>
-                        </td>
-                        <td className="py-2.5 text-ink-muted tabular-nums">
-                          {u.passwordChangedAt ? formatLocalDateTime(u.passwordChangedAt) : 'Unknown'}
-                        </td>
-                      </tr>
-                    ))}
+                    {users.map((u) => {
+                      const manageable = canManageUser(user, u);
+                      return (
+                        <tr key={u.id}>
+                          <td className="py-2.5 pr-3 font-semibold text-ink">
+                            <span className="inline-flex flex-wrap items-center gap-1.5">
+                              <span>{u.username}</span>
+                              {u.isRoot && (
+                                <span className="sx-badge-live px-2 py-0.5 text-[11px] font-semibold">Root</span>
+                              )}
+                              {u.disabled && (
+                                <span className="sx-badge-offline px-2 py-0.5 text-[11px] font-semibold">Disabled</span>
+                              )}
+                            </span>
+                          </td>
+                          <td className="py-2.5 pr-3">
+                            {manageable ? (
+                              <select
+                                aria-label={`Role for ${u.username}`}
+                                disabled={actionBusy}
+                                value={u.role}
+                                onChange={(e) => handleUpdateUser(u, { role: e.target.value })}
+                                className="border border-border-strong bg-surface px-2.5 py-1 text-[12px] text-ink"
+                              >
+                                {(isRoot ? ALL_ROLES : TEAMMATE_ROLES).map((r) => (
+                                  <option key={r} value={r}>{r}</option>
+                                ))}
+                              </select>
+                            ) : (
+                              <span className="sx-badge-lavender px-2.5 py-0.5 text-[12px] font-semibold">
+                                {u.role}
+                              </span>
+                            )}
+                          </td>
+                          <td className="py-2.5 pr-3 text-ink-muted tabular-nums whitespace-nowrap">
+                            {u.passwordChangedAt ? formatLocalDateTime(u.passwordChangedAt) : 'Unknown'}
+                          </td>
+                          <td className="py-2.5">
+                            {manageable ? (
+                              <div className="flex flex-wrap items-center gap-1.5">
+                                <button
+                                  type="button"
+                                  disabled={actionBusy}
+                                  onClick={() => handleUpdateUser(u, { disabled: !u.disabled })}
+                                  className="sx-btn-secondary sx-btn-compact px-3 py-1 text-[12px]"
+                                >
+                                  {u.disabled ? 'Enable' : 'Disable'}
+                                </button>
+                                <button
+                                  type="button"
+                                  disabled={actionBusy}
+                                  onClick={() => setResetTarget(u)}
+                                  className="sx-btn-secondary sx-btn-compact px-3 py-1 text-[12px]"
+                                >
+                                  Reset PW
+                                </button>
+                                <button
+                                  type="button"
+                                  disabled={actionBusy}
+                                  onClick={() => setDeleteTarget(u)}
+                                  className="inline-flex min-h-8 items-center rounded-full border border-danger-solid bg-error-bg px-3 py-1 text-[12px] font-semibold text-danger-ink-strong cursor-pointer"
+                                >
+                                  Delete
+                                </button>
+                              </div>
+                            ) : (
+                              <span className="text-[12px] text-ink-muted">
+                                {u.isRoot ? 'Protected root' : u.username?.toLowerCase() === user?.username?.toLowerCase() ? 'You' : 'Protected Admin'}
+                              </span>
+                            )}
+                          </td>
+                        </tr>
+                      );
+                    })}
                   </tbody>
                 </table>
               </div>
@@ -325,12 +721,18 @@ export function SecurityPage({ page, headingRef, onOpenChangePassword }) {
 
             <form
               onSubmit={handleCreateUser}
-              className="sx-card-pink p-5 space-y-3"
+              className="sx-card-pink p-5 space-y-3 xl:col-span-5"
             >
               <h3 className="font-display flex items-center gap-2 text-[18px] font-bold text-ink">
                 <UserPlus className="h-4.5 w-4.5 text-accent" aria-hidden="true" />
                 Create User
               </h3>
+
+              <p className="text-[12px] text-ink-muted">
+                {isRoot
+                  ? 'As root, you can create Admin, Operator, or Viewer accounts.'
+                  : 'Teammate Admins can create Operator or Viewer accounts. Only root (harsh) can create or modify Admins.'}
+              </p>
 
               {createErr && <ErrorBox compact title="Create failed" description={createErr} />}
               {createMsg && (
@@ -368,7 +770,7 @@ export function SecurityPage({ page, headingRef, onOpenChangePassword }) {
                     onChange={(e) => setNewRole(e.target.value)}
                     className="border border-border-strong bg-surface w-full px-3 py-2 text-[14px] text-ink"
                   >
-                    {ROLES.map((r) => (
+                    {allowedCreateRoles.map((r) => (
                       <option key={r} value={r}>
                         {r}
                       </option>
@@ -496,6 +898,19 @@ export function SecurityPage({ page, headingRef, onOpenChangePassword }) {
           </div>
         )}
       </section>
+
+      <ResetUserPasswordModal
+        target={resetTarget}
+        busy={actionBusy}
+        onCancel={() => setResetTarget(null)}
+        onSubmit={handleResetUserPassword}
+      />
+      <ConfirmDeleteUserModal
+        target={deleteTarget}
+        busy={actionBusy}
+        onCancel={() => setDeleteTarget(null)}
+        onConfirm={handleDeleteUser}
+      />
     </div>
   );
 }

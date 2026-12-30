@@ -85,10 +85,164 @@ export function validateDemoLogRetention(body = {}) {
 }
 
 const DEMO_USERS = {
-  Admin: { id: 'demo-admin', username: 'demo_admin', role: 'Admin' },
-  Operator: { id: 'demo-operator', username: 'demo_operator', role: 'Operator' },
-  Viewer: { id: 'demo-viewer', username: 'demo_viewer', role: 'Viewer' },
+  Admin: { id: 'demo-admin', username: 'demo_admin', role: 'Admin', isRoot: true },
+  Operator: { id: 'demo-operator', username: 'demo_operator', role: 'Operator', isRoot: false },
+  Viewer: { id: 'demo-viewer', username: 'demo_viewer', role: 'Viewer', isRoot: false },
 };
+
+function readDemoAccountsConfig() {
+  const envPw =
+    typeof import.meta !== 'undefined' ? String(import.meta.env?.VITE_DEMO_PASSWORD || '').trim() : '';
+  const envTeammates =
+    typeof import.meta !== 'undefined' ? String(import.meta.env?.VITE_DEMO_TEAMMATES || '') : '';
+  const teammates = envTeammates
+    .split(',')
+    .map((s) => s.trim())
+    .filter((s) => /^[A-Za-z0-9._@-]{3,32}$/.test(s) && s.toLowerCase() !== 'harsh');
+  if (!envPw) return { passwordMode: false, password: '', accounts: [] };
+  const accounts = [
+    { id: 'demo-root-harsh', username: 'harsh', role: 'Admin', isRoot: true },
+    ...teammates.map((name, idx) => ({
+      id: `demo-mate-${idx + 1}`,
+      username: name,
+      role: 'Admin',
+      isRoot: false,
+    })),
+  ];
+  return { passwordMode: true, password: envPw, accounts };
+}
+
+function buildSeededDemoMissions(nowMs) {
+  const m1Start = nowMs - 48 * 60 * 1000;
+  const m1End = m1Start + 14 * 60 * 1000;
+  const m2Start = nowMs - 26 * 3600 * 1000;
+  const m2End = m2Start + 9 * 60 * 1000;
+  const mkReadings = (startMs, count, vStart) =>
+    Array.from({ length: count }, (_, i) => {
+      const t = startMs + i * 5000;
+      const duty = i % 3 === 0 ? 0 : 40;
+      return {
+        id: i + 1,
+        timestampUtc: new Date(t).toISOString(),
+        epochMs: t,
+        mode: duty > 0 ? 'manual' : 'standby',
+        estopLatched: false,
+        batteryVoltageV: Number((vStart - i * 0.02).toFixed(2)),
+        batterySocPct: Math.max(20, Math.round(80 - i * 0.5)),
+        batteryCurrentA: duty > 0 ? 1.45 : 0.42,
+        motorLeftDutyPct: duty,
+        motorRightDutyPct: duty,
+        motorLeftRpm: duty > 0 ? 48 : 0,
+        motorRightRpm: duty > 0 ? 48 : 0,
+        ultrasonicCm: Number((180 - i * 6).toFixed(1)),
+        temperatureC: Number((26.2 + i * 0.1).toFixed(1)),
+        rssiDbm: -56 - (i % 4),
+        rttMs: 14 + (i % 5),
+        uptimeS: 120 + i * 5,
+        simulated: true,
+      };
+    });
+  return [
+    {
+      mission: {
+        missionId: 'mis-demo-1002',
+        title: 'Demo Corridor Check',
+        status: 'ended',
+        operatorUsername: 'harsh',
+        operatorRole: 'Admin',
+        startedAtUtc: new Date(m1Start).toISOString(),
+        startedAtMs: m1Start,
+        endedAtUtc: new Date(m1End).toISOString(),
+        endedAtMs: m1End,
+        durationMs: m1End - m1Start,
+        activeDurationMs: m1End - m1Start - 45000,
+        endReason: 'completed',
+        roverStopConfirmed: true,
+        simulated: true,
+        counts: { moveStarts: 4, estops: 0, alerts: 1, detections: 1, readings: 6 },
+      },
+      events: [
+        { id: 1, timestampUtc: new Date(m1Start).toISOString(), epochMs: m1Start, eventType: 'started', actor: 'harsh', summary: 'Mission started (Simulated demo).', simulated: true },
+        { id: 2, timestampUtc: new Date(m1Start + 30000).toISOString(), epochMs: m1Start + 30000, eventType: 'move_start', actor: 'harsh', summary: 'Manual forward drive at 40% (Simulated).', simulated: true },
+        { id: 3, timestampUtc: new Date(m1Start + 90000).toISOString(), epochMs: m1Start + 90000, eventType: 'detection', actor: 'ai', summary: 'person detected (86%, Simulated).', simulated: true },
+        { id: 4, timestampUtc: new Date(m1End).toISOString(), epochMs: m1End, eventType: 'ended', actor: 'harsh', summary: 'Mission ended and rover stopped in Standby (Simulated).', simulated: true },
+      ],
+      readings: mkReadings(m1Start, 6, 12.64),
+    },
+    {
+      mission: {
+        missionId: 'mis-demo-1001',
+        title: 'Demo Battery Warmup',
+        status: 'interrupted',
+        operatorUsername: 'harsh',
+        operatorRole: 'Admin',
+        startedAtUtc: new Date(m2Start).toISOString(),
+        startedAtMs: m2Start,
+        endedAtUtc: new Date(m2End).toISOString(),
+        endedAtMs: m2End,
+        durationMs: m2End - m2Start,
+        activeDurationMs: m2End - m2Start,
+        endReason: 'server_restart',
+        roverStopConfirmed: true,
+        simulated: true,
+        counts: { moveStarts: 2, estops: 0, alerts: 0, detections: 0, readings: 5 },
+      },
+      events: [
+        { id: 1, timestampUtc: new Date(m2Start).toISOString(), epochMs: m2Start, eventType: 'started', actor: 'harsh', summary: 'Mission started (Simulated demo).', simulated: true },
+        { id: 2, timestampUtc: new Date(m2End).toISOString(), epochMs: m2End, eventType: 'interrupted', actor: 'system', summary: 'Marked interrupted after demo restart (Simulated).', simulated: true },
+      ],
+      readings: mkReadings(m2Start, 5, 12.48),
+    },
+  ];
+}
+
+function buildSeededDemoDevices(nowMs) {
+  return [
+    { deviceId: 'dev-esp32', name: 'Main Controller (ESP32)', type: 'esp32', model: 'Not confirmed', version: '0.1.0-sim', state: 'online', lastContactAt: nowMs, simulated: true, notes: 'Simulated rover controller.' },
+    { deviceId: 'dev-motor-driver', name: 'Motor Driver', type: 'motor_driver', model: 'Not confirmed', version: 'Not confirmed', state: 'online', lastContactAt: nowMs, simulated: true, notes: 'Simulated dual-channel driver.' },
+    { deviceId: 'dev-motors', name: 'Drive Motors', type: 'motor', model: 'Not confirmed', version: 'Not confirmed', state: 'online', lastContactAt: nowMs, simulated: true, notes: 'Simulated left/right drive channels.' },
+    { deviceId: 'dev-sensors', name: 'Sensors Suite', type: 'sensor', model: 'Not confirmed', version: 'Not confirmed', state: 'online', lastContactAt: nowMs, simulated: true, notes: 'Ultrasonic, IR, temp, GPS (Simulated).' },
+    { deviceId: 'dev-camera', name: 'Surveillance Camera', type: 'camera', model: 'Not confirmed', version: 'demo-canvas', state: 'streaming', lastContactAt: nowMs, simulated: true, notes: 'In-browser canvas test feed.' },
+    { deviceId: 'dev-ai', name: 'AI Computer', type: 'ai_computer', model: 'Not confirmed', version: 'yolo26n-demo', state: 'online', lastContactAt: nowMs, simulated: true, notes: 'Accuracy: Not measured (Simulated).' },
+  ];
+}
+
+function buildSeededDemoFirmware(nowMs) {
+  return [
+    { entryId: 'fw-demo-1', deviceId: 'dev-esp32', deviceName: 'Main Controller (ESP32)', version: '0.1.0-sim', updatedDateUtc: new Date(nowMs - 86400000 * 3).toISOString().slice(0, 10), notes: 'Initial simulated baseline build.', recordedBy: 'harsh' },
+    { entryId: 'fw-demo-2', deviceId: 'dev-camera', deviceName: 'Surveillance Camera', version: 'demo-canvas', updatedDateUtc: new Date(nowMs - 86400000).toISOString().slice(0, 10), notes: 'Browser simulated MJPEG canvas preview.', recordedBy: 'harsh' },
+  ];
+}
+
+function buildSeededAnalyticsSamples(nowMs) {
+  const rover = [];
+  const ai = [];
+  for (let i = 11; i >= 0; i -= 1) {
+    const t = nowMs - i * 3600 * 1000;
+    const duty = i % 3 === 0 ? 0 : 35 + (i % 4) * 5;
+    rover.push({
+      timestampUtc: new Date(t).toISOString(),
+      epochMs: t,
+      batteryVoltageV: Number((12.35 + (i / 11) * 0.35).toFixed(2)),
+      batteryCurrentA: duty > 0 ? Number((1.1 + (i % 3) * 0.3).toFixed(2)) : 0.42,
+      ultrasonicCm: Number((120 + (i % 5) * 18).toFixed(1)),
+      temperatureC: Number((26.0 + (i % 4) * 0.6).toFixed(1)),
+      motorLeftDutyPct: duty,
+      motorRightDutyPct: duty,
+      rttMs: 12 + (i % 7),
+      uptimeS: 3600 * (12 - i),
+      simulated: true,
+    });
+    ai.push({
+      timestampUtc: new Date(t).toISOString(),
+      epochMs: t,
+      aiFps: Number((1.8 + (i % 3) * 0.25).toFixed(2)),
+      aiLatencyMs: Number((42 + (i % 5) * 4).toFixed(1)),
+      simulated: true,
+    });
+  }
+  return { rover, ai };
+}
 
 const WS_ROLE_PERMISSIONS = {
   Admin: new Set(['system.ping', 'telemetry.request', 'control.estop', 'control.stop', 'control.move', 'mode.set', 'control.estop_reset']),
@@ -182,6 +336,24 @@ export function installDemoRuntime() {
   const origWebSocket = window.WebSocket;
   const sockets = new Set();
 
+  const demoCfg = readDemoAccountsConfig();
+  const demoPasswords = new Map();
+  const initialUsers = demoCfg.passwordMode
+    ? demoCfg.accounts.map((u) => {
+        demoPasswords.set(u.id, demoCfg.password);
+        return { ...u, createdAt: startedAt, passwordChangedAt: startedAt, disabled: false };
+      })
+    : Object.values(DEMO_USERS).map((u) => {
+        demoPasswords.set(u.id, 'demo');
+        return { ...u, createdAt: startedAt, passwordChangedAt: null, disabled: false };
+      });
+  const seededMissions = buildSeededDemoMissions(startedAt);
+  const seededDevices = buildSeededDemoDevices(startedAt);
+  const seededFirmware = buildSeededDemoFirmware(startedAt);
+  const seededAnalytics = buildSeededAnalyticsSamples(startedAt);
+  let missionSeq = 1003;
+  let deviceSeq = 10;
+  let fwSeq = 10;
   let currentUser = null;
   let activeTabOwner = null; // tabId
   let outSeq = 0;
@@ -230,7 +402,11 @@ export function installDemoRuntime() {
       camera: { cameraUrl: '', viewerAllowed: false, updatedAt: null, updatedBy: null },
       ai: { confidenceThreshold: 0.5, alertsEnabled: true, updatedAt: null, updatedBy: null },
     },
-    users: Object.values(DEMO_USERS).map((u) => ({ ...u, createdAt: startedAt, passwordChangedAt: null })),
+    users: initialUsers,
+    missions: seededMissions,
+    devices: seededDevices,
+    firmwareHistory: seededFirmware,
+    analyticsSamples: seededAnalytics,
     alerts: [],
     modeHistory: [
       {
@@ -857,9 +1033,21 @@ export function installDemoRuntime() {
     if (p === '/api/auth/status') return jsonRes({ initialized: true, demoMode: true });
     if (p === '/api/auth/login' && method === 'POST') {
       const b = readBody();
-      const roleKey = DEMO_USERS[b.role] ? b.role : (String(b.username || '').toLowerCase().includes('viewer') ? 'Viewer' : String(b.username || '').toLowerCase().includes('operator') ? 'Operator' : 'Admin');
-      currentUser = DEMO_USERS[roleKey];
-      pushLog({ category: 'operator', part: 'server', source: 'demo', level: 'info', description: `Entered Vercel Demo Mode as ${currentUser.role}.` });
+      const uname = typeof b.username === 'string' ? b.username.trim() : '';
+      const pwd = typeof b.password === 'string' ? b.password : '';
+      if (demoCfg.passwordMode) {
+        const match = state.users.find((u) => u.username.toLowerCase() === uname.toLowerCase());
+        if (!match || match.disabled || demoPasswords.get(match.id) !== pwd) {
+          pushAudit('login_failed', p, 'invalid_credentials');
+          return jsonRes({ error: 'Invalid username or password.' }, 401);
+        }
+        currentUser = { id: match.id, username: match.username, role: match.role, isRoot: Boolean(match.isRoot), idleTimeoutMs: 1800000, expiresAt: Date.now() + 1800000 };
+      } else {
+        const roleKey = DEMO_USERS[b.role] ? b.role : (uname.toLowerCase().includes('viewer') ? 'Viewer' : uname.toLowerCase().includes('operator') ? 'Operator' : 'Admin');
+        const u = DEMO_USERS[roleKey];
+        currentUser = { ...u, idleTimeoutMs: 1800000, expiresAt: Date.now() + 1800000 };
+      }
+      pushLog({ category: 'operator', part: 'server', source: 'demo', level: 'info', description: `Entered Vercel Demo Mode as ${currentUser.username} (${currentUser.role}).` });
       pushAudit('demo_login', p, currentUser.role);
       return jsonRes({ user: currentUser });
     }
@@ -871,40 +1059,140 @@ export function installDemoRuntime() {
     if (p === '/api/auth/me') {
       return currentUser ? jsonRes({ user: currentUser }) : jsonRes({ error: 'Demo session required.' }, 401);
     }
-    if (!currentUser) return jsonRes({ error: 'Select a Demo role to continue.' }, 401);
+    if (!currentUser) return jsonRes({ error: 'Sign in to continue.' }, 401);
 
     const role = currentUser.role;
     const isAdmin = role === 'Admin';
+    const isRoot = Boolean(currentUser.isRoot);
     const isAuth = isAdmin || role === 'Operator';
     const headers = init.headers instanceof Headers ? Object.fromEntries(init.headers.entries()) : (init.headers || {});
     const tabId = headers['X-Sentrix-Tab-Id'] || headers['x-sentrix-tab-id'] || 'demo-tab';
 
-    if (p === '/api/auth/change-password') return jsonRes({ error: 'Password changes are disabled in Vercel Demo Mode.' }, 400);
+    if (p === '/api/auth/change-password' && method === 'POST') {
+      const b = readBody();
+      const target = state.users.find((u) => u.id === currentUser.id);
+      if (!target) return jsonRes({ error: 'Account not found.' }, 404);
+      const cur = typeof b.currentPassword === 'string' ? b.currentPassword : '';
+      const next = typeof b.newPassword === 'string' ? b.newPassword : '';
+      if ((demoPasswords.get(target.id) || '') !== cur) {
+        pushAudit('password_change_failed', p, 'invalid_current_password');
+        return jsonRes({ error: 'Current password is incorrect.' }, 401);
+      }
+      if (next.length < 8) return jsonRes({ error: 'New password must be at least 8 characters.' }, 400);
+      if (next === cur) return jsonRes({ error: 'New password must be different from current password.' }, 400);
+      demoPasswords.set(target.id, next);
+      target.passwordChangedAt = Date.now();
+      pushAudit('password_changed', p, target.username);
+      return jsonRes({ user: currentUser });
+    }
+
     if (p === '/api/users' && method === 'POST') {
       if (!isAdmin) return jsonRes({ error: 'Admin only.' }, 403);
       const b = readBody();
       const uname = typeof b.username === 'string' ? b.username.trim() : '';
       const urole = b.role;
-      if (!/^[A-Za-z0-9._-]{3,32}$/.test(uname)) {
-        return jsonRes({ error: 'Username must be 3–32 characters (letters, numbers, ., _, -).' }, 400);
+      const upw = typeof b.password === 'string' ? b.password : '';
+      if (!/^[A-Za-z0-9._@-]{3,32}$/.test(uname)) {
+        return jsonRes({ error: 'Username must be 3–32 characters (letters, numbers, ., _, -, @).' }, 400);
       }
       if (!['Admin', 'Operator', 'Viewer'].includes(urole)) {
         return jsonRes({ error: 'Role must be Admin, Operator, or Viewer.' }, 400);
       }
+      if (urole === 'Admin' && !isRoot) {
+        pushAudit('rejected_action', `create_user:${uname}:Admin`, 'only_root_can_create_admin');
+        return jsonRes({ error: 'Only the root account (harsh) can create an Admin account.' }, 403);
+      }
+      if (upw.length < 8) {
+        return jsonRes({ error: 'Password must be at least 8 characters.' }, 400);
+      }
       if (state.users.some((u) => u.username.toLowerCase() === uname.toLowerCase())) {
         return jsonRes({ error: `Username "${uname}" already exists.` }, 409);
       }
-      // Demo mode never stores passwords.
       const created = {
-        id: `demo-u-${state.users.length + 1}`,
+        id: `demo-u-${Date.now()}-${state.users.length + 1}`,
         username: uname,
         role: urole,
+        isRoot: false,
         createdAt: Date.now(),
-        passwordChangedAt: null,
+        passwordChangedAt: Date.now(),
+        disabled: false,
       };
+      demoPasswords.set(created.id, upw);
       state.users.push(created);
-      pushLog({ category: 'operator', part: 'server', source: 'demo', level: 'info', description: `Demo user created: ${uname} (${urole}, no password stored).` });
+      pushLog({ category: 'operator', part: 'server', source: 'demo', level: 'info', description: `Demo user created: ${uname} (${urole}, in-memory only).` });
       return jsonRes({ user: created }, 201);
+    }
+
+    const demoUserResetM = p.match(/^\/api\/users\/([^/]+)\/reset-password$/);
+    if (demoUserResetM && method === 'POST') {
+      if (!isAdmin) return jsonRes({ error: 'Admin only.' }, 403);
+      const target = state.users.find((u) => u.id === decodeURIComponent(demoUserResetM[1]));
+      if (!target) return jsonRes({ error: 'Account not found.' }, 404);
+      if (target.isRoot && target.id !== currentUser.id) {
+        pushAudit('rejected_action', `reset_password:${target.username}`, 'cannot_modify_root_account');
+        return jsonRes({ error: 'The root account (harsh) cannot be modified, disabled, demoted, deleted, or reset by another account.' }, 403);
+      }
+      if (target.role === 'Admin' && target.id !== currentUser.id && !isRoot) {
+        pushAudit('rejected_action', `reset_password:${target.username}`, 'only_root_can_manage_other_admins');
+        return jsonRes({ error: 'Only the root account (harsh) can manage another Admin account.' }, 403);
+      }
+      const b = readBody();
+      const next = typeof b.newPassword === 'string' ? b.newPassword : '';
+      if (next.length < 8) return jsonRes({ error: 'Password must be at least 8 characters.' }, 400);
+      demoPasswords.set(target.id, next);
+      target.passwordChangedAt = Date.now();
+      return jsonRes({ ok: true, user: target });
+    }
+
+    const demoUserIdM = p.match(/^\/api\/users\/([^/]+)$/);
+    if (demoUserIdM && (method === 'PATCH' || method === 'PUT')) {
+      if (!isAdmin) return jsonRes({ error: 'Admin only.' }, 403);
+      const target = state.users.find((u) => u.id === decodeURIComponent(demoUserIdM[1]));
+      if (!target) return jsonRes({ error: 'Account not found.' }, 404);
+      if (target.isRoot && target.id !== currentUser.id) {
+        pushAudit('rejected_action', `update_user:${target.username}`, 'cannot_modify_root_account');
+        return jsonRes({ error: 'The root account (harsh) cannot be modified, disabled, demoted, deleted, or reset by another account.' }, 403);
+      }
+      if (target.role === 'Admin' && target.id !== currentUser.id && !isRoot) {
+        pushAudit('rejected_action', `update_user:${target.username}`, 'only_root_can_manage_other_admins');
+        return jsonRes({ error: 'Only the root account (harsh) can manage another Admin account.' }, 403);
+      }
+      const b = readBody();
+      if (b.role !== undefined) {
+        if (!['Admin', 'Operator', 'Viewer'].includes(b.role)) return jsonRes({ error: 'Invalid role.' }, 400);
+        if (b.role === 'Admin' && target.role !== 'Admin' && !isRoot) {
+          pushAudit('rejected_action', `promote_user:${target.username}:Admin`, 'only_root_can_promote_admin');
+          return jsonRes({ error: 'Only the root account (harsh) can change an account into Admin.' }, 403);
+        }
+        if (target.isRoot && b.role !== 'Admin') return jsonRes({ error: 'The root account cannot be demoted.' }, 400);
+        if (target.id === currentUser.id && b.role !== 'Admin') return jsonRes({ error: 'You cannot demote your own active Admin account.' }, 400);
+        target.role = b.role;
+      }
+      if (b.disabled !== undefined) {
+        if (target.isRoot && b.disabled) return jsonRes({ error: 'The root account cannot be disabled.' }, 400);
+        if (target.id === currentUser.id && b.disabled) return jsonRes({ error: 'You cannot disable your own active account.' }, 400);
+        target.disabled = Boolean(b.disabled);
+      }
+      return jsonRes({ user: target });
+    }
+
+    if (demoUserIdM && method === 'DELETE') {
+      if (!isAdmin) return jsonRes({ error: 'Admin only.' }, 403);
+      const idx = state.users.findIndex((u) => u.id === decodeURIComponent(demoUserIdM[1]));
+      if (idx === -1) return jsonRes({ error: 'Account not found.' }, 404);
+      const target = state.users[idx];
+      if (target.isRoot && target.id !== currentUser.id) {
+        pushAudit('rejected_action', `delete_user:${target.username}`, 'cannot_modify_root_account');
+        return jsonRes({ error: 'The root account (harsh) cannot be deleted.' }, 403);
+      }
+      if (target.role === 'Admin' && target.id !== currentUser.id && !isRoot) {
+        pushAudit('rejected_action', `delete_user:${target.username}`, 'only_root_can_manage_other_admins');
+        return jsonRes({ error: 'Only the root account (harsh) can delete another Admin account.' }, 403);
+      }
+      if (target.id === currentUser.id) return jsonRes({ error: 'You cannot delete your own active account.' }, 400);
+      state.users.splice(idx, 1);
+      demoPasswords.delete(target.id);
+      return jsonRes({ ok: true, deleted: { id: target.id, username: target.username } });
     }
     if (p === '/api/users') return isAdmin ? jsonRes({ users: state.users }) : jsonRes({ error: 'Admin only.' }, 403);
     if (p === '/api/audit') return isAdmin ? jsonRes({ entries: state.audit }) : jsonRes({ error: 'Admin only.' }, 403);
@@ -1123,14 +1411,260 @@ export function installDemoRuntime() {
       return jsonRes(al);
     }
 
-    if (p === '/api/missions' || p.startsWith('/api/missions/')) {
-      return jsonRes({ error: 'Not available in demo' }, 501);
+    // Simulated Mission Sessions (in-browser only, zero server/rover calls)
+    if (p === '/api/missions' && method === 'GET') {
+      const open = state.missions.find((x) => x.mission.status === 'active' || x.mission.status === 'paused');
+      return jsonRes({
+        activeMission: open ? open.mission : null,
+        entries: state.missions.map((x) => x.mission),
+      });
     }
-    if (p === '/api/analytics' || p.startsWith('/api/analytics/')) {
-      return jsonRes({ error: 'Not available in demo' }, 501);
+    if (p === '/api/missions/start' && method === 'POST') {
+      if (!isAuth) return jsonRes({ error: 'Admin or Operator only.' }, 403);
+      if (state.missions.some((x) => x.mission.status === 'active' || x.mission.status === 'paused')) {
+        return jsonRes({ error: 'Another mission is already open. End it first.' }, 409);
+      }
+      const b = readBody();
+      const title = String(b.title || 'Demo Mission').trim().slice(0, 80) || 'Demo Mission';
+      const now = Date.now();
+      const rec = {
+        mission: {
+          missionId: `mis-demo-${missionSeq++}`,
+          title,
+          status: 'active',
+          operatorUsername: currentUser.username,
+          operatorRole: role,
+          startedAtUtc: new Date(now).toISOString(),
+          startedAtMs: now,
+          endedAtUtc: null,
+          endedAtMs: null,
+          durationMs: 0,
+          activeDurationMs: 0,
+          endReason: null,
+          roverStopConfirmed: null,
+          simulated: true,
+          counts: { moveStarts: 0, estops: 0, alerts: 0, detections: 0, readings: 1 },
+        },
+        events: [{ id: 1, timestampUtc: new Date(now).toISOString(), epochMs: now, eventType: 'started', actor: currentUser.username, summary: `Started "${title}" (Simulated).`, simulated: true }],
+        readings: [{
+          id: 1,
+          timestampUtc: new Date(now).toISOString(),
+          epochMs: now,
+          mode: state.mode,
+          estopLatched: state.estopLatched,
+          batteryVoltageV: 12.6,
+          batterySocPct: 78,
+          batteryCurrentA: 0.45,
+          motorLeftDutyPct: 0,
+          motorRightDutyPct: 0,
+          motorLeftRpm: 0,
+          motorRightRpm: 0,
+          ultrasonicCm: Number((cache.ultraDist * 100).toFixed(1)),
+          temperatureC: cache.envTemp,
+          rssiDbm: -56,
+          rttMs: 14,
+          uptimeS: Math.floor((now - startedAt) / 1000),
+          simulated: true,
+        }],
+      };
+      state.missions.unshift(rec);
+      return jsonRes({ mission: rec.mission }, 201);
     }
-    if (p === '/api/devices' || p.startsWith('/api/devices/')) {
-      return jsonRes({ error: 'Not available in demo' }, 501);
+    const misActM = p.match(/^\/api\/missions\/([^/]+)\/(pause|resume|end)$/);
+    if (misActM && method === 'POST') {
+      if (!isAuth) return jsonRes({ error: 'Admin or Operator only.' }, 403);
+      const rec = state.missions.find((x) => x.mission.missionId === decodeURIComponent(misActM[1]));
+      if (!rec) return jsonRes({ error: 'Mission not found.' }, 404);
+      const act = misActM[2];
+      const now = Date.now();
+      if (act === 'pause') {
+        rec.mission.status = 'paused';
+        state.direction = 'none'; state.speedPct = 0; state.mode = 'standby';
+        rec.mission.roverStopConfirmed = true;
+      } else if (act === 'resume') {
+        rec.mission.status = 'active';
+      } else if (act === 'end') {
+        rec.mission.status = 'ended';
+        rec.mission.endedAtUtc = new Date(now).toISOString();
+        rec.mission.endedAtMs = now;
+        rec.mission.durationMs = Math.max(0, now - rec.mission.startedAtMs);
+        rec.mission.activeDurationMs = rec.mission.durationMs;
+        rec.mission.endReason = 'completed';
+        state.direction = 'none'; state.speedPct = 0; state.mode = 'standby';
+        rec.mission.roverStopConfirmed = true;
+      }
+      rec.events.push({ id: rec.events.length + 1, timestampUtc: new Date(now).toISOString(), epochMs: now, eventType: act, actor: currentUser.username, summary: `Mission ${act} (Simulated).`, simulated: true });
+      return jsonRes({ mission: rec.mission, roverStopConfirmed: true, standbyConfirmed: true });
+    }
+    const misCsvM = p.match(/^\/api\/missions\/([^/]+)\/export\.csv$/);
+    if (misCsvM && method === 'GET') {
+      const rec = state.missions.find((x) => x.mission.missionId === decodeURIComponent(misCsvM[1]));
+      if (!rec) return jsonRes({ error: 'Mission not found.' }, 404);
+      const csv = [
+        '"type","timestamp_utc","detail","simulated"',
+        ...rec.events.map((e) => [e.eventType, e.timestampUtc, e.summary, 'true'].map(escapeDemoCsvCell).join(',')),
+      ].join('\r\n');
+      return new Response(csv, { status: 200, headers: { 'Content-Type': 'text/csv; charset=utf-8' } });
+    }
+    const misIdM = p.match(/^\/api\/missions\/([^/]+)$/);
+    if (misIdM && method === 'GET') {
+      const rec = state.missions.find((x) => x.mission.missionId === decodeURIComponent(misIdM[1]));
+      if (!rec) return jsonRes({ error: 'Mission not found.' }, 404);
+      return jsonRes(rec);
+    }
+
+    // Simulated Analytics & Reports (in-browser only, zero server/rover calls)
+    if (p === '/api/analytics' || p === '/api/analytics/export.csv') {
+      const sourceMode = parsed.searchParams.get('sourceMode') === 'real' ? 'real' : 'simulated';
+      const granularity = parsed.searchParams.get('granularity') === 'weekly' ? 'weekly' : 'daily';
+      const isSimMode = sourceMode === 'simulated';
+      const roverSeries = isSimMode ? state.analyticsSamples.rover : [];
+      const aiSeries = isSimMode ? state.analyticsSamples.ai : [];
+      const matchingMissions = isSimMode ? state.missions.map((x) => x.mission) : [];
+      const avg = (arr) => (arr.length ? Number((arr.reduce((a, b) => a + b, 0) / arr.length).toFixed(2)) : null);
+      const minV = (arr) => (arr.length ? Math.min(...arr) : null);
+      const maxV = (arr) => (arr.length ? Math.max(...arr) : null);
+      const buckets = isSimMode && roverSeries.length
+        ? [{
+            bucket: granularity === 'weekly' ? '2026-W53' : new Date(startedAt).toISOString().slice(0, 10),
+            sampleCount: roverSeries.length,
+            missionCount: matchingMissions.length,
+            avgVoltageV: avg(roverSeries.map((r) => r.batteryVoltageV)),
+            avgCurrentA: avg(roverSeries.map((r) => r.batteryCurrentA)),
+            avgUltrasonicCm: avg(roverSeries.map((r) => r.ultrasonicCm)),
+            avgTempC: avg(roverSeries.map((r) => r.temperatureC)),
+            avgRttMs: avg(roverSeries.map((r) => r.rttMs)),
+            avgAiFps: avg(aiSeries.map((a) => a.aiFps)),
+            avgAiLatencyMs: avg(aiSeries.map((a) => a.aiLatencyMs)),
+          }]
+        : [];
+      const report = {
+        filters: { sourceMode, granularity, dateFrom: parsed.searchParams.get('dateFrom') || '', dateTo: parsed.searchParams.get('dateTo') || '', missionId: parsed.searchParams.get('missionId') || '' },
+        sourceLabel: isSimMode ? 'Pretend rover (Simulated)' : 'Real rover hardware',
+        aiSourceLabel: isSimMode ? 'Browser Canvas AI (Simulated)' : 'Real camera AI',
+        timeRange: roverSeries.length ? { fromUtc: roverSeries[0].timestampUtc, toUtc: roverSeries[roverSeries.length - 1].timestampUtc } : null,
+        aiTimeRange: aiSeries.length ? { fromUtc: aiSeries[0].timestampUtc, toUtc: aiSeries[aiSeries.length - 1].timestampUtc } : null,
+        availableMissions: state.missions.map((x) => ({ missionId: x.mission.missionId, title: x.mission.title, status: x.mission.status, simulated: true })),
+        dataAvailability: {
+          simulatedRoverSamples: state.analyticsSamples.rover.length,
+          realRoverSamples: 0,
+        },
+        totals: {
+          missionTimeMs: matchingMissions.reduce((acc, m) => acc + (m.durationMs || 0), 0),
+          missionCount: matchingMissions.length,
+          uptimeS: isSimMode ? Math.max(...roverSeries.map((r) => r.uptimeS)) : null,
+          alertCount: isSimMode ? state.alerts.length : 0,
+          criticalAlertCount: isSimMode ? state.alerts.filter((a) => a.level === 'critical').length : 0,
+          disconnectCount: 0,
+          logEventCount: isSimMode ? state.logs.length : 0,
+          missionEventCount: isSimMode ? state.missions.reduce((a, m) => a + m.events.length, 0) : 0,
+        },
+        series: { rover: roverSeries, ai: aiSeries },
+        buckets,
+        missionReport: matchingMissions.map((m) => ({
+          missionId: m.missionId,
+          title: m.title,
+          status: m.status,
+          operator: `${m.operatorUsername} (${m.operatorRole})`,
+          startedAtUtc: m.startedAtUtc,
+          endedAtUtc: m.endedAtUtc,
+          durationMs: m.durationMs,
+          activeDurationMs: m.activeDurationMs,
+          roverStopConfirmed: m.roverStopConfirmed,
+          simulated: true,
+        })),
+        systemHealthReport: {
+          batteryVoltageMinV: minV(roverSeries.map((r) => r.batteryVoltageV)),
+          batteryVoltageMaxV: maxV(roverSeries.map((r) => r.batteryVoltageV)),
+          batteryCurrentAvgA: avg(roverSeries.map((r) => r.batteryCurrentA)),
+          ultrasonicMinCm: minV(roverSeries.map((r) => r.ultrasonicCm)),
+          tempMaxC: maxV(roverSeries.map((r) => r.temperatureC)),
+          rttAvgMs: avg(roverSeries.map((r) => r.rttMs)),
+          rttMaxMs: maxV(roverSeries.map((r) => r.rttMs)),
+          aiFpsAvg: avg(aiSeries.map((a) => a.aiFps)),
+          aiLatencyAvgMs: avg(aiSeries.map((a) => a.aiLatencyMs)),
+          disconnectCount: 0,
+          alertCount: isSimMode ? state.alerts.length : 0,
+          latestUptimeS: isSimMode ? roverSeries[roverSeries.length - 1]?.uptimeS ?? null : null,
+          roverSampleCount: roverSeries.length,
+          aiSampleCount: aiSeries.length,
+          simulated: isSimMode,
+        },
+      };
+      if (p === '/api/analytics/export.csv') {
+        if (!isAuth) return jsonRes({ error: 'Viewer cannot export CSV.' }, 403);
+        const csv = [
+          '"record_type","timestamp_utc","battery_voltage_v","ultrasonic_cm","temperature_c","rtt_ms","simulated"',
+          ...roverSeries.map((r) => ['rover_sample', r.timestampUtc, r.batteryVoltageV, r.ultrasonicCm, r.temperatureC, r.rttMs, 'true'].map(escapeDemoCsvCell).join(',')),
+        ].join('\r\n');
+        return new Response(csv, { status: 200, headers: { 'Content-Type': 'text/csv; charset=utf-8' } });
+      }
+      return jsonRes(report);
+    }
+
+    // Simulated Device Management (in-browser only, zero server/rover calls)
+    if (p === '/api/devices' && method === 'GET') {
+      return jsonRes({ devices: state.devices, firmwareHistory: state.firmwareHistory });
+    }
+    if (p === '/api/devices' && method === 'POST') {
+      if (!isAdmin) return jsonRes({ error: 'Admin only.' }, 403);
+      const b = readBody();
+      const created = {
+        deviceId: `dev-demo-${deviceSeq++}`,
+        name: String(b.name || 'New Device').trim(),
+        type: String(b.type || 'sensor'),
+        model: String(b.model || 'Not confirmed').trim() || 'Not confirmed',
+        version: String(b.version || 'Not confirmed').trim() || 'Not confirmed',
+        state: 'unknown',
+        lastContactAt: null,
+        simulated: true,
+        notes: String(b.notes || '').trim(),
+      };
+      state.devices.push(created);
+      return jsonRes({ device: created }, 201);
+    }
+    if (p === '/api/devices/firmware-history' && method === 'POST') {
+      if (!isAdmin) return jsonRes({ error: 'Admin only.' }, 403);
+      const b = readBody();
+      const dev = state.devices.find((d) => d.deviceId === b.deviceId);
+      const entry = {
+        entryId: `fw-demo-${fwSeq++}`,
+        deviceId: b.deviceId || 'dev-esp32',
+        deviceName: dev?.name || String(b.deviceName || 'Device'),
+        version: String(b.version || '').trim(),
+        updatedDateUtc: String(b.updatedDateUtc || new Date().toISOString().slice(0, 10)),
+        notes: String(b.notes || '').trim(),
+        recordedBy: currentUser.username,
+      };
+      state.firmwareHistory.unshift(entry);
+      return jsonRes({ entry }, 201);
+    }
+    const devFwDelM = p.match(/^\/api\/devices\/firmware-history\/([^/]+)$/);
+    if (devFwDelM && method === 'DELETE') {
+      if (!isAdmin) return jsonRes({ error: 'Admin only.' }, 403);
+      const idx = state.firmwareHistory.findIndex((f) => f.entryId === decodeURIComponent(devFwDelM[1]));
+      if (idx === -1) return jsonRes({ error: 'Entry not found.' }, 404);
+      state.firmwareHistory.splice(idx, 1);
+      return jsonRes({ ok: true });
+    }
+    const devIdM = p.match(/^\/api\/devices\/([^/]+)$/);
+    if (devIdM && (method === 'PUT' || method === 'PATCH')) {
+      if (!isAdmin) return jsonRes({ error: 'Admin only.' }, 403);
+      const dev = state.devices.find((d) => d.deviceId === decodeURIComponent(devIdM[1]));
+      if (!dev) return jsonRes({ error: 'Device not found.' }, 404);
+      const b = readBody();
+      if (b.name !== undefined) dev.name = String(b.name).trim() || dev.name;
+      if (b.model !== undefined) dev.model = String(b.model).trim() || 'Not confirmed';
+      if (b.version !== undefined) dev.version = String(b.version).trim() || 'Not confirmed';
+      if (b.notes !== undefined) dev.notes = String(b.notes).trim();
+      return jsonRes({ device: dev });
+    }
+    if (devIdM && method === 'DELETE') {
+      if (!isAdmin) return jsonRes({ error: 'Admin only.' }, 403);
+      const idx = state.devices.findIndex((d) => d.deviceId === decodeURIComponent(devIdM[1]));
+      if (idx === -1) return jsonRes({ error: 'Device not found.' }, 404);
+      state.devices.splice(idx, 1);
+      return jsonRes({ ok: true });
     }
 
     if (p === '/api/logs') {

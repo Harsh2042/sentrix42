@@ -12,12 +12,10 @@ import {
   X,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
-import { IS_DEMO_MODE } from '../lib/demoFlag';
 import {
   EmptyBox,
   ErrorBox,
   LoadingBox,
-  UnavailableBox,
 } from '../components/StateBox';
 
 const STATUS_STYLE = {
@@ -186,10 +184,6 @@ export function MissionSessionsPage({ page, headingRef }) {
   const [detailError, setDetailError] = useState(null);
 
   const fetchList = useCallback(async () => {
-    if (IS_DEMO_MODE) {
-      setLoading(false);
-      return;
-    }
     try {
       const res = await fetch('/api/missions', { cache: 'no-store' });
       const data = await res.json().catch(() => ({}));
@@ -211,7 +205,7 @@ export function MissionSessionsPage({ page, headingRef }) {
   }, []);
 
   const fetchDetail = useCallback(async (missionId) => {
-    if (IS_DEMO_MODE || !missionId) return;
+    if (!missionId) return;
     setDetailLoading(true);
     try {
       const res = await fetch(`/api/missions/${encodeURIComponent(missionId)}`, { cache: 'no-store' });
@@ -231,17 +225,13 @@ export function MissionSessionsPage({ page, headingRef }) {
   }, []);
 
   useEffect(() => {
-    if (IS_DEMO_MODE) {
-      setLoading(false);
-      return;
-    }
     fetchList();
     const timer = setInterval(fetchList, 3000);
     return () => clearInterval(timer);
   }, [fetchList]);
 
   useEffect(() => {
-    if (!selectedId || IS_DEMO_MODE) return;
+    if (!selectedId) return;
     fetchDetail(selectedId);
     const timer = setInterval(() => fetchDetail(selectedId), 5000);
     return () => clearInterval(timer);
@@ -340,34 +330,6 @@ export function MissionSessionsPage({ page, headingRef }) {
   }
 
   const lastUpdatedText = lastUpdatedAt ? formatLocalDateTime(lastUpdatedAt) : 'Unknown';
-
-  if (IS_DEMO_MODE) {
-    return (
-      <div className="mx-auto max-w-5xl space-y-6">
-        <header className="flex items-start gap-3 border-b border-border pb-4">
-          <div className="mt-0.5 flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-border bg-surface text-accent shadow-[0_2px_10px_rgb(23_19_16_/_0.04)]">
-            <Icon className="h-5 w-5" aria-hidden="true" />
-          </div>
-          <div>
-            <h1
-              ref={headingRef}
-              tabIndex={-1}
-              className="font-display text-[28px] font-bold leading-tight tracking-tight text-ink focus:outline-none"
-            >
-              {page.title}
-            </h1>
-            <p className="mt-1 text-[15px] text-ink-muted">
-              Record operating sessions with events, safety stops, detections, and 5 s rover readings.
-            </p>
-          </div>
-        </header>
-        <UnavailableBox
-          title="Not available in demo"
-          description="Not available in demo. Mission Sessions require the local server database and live rover control."
-        />
-      </div>
-    );
-  }
 
   const active = listData.activeMission;
 

@@ -4,6 +4,19 @@ import { useAuth } from '../context/AuthContext';
 import { IS_DEMO_MODE } from '../lib/demoFlag';
 import { ErrorBox } from './StateBox';
 
+const DEMO_TEAMMATES_RAW =
+  typeof import.meta !== 'undefined' ? (import.meta.env?.VITE_DEMO_TEAMMATES || '') : '';
+const DEMO_PASSWORD_CONFIGURED =
+  typeof import.meta !== 'undefined' && Boolean((import.meta.env?.VITE_DEMO_PASSWORD || '').trim());
+const DEMO_ROSTER_NAMES = DEMO_PASSWORD_CONFIGURED
+  ? [
+      'harsh',
+      ...DEMO_TEAMMATES_RAW.split(',')
+        .map((s) => s.trim())
+        .filter(Boolean),
+    ]
+  : [];
+
 export function LoginView() {
   const { login, initialized, authNotice } = useAuth();
   const [username, setUsername] = useState('');
@@ -48,7 +61,7 @@ export function LoginView() {
           </div>
         </div>
 
-        {IS_DEMO_MODE && (
+        {IS_DEMO_MODE && !DEMO_PASSWORD_CONFIGURED && (
           <div className="sx-card-purple space-y-3 p-4 text-ink">
             <div className="flex flex-wrap items-center gap-2">
               <span className="sx-badge-lavender px-2.5 py-0.5 text-[12px] font-semibold">
@@ -83,6 +96,18 @@ export function LoginView() {
           </div>
         )}
 
+        {IS_DEMO_MODE && DEMO_PASSWORD_CONFIGURED && (
+          <div className="sx-card-purple space-y-2 p-3.5 text-[13px] text-ink">
+            <span className="sx-badge-lavender inline-flex px-2.5 py-0.5 text-[12px] font-semibold">
+              Demo Mode · Simulated
+            </span>
+            <p className="text-ink-muted">
+              Online preview using simulated in-browser data only (never connects to a rover or laptop). Demo usernames:{' '}
+              <strong className="text-ink">{DEMO_ROSTER_NAMES.join(', ')}</strong>
+            </p>
+          </div>
+        )}
+
         {!IS_DEMO_MODE && !initialized && (
           <div
             role="note"
@@ -114,7 +139,7 @@ export function LoginView() {
           <ErrorBox compact title="Sign-in failed" description={error} />
         )}
 
-        {!IS_DEMO_MODE && (
+        {(!IS_DEMO_MODE || DEMO_PASSWORD_CONFIGURED) && (
           <>
             <form onSubmit={handleSubmit} className="space-y-4">
               <div className="space-y-1.5">

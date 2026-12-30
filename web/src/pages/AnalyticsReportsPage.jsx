@@ -1,12 +1,10 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Download, Printer, RefreshCw } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
-import { IS_DEMO_MODE } from '../lib/demoFlag';
 import {
   EmptyBox,
   ErrorBox,
   LoadingBox,
-  UnavailableBox,
 } from '../components/StateBox';
 
 function formatLocalDateTime(isoOrMs) {
@@ -238,10 +236,6 @@ export function AnalyticsReportsPage({ page, headingRef }) {
   const [lastUpdatedAt, setLastUpdatedAt] = useState(null);
 
   const fetchReport = useCallback(async () => {
-    if (IS_DEMO_MODE) {
-      setLoading(false);
-      return;
-    }
     setLoading(true);
     try {
       const p = new URLSearchParams();
@@ -299,34 +293,6 @@ export function AnalyticsReportsPage({ page, headingRef }) {
     } catch {
       setExportError('Failed to download analytics CSV.');
     }
-  }
-
-  if (IS_DEMO_MODE) {
-    return (
-      <div className="mx-auto max-w-5xl space-y-6">
-        <header className="flex items-start gap-3 border-b border-border pb-4">
-          <div className="mt-0.5 flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-border bg-surface text-accent shadow-[0_2px_10px_rgb(23_19_16_/_0.04)]">
-            <Icon className="h-5 w-5" aria-hidden="true" />
-          </div>
-          <div>
-            <h1
-              ref={headingRef}
-              tabIndex={-1}
-              className="font-display text-[28px] font-bold leading-tight tracking-tight text-ink focus:outline-none"
-            >
-              {page.title}
-            </h1>
-            <p className="mt-1 text-[15px] text-ink-muted">
-              Historical charts, totals, mission reports, system health reports, CSV export, and printable PDF view.
-            </p>
-          </div>
-        </header>
-        <UnavailableBox
-          title="Not available in demo"
-          description="Not available in demo. Analytics & Reports require stored local server history."
-        />
-      </div>
-    );
   }
 
   const roverSeries = report?.series?.rover || [];

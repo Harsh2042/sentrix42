@@ -1,5 +1,5 @@
 import readline from 'node:readline';
-import { createUser, hasAdminUser, validatePassword, validateUsername } from './auth.js';
+import { ROOT_USERNAME, createUser, hasAdminUser, validatePassword, validateUsername } from './auth.js';
 import { config } from './config.js';
 
 function promptVisible(rl, question) {
@@ -53,12 +53,13 @@ async function main() {
 
   if (username && password) {
     // Non-interactive mode via env vars (never CLI argv flags).
-    const res = createUser({ username, password, role: 'Admin', isSetup: true });
+    const isRoot = username.toLowerCase() === ROOT_USERNAME || process.env.ADMIN_IS_ROOT === 'true';
+    const res = createUser({ username, password, role: 'Admin', isSetup: true, isRoot });
     if (!res.ok) {
       console.error(`Failed: ${res.error}`);
       process.exit(1);
     }
-    console.log(`Admin account "${res.user.username}" created successfully.`);
+    console.log(`${res.user.isRoot ? 'Root Admin' : 'Admin'} account "${res.user.username}" created successfully.`);
     return;
   }
 
@@ -68,7 +69,8 @@ async function main() {
   }
 
   const rl = readline.createInterface({ input: process.stdin, output: process.stdout });
-  username = await promptVisible(rl, 'Enter Admin username (3-32 chars): ');
+  username = await promptVisible(rl, `Enter root Admin username [${ROOT_USERNAME}]: `);
+  if (!username) username = ROOT_USERNAME;
   rl.close();
 
   const userErr = validateUsername(username);
@@ -77,26 +79,26 @@ async function main() {
     process.exit(1);
   }
 
-  const pw1 = await promptHidden('Enter Admin password (min 8 chars): ');
+  const pw1 = await promptHidden('Enter Admin password (min 8 chars, hidden): ');
   const pwErr = validatePassword(pw1, username);
   if (pwErr) {
     console.error(`Failed: ${pwErr}`);
     process.exit(1);
   }
 
-  const pw2 = await promptHidden('Confirm Admin password: ');
+  const pw2 = await promptHidden('Confirm Admin password (hidden): ');
   if (pw1 !== pw2) {
     console.error('Failed: passwords do not match.');
     process.exit(1);
   }
 
-  const res = createUser({ username, password: pw1, role: 'Admin', isSetup: true });
+  const res = createUser({ username, password: pw1, role: 'Admin', isSetup: true, isRoot: true });
   if (!res.ok) {
     console.error(`Failed: ${res.error}`);
     process.exit(1);
   }
 
-  console.log(`Admin account "${res.user.username}" created successfully. You can now start the server and sign in.`);
+  console.log(`Root Admin account "${res.user.username}" created successfully. You can now add teammates with "npm run add-user".`);
 }
 
 main().catch((err) => {

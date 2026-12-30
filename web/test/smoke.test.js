@@ -268,17 +268,22 @@ test('Demo Mode alerts include raisedAt, acknowledgedBy, and resolvedBy fields',
   assert.doesNotMatch(src, /existing\.time/);
 });
 
-test('Demo Mode supports POST /api/users safely and disables Change Password buttons', () => {
+test('Demo Mode supports root/teammate RBAC on /api/users and allows self Change Password', () => {
   const demo = fs.readFileSync(new URL('../src/lib/demoRuntime.js', import.meta.url), 'utf8');
-  const topBar = fs.readFileSync(new URL('../src/components/TopBar.jsx', import.meta.url), 'utf8');
   const sec = fs.readFileSync(new URL('../src/pages/SecurityPage.jsx', import.meta.url), 'utf8');
   const app = fs.readFileSync(new URL('../src/App.jsx', import.meta.url), 'utf8');
 
   assert.match(demo, /p === '\/api\/users' && method === 'POST'/);
+  assert.match(demo, /Only the root account \(harsh\) can create an Admin account/);
+  assert.match(demo, /The root account \(harsh\) cannot be modified/);
+  assert.match(demo, /Only the root account \(harsh\) can manage another Admin account/);
+  assert.match(demo, /Only the root account \(harsh\) can change an account into Admin/);
+  assert.match(demo, /p === '\/api\/auth\/change-password' && method === 'POST'/);
   assert.match(demo, /status.*201|jsonRes\(\{ user: created \}, 201\)/);
-  assert.match(topBar, /disabled=\{disableChangePassword\}/);
-  assert.match(app, /disableChangePassword=\{IS_DEMO_MODE\}/);
-  assert.match(sec, /disabled=\{IS_DEMO_MODE\}/);
+  assert.match(app, /disableChangePassword=\{false\}/);
+  assert.match(sec, /canManageUser/);
+  assert.match(sec, /ResetUserPasswordModal/);
+  assert.match(sec, /ConfirmDeleteUserModal/);
 });
 
 test('Live Surveillance disables Snapshot when stream stopped in Demo Mode and demoRuntime handles /api/camera/snapshot', () => {
@@ -337,15 +342,15 @@ test('AiIntelligencePage is wired in App.jsx, uses neutral wording, shows Not me
   assert.match(demo, /p === '\/api\/settings\/ai'/);
 });
 
-test('MissionSessionsPage is wired in App.jsx, shows Not available in demo, labels Simulated, and avoids modal reset bugs', () => {
+test('MissionSessionsPage is wired in App.jsx, works in demo with Simulated data, and avoids modal reset bugs', () => {
   const app = fs.readFileSync(new URL('../src/App.jsx', import.meta.url), 'utf8');
   const mp = fs.readFileSync(new URL('../src/pages/MissionSessionsPage.jsx', import.meta.url), 'utf8');
   const demo = fs.readFileSync(new URL('../src/lib/demoRuntime.js', import.meta.url), 'utf8');
 
   assert.match(app, /MissionSessionsPage/);
   assert.match(app, /activePage\.id === 'mission-sessions'/);
-  assert.match(mp, /Not available in demo/);
-  assert.match(demo, /Not available in demo/);
+  assert.match(demo, /buildSeededDemoMissions/);
+  assert.match(demo, /p === '\/api\/missions' && method === 'GET'/);
   assert.match(mp, /Simulated/);
   assert.match(mp, /Last updated/i);
   assert.match(mp, /Unavailable/);
@@ -353,7 +358,7 @@ test('MissionSessionsPage is wired in App.jsx, shows Not available in demo, labe
   assert.doesNotMatch(mp, /\b(intruder|threat)\b/i);
 });
 
-test('AnalyticsReportsPage is wired in App.jsx, separates simulated/real, restricts Viewer export, prints PDF, and blocks Demo', () => {
+test('AnalyticsReportsPage is wired in App.jsx, separates simulated/real, restricts Viewer export, prints PDF, and works in Demo', () => {
   const app = fs.readFileSync(new URL('../src/App.jsx', import.meta.url), 'utf8');
   const ap = fs.readFileSync(new URL('../src/pages/AnalyticsReportsPage.jsx', import.meta.url), 'utf8');
   const demo = fs.readFileSync(new URL('../src/lib/demoRuntime.js', import.meta.url), 'utf8');
@@ -361,7 +366,7 @@ test('AnalyticsReportsPage is wired in App.jsx, separates simulated/real, restri
 
   assert.match(app, /AnalyticsReportsPage/);
   assert.match(app, /activePage\.id === 'analytics-reports'/);
-  assert.match(ap, /Not available in demo/);
+  assert.match(demo, /buildSeededAnalyticsSamples/);
   assert.match(demo, /\/api\/analytics/);
   assert.match(ap, /window\.print\(\)/);
   assert.match(css, /@media print/);
@@ -373,14 +378,14 @@ test('AnalyticsReportsPage is wired in App.jsx, separates simulated/real, restri
   assert.match(ap, /Source:/);
 });
 
-test('DeviceManagementPage is wired in App.jsx, shows Not confirmed, has no firmware upload, and blocks Demo', () => {
+test('DeviceManagementPage is wired in App.jsx, shows Not confirmed, has no firmware upload, and works in Demo', () => {
   const app = fs.readFileSync(new URL('../src/App.jsx', import.meta.url), 'utf8');
   const dp = fs.readFileSync(new URL('../src/pages/DeviceManagementPage.jsx', import.meta.url), 'utf8');
   const demo = fs.readFileSync(new URL('../src/lib/demoRuntime.js', import.meta.url), 'utf8');
 
   assert.match(app, /DeviceManagementPage/);
   assert.match(app, /activePage\.id === 'device-management'/);
-  assert.match(dp, /Not available in demo/);
+  assert.match(demo, /buildSeededDemoDevices/);
   assert.match(demo, /\/api\/devices/);
   assert.match(dp, /Not confirmed/);
   assert.match(dp, /Simulated/);
