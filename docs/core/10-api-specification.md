@@ -27,7 +27,7 @@ Session cookie: `sentrix_session` (`HttpOnly; SameSite=Strict`). Unauthenticated
 | `GET` | `/api/modes/history` | Any session | Returns persisted mode transitions & rejection reasons |
 | `GET` | `/api/settings` | Any session | Consolidated single-source Settings view (`cameraUrl` redacted for non-Admin) + `versions` + `capabilities` |
 | `POST` | `/api/settings/general` | `Admin` | Saves validated `robotName` (`2–40`), `timezone`, `hourFormat`, `dateOrder` |
-| `POST` | `/api/settings/control` | `Admin` | Saves `stopTimeoutMs` (`100–500` ms int), `joystickSensitivity` (`25–150%`), `movementLock` (`MOVEMENT_LOCKED`) |
+| `POST` | `/api/settings/control` | `Admin` | Saves `stopTimeoutMs` (`250–500` ms int), `joystickSensitivity` (`25–150%`), `movementLock` (`MOVEMENT_LOCKED`) |
 | `POST` | `/api/settings/sensors` | `Admin` | Saves ultrasonic/temperature warn & critical limits plus `distanceUnit` (`m`/`cm`) and `tempUnit` (`C`/`F`) |
 | `GET` | `/api/settings/backup` | `Admin` | Downloads JSON backup of settings only (no passwords, tokens, or user accounts) |
 | `POST` | `/api/settings/restore` | `Admin` | Atomically validates & restores JSON backup (rejects secret keys and out-of-range values) |

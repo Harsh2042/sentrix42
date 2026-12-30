@@ -91,8 +91,8 @@ test('settings: Admin-only RBAC, 100-500ms timeout, movement lock, single source
       }
     }
 
-    // Strict validation: stopTimeoutMs 100..500 integer only
-    for (const bad of [99, 501, 300.5, 0, -100, 'fast']) {
+    // Strict validation: stopTimeoutMs 250..500 integer only
+    for (const bad of [99, 100, 200, 249, 501, 300.5, 0, -100, 'fast']) {
       const r = await fetch(`${BASE}/api/settings/control`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Cookie: admC },
@@ -102,7 +102,7 @@ test('settings: Admin-only RBAC, 100-500ms timeout, movement lock, single source
     }
     assert.equal((await fetch(`${BASE}/api/settings/control`, { method: 'POST', headers: { 'Content-Type': 'application/json', Cookie: admC }, body: JSON.stringify({ joystickSensitivity: 24 }) })).status, 400);
     assert.equal((await fetch(`${BASE}/api/settings/control`, { method: 'POST', headers: { 'Content-Type': 'application/json', Cookie: admC }, body: JSON.stringify({ joystickSensitivity: 151 }) })).status, 400);
-    assert.equal((await fetch(`${BASE}/api/settings/control`, { method: 'POST', headers: { 'Content-Type': 'application/json', Cookie: admC }, body: JSON.stringify({ stopTimeoutMs: 100, joystickSensitivity: 75 }) })).status, 200);
+    assert.equal((await fetch(`${BASE}/api/settings/control`, { method: 'POST', headers: { 'Content-Type': 'application/json', Cookie: admC }, body: JSON.stringify({ stopTimeoutMs: 250, joystickSensitivity: 75 }) })).status, 200);
     assert.equal((await fetch(`${BASE}/api/settings/control`, { method: 'POST', headers: { 'Content-Type': 'application/json', Cookie: admC }, body: JSON.stringify({ stopTimeoutMs: 500, joystickSensitivity: 150 }) })).status, 200);
 
     // General & sensor validation
@@ -208,12 +208,16 @@ test('settings: Admin-only RBAC, 100-500ms timeout, movement lock, single source
     assert.equal(lockedMove.payload.status, 'rejected');
     assert.equal(lockedMove.payload.error_code, 'MOVEMENT_LOCKED');
 
-    // Turn OFF movementLock -> movement accepted; restart rejected while moving
+    // Turn OFF movementLock -> lease_ms < 250 rejected; 250+ accepted; restart rejected while moving
     assert.equal((await fetch(`${BASE}/api/settings/control`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Cookie: admC },
       body: JSON.stringify({ movementLock: false }),
     })).status, 200);
+    const shortLease = await sendWs('control.move', { direction: 'forward', speed_pct: 25, lease_ms: 249 });
+    assert.equal(shortLease.payload.status, 'rejected');
+    assert.equal(shortLease.payload.error_code, 'INVALID_LEASE');
+    assert.equal((await sendWs('control.move', { direction: 'forward', speed_pct: 25, lease_ms: 250 })).payload.status, 'accepted');
     assert.equal((await sendWs('control.move', { direction: 'forward', speed_pct: 25, lease_ms: 500 })).payload.status, 'accepted');
     await wait(50);
     const movingRestart = await fetch(`${BASE}/api/system/restart`, { method: 'POST', headers: { Cookie: admC } });

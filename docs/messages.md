@@ -83,7 +83,7 @@ All participants **MUST** enforce these rules. Any message violating a rule **MU
 
 ### 2.6 Safety, Lease, and Authority Rules
 
-- **Dead-man lease (`control.move`):** Every `control.move` grants a bounded motion lease (`lease_ms`, default `300` ms, hard max `500` ms). If the lease expires without a fresh valid `control.move`, the rover **MUST** immediately cut drive output / brake to zero and emit `telemetry.alerts` with `code: "LEASE_EXPIRED"`.
+- **Dead-man lease (`control.move`):** Every `control.move` grants a bounded motion lease (`lease_ms`, min `250` ms, default `300` ms, hard max `500` ms). If the lease expires without a fresh valid `control.move`, the rover **MUST** immediately cut drive output / brake to zero and emit `telemetry.alerts` with `code: "LEASE_EXPIRED"`.
 - **E-stop priority:** Any signed-in user (`Admin`, `Operator`, or `Viewer`), including a locked second tab, may trigger `control.estop`. It overrides all other commands, bypasses `mode` checks and single-controller locking (`NOT_CONTROLLER` does **not** block it), and is exempt from normal rate limiting. Software E-stop latches until `control.estop_reset` succeeds. Only `Operator` or `Admin` can reset it (`Viewer` is rejected with `UNAUTHORIZED`).
 - **Physical E-stop supremacy:** A physical hardware E-stop switch cuts motor power independently of ESP32/software. Software `control.estop_reset` **MUST** be rejected with `PHYSICAL_ESTOP_ENGAGED` while the physical switch is engaged.
 - **Single active controller:** At most one `web_app` session holds motion/mode control authority at a time (arbitrated by `server`). Other observers may view telemetry, send `system.ping` / `telemetry.request`, and trigger `control.estop`.
@@ -217,7 +217,7 @@ Commands rover motion for a bounded dead-man lease (`lease_ms`, default `300` ms
 | `timestamp` | envelope | integer | Yes | UTC Unix epoch `>= 0` (must be within freshness window) | `ms` |
 | `direction` | payload | string | Yes | `"forward"`, `"backward"`, `"left"`, `"right"`, `"pivot_left"`, `"pivot_right"` | — |
 | `speed_pct` | payload | number | Yes | `0` to saved safe limit (`<= 100`; values above saved limit rejected with `INVALID_RANGE` by server and firmware; `0` = zero-velocity hold, prefer `control.stop` to halt) | `%` of configured max safe speed (linear `m/s` mapping `TBD`) |
-| `lease_ms` | payload | integer | Yes | `100` to `500` (recommended default: `300`) | `ms` |
+| `lease_ms` | payload | integer | Yes | `250` to `500` (recommended default: `300`) | `ms` |
 
 > Note: Whether `left`/`right` execute arc turns and whether `pivot_left`/`pivot_right` spin in place depends on the final drivetrain (`TBD` in [parts-list.md](./parts-list.md)). If the drivetrain does not support pivoting, `pivot_left`/`pivot_right` are rejected with `UNSUPPORTED_DIRECTION`.
 
@@ -1066,7 +1066,7 @@ Alert events carry codes from Section 7 (most commonly `LEASE_EXPIRED`, `ESTOP_A
 | `INVALID_DIRECTION` | Command | `direction` value is not in allowed enum |
 | `UNSUPPORTED_DIRECTION` | Hardware | Drivetrain does not support the requested direction (e.g., pivot) |
 | `INVALID_RANGE` | Command | Numeric field outside allowed min/max bounds (e.g., `speed_pct`, `max_age_ms`) |
-| `INVALID_LEASE` | Safety | `lease_ms` outside `[100, 500]` ms |
+| `INVALID_LEASE` | Safety | `lease_ms` outside `[250, 500]` ms |
 | `INVALID_STREAM` | Command | Unknown or duplicate stream name in `telemetry.request` |
 | `INVALID_MODE` | Mode | Unknown mode or command disallowed in current operating mode |
 | `MODE_TRANSITION_DENIED` | Mode | Transition blocked by policy or precondition |

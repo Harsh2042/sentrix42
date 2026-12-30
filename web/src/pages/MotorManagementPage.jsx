@@ -283,7 +283,7 @@ export function MotorManagementPage({ page, headingRef }) {
     setTesting(true);
     setTestResult(null);
     try {
-      const moveReply = await conn.sendTestMove(direction, 20, 200);
+      const moveReply = await conn.sendTestMove(direction, 20, 250);
       await new Promise((r) => setTimeout(r, 150));
       const stopReply = await conn.sendStop('operator_button');
       setTestResult({

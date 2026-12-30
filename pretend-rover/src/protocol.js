@@ -354,8 +354,8 @@ function validateCommandPayload(type, payload) {
       if (typeof payload.speed_pct !== 'number' || !Number.isFinite(payload.speed_pct) || payload.speed_pct < 0 || payload.speed_pct > 100) {
         return { errorCode: 'INVALID_RANGE', errorMessage: 'speed_pct must be between 0 and 100.' };
       }
-      if (typeof payload.lease_ms !== 'number' || !Number.isInteger(payload.lease_ms) || payload.lease_ms < 100 || payload.lease_ms > 500) {
-        return { errorCode: 'INVALID_LEASE', errorMessage: 'lease_ms must be an integer between 100 and 500.' };
+      if (typeof payload.lease_ms !== 'number' || !Number.isInteger(payload.lease_ms) || payload.lease_ms < 250 || payload.lease_ms > 500) {
+        return { errorCode: 'INVALID_LEASE', errorMessage: 'lease_ms must be an integer between 250 and 500.' };
       }
       return null;
     }

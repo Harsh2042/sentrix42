@@ -318,8 +318,8 @@ export function validateClientCommand(rawData, lastAcceptedSeq, nowMs = Date.now
       if (typeof p.speed_pct !== 'number' || !Number.isFinite(p.speed_pct) || p.speed_pct < 0 || p.speed_pct > 100) {
         return { ok: false, errorCode: 'INVALID_RANGE', errorMessage: 'speed_pct must be 0..100.', requestId, type: msg.type };
       }
-      if (typeof p.lease_ms !== 'number' || !Number.isInteger(p.lease_ms) || p.lease_ms < 100 || p.lease_ms > 500) {
-        return { ok: false, errorCode: 'INVALID_LEASE', errorMessage: 'lease_ms must be integer 100..500.', requestId, type: msg.type };
+      if (typeof p.lease_ms !== 'number' || !Number.isInteger(p.lease_ms) || p.lease_ms < 250 || p.lease_ms > 500) {
+        return { ok: false, errorCode: 'INVALID_LEASE', errorMessage: 'lease_ms must be integer 250..500.', requestId, type: msg.type };
       }
       break;
     case 'control.stop':

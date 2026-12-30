@@ -369,10 +369,10 @@ export function validateControlSettings(input, base = getControlSettings()) {
   if (
     typeof rawTimeout !== 'number' ||
     !Number.isInteger(rawTimeout) ||
-    rawTimeout < 100 ||
+    rawTimeout < 250 ||
     rawTimeout > 500
   ) {
-    return { ok: false, error: 'Stop timeout must be an integer between 100 and 500 ms.' };
+    return { ok: false, error: 'Stop timeout must be an integer between 250 and 500 ms.' };
   }
   if (
     typeof rawSens !== 'number' ||

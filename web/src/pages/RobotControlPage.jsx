@@ -462,7 +462,7 @@ export function RobotControlPage({ page, headingRef }) {
   const stopPointerRef = useRef(false);
 
   const maxSpeedPct = controlStatus.maxSpeedPct || 80;
-  const effectiveLeaseMs = Math.max(100, Math.min(500, Number(controlStatus.stopTimeoutMs) || MOVE_LEASE_MS));
+  const effectiveLeaseMs = Math.max(250, Math.min(500, Number(controlStatus.stopTimeoutMs) || MOVE_LEASE_MS));
   const joystickSensitivity = Math.max(25, Math.min(150, Number(controlStatus.joystickSensitivity) || 100));
   const presets = useMemo(() => {
     const round5 = (n) => Math.max(10, Math.min(maxSpeedPct, Math.round(n / 5) * 5));

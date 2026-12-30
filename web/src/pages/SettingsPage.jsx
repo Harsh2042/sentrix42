@@ -671,10 +671,10 @@ export function SettingsPage({ page, headingRef, onNavigate }) {
               />
             </label>
             <label className="block">
-              <span className="sx-section-label">Stop Timeout (100–500 ms)</span>
+              <span className="sx-section-label">Stop Timeout (250–500 ms)</span>
               <input
                 type="number"
-                min={100}
+                min={250}
                 max={500}
                 step={10}
                 value={controlDraft.stopTimeoutMs}

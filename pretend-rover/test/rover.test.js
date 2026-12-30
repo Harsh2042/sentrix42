@@ -69,6 +69,11 @@ test('pretend-rover enforces standby, speed limit, 300ms lease stop, monitoring,
     const m60 = await send('control.move', { direction: 'forward', speed_pct: 60, lease_ms: 300 });
     assert.equal(m60.payload.status, 'rejected');
     assert.equal(m60.payload.error_code, 'INVALID_RANGE');
+    const mShort = await send('control.move', { direction: 'forward', speed_pct: 40, lease_ms: 249 });
+    assert.equal(mShort.payload.status, 'rejected');
+    assert.equal(mShort.payload.error_code, 'INVALID_LEASE');
+    const m250 = await send('control.move', { direction: 'forward', speed_pct: 40, lease_ms: 250 });
+    assert.equal(m250.payload.status, 'accepted');
     const m40 = await send('control.move', { direction: 'forward', speed_pct: 40, lease_ms: 300 });
     assert.equal(m40.payload.status, 'accepted');
 

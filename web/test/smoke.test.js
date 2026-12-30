@@ -492,7 +492,7 @@ test('Mobile safety: commit SHA shown in sidebar, long-press blocked, lock/app-s
   }
 });
 
-test('SettingsPage is wired in App.jsx, reuses shared endpoints, enforces 100-500ms & Not supported, and format helpers work', async () => {
+test('SettingsPage is wired in App.jsx, reuses shared endpoints, enforces 250-500ms & Not supported, and format helpers work', async () => {
   const fmt = await import('../src/lib/settingsFormat.js');
   const demo = await import('../src/lib/demoRuntime.js');
 
@@ -506,8 +506,10 @@ test('SettingsPage is wired in App.jsx, reuses shared endpoints, enforces 100-50
   assert.match(fmt.formatSettingDate(sampleMs, { timezone: 'utc', dateOrder: 'mdy' }), /^12\/30\/2026$/);
   assert.match(fmt.formatSettingTime(sampleMs, { timezone: 'utc', hourFormat: '24h' }), /14:05:09 UTC/);
 
-  assert.equal(demo.validateDemoControlSettings({ stopTimeoutMs: 99 }).ok, false);
+  assert.equal(demo.validateDemoControlSettings({ stopTimeoutMs: 100 }).ok, false);
+  assert.equal(demo.validateDemoControlSettings({ stopTimeoutMs: 249 }).ok, false);
   assert.equal(demo.validateDemoControlSettings({ stopTimeoutMs: 501 }).ok, false);
+  assert.equal(demo.validateDemoControlSettings({ stopTimeoutMs: 250, joystickSensitivity: 100, movementLock: false }).ok, true);
   assert.equal(demo.validateDemoControlSettings({ stopTimeoutMs: 300, joystickSensitivity: 100, movementLock: false }).ok, true);
   assert.equal(demo.validateDemoGeneralSettings({ robotName: 'A' }).ok, false);
   assert.equal(demo.validateDemoSensorSettings({ ultrasonicWarnM: 0.2, ultrasonicCritM: 0.3 }).ok, false);
@@ -530,7 +532,8 @@ test('SettingsPage is wired in App.jsx, reuses shared endpoints, enforces 100-50
   assert.match(sp, /\/api\/settings\/restore/);
   assert.match(sp, /\/api\/system\/restart/);
   assert.match(sp, /Not supported/);
-  assert.match(sp, /100–500 ms/);
+  assert.match(sp, /250–500 ms/);
+  assert.match(rc, /Math\.max\(250,/);
   assert.match(sp, /Emergency Stop will stay latched/);
   assert.doesNotMatch(sp, /\}, \[open, busy, onCancel\]\);/);
   assert.match(mm, /Admin only/);

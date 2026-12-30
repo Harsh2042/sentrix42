@@ -103,8 +103,8 @@ export function validateDemoControlSettings(body = {}, base = { stopTimeoutMs: 3
   const stopTimeoutMs = body.stopTimeoutMs !== undefined ? Number(body.stopTimeoutMs) : base.stopTimeoutMs;
   const joystickSensitivity = body.joystickSensitivity !== undefined ? Number(body.joystickSensitivity) : base.joystickSensitivity;
   const movementLock = body.movementLock !== undefined ? body.movementLock : base.movementLock;
-  if (!Number.isInteger(stopTimeoutMs) || stopTimeoutMs < 100 || stopTimeoutMs > 500) {
-    return { ok: false, error: 'Stop timeout must be an integer between 100 and 500 ms.' };
+  if (!Number.isInteger(stopTimeoutMs) || stopTimeoutMs < 250 || stopTimeoutMs > 500) {
+    return { ok: false, error: 'Stop timeout must be an integer between 250 and 500 ms.' };
   }
   if (!Number.isInteger(joystickSensitivity) || joystickSensitivity < 25 || joystickSensitivity > 150) {
     return { ok: false, error: 'Joystick sensitivity must be an integer between 25 and 150%.' };
@@ -1039,6 +1039,9 @@ export function installDemoRuntime() {
         if (state.mode !== 'manual' && state.mode !== 'assisted') return ack('rejected', 'INVALID_MODE', `Switch to Manual or Assisted mode (current: ${state.mode}).`);
         const cap = state.settings.motors.maxSpeedLimitPct;
         if (msg.payload.speed_pct > cap) return ack('rejected', 'INVALID_RANGE', `Speed ${msg.payload.speed_pct}% exceeds saved limit of ${cap}%.`);
+        if (typeof msg.payload.lease_ms !== 'number' || !Number.isInteger(msg.payload.lease_ms) || msg.payload.lease_ms < 250 || msg.payload.lease_ms > 500) {
+          return ack('rejected', 'INVALID_LEASE', 'lease_ms must be an integer between 250 and 500.');
+        }
         state.direction = msg.payload.direction;
         state.speedPct = msg.payload.speed_pct;
         state.leaseExpiresAt = now + msg.payload.lease_ms;
