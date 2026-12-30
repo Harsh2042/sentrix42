@@ -25,6 +25,7 @@ import {
   useRoverConnection,
 } from '../context/RoverConnectionContext';
 import { useAuth } from '../context/AuthContext';
+import { useSettings } from '../context/SettingsContext';
 import {
   EmptyBox,
   ErrorBox,
@@ -218,6 +219,8 @@ export function OverviewPage({ page, headingRef, onNavigate }) {
   const Icon = page.icon;
   const conn = useRoverConnection();
   const { user, refreshSession } = useAuth();
+  const { settings } = useSettings();
+  const robotName = settings.general?.robotName || 'Sentrix 2';
   const isAdmin = user?.role === 'Admin';
 
   const [modeHistory, setModeHistory] = useState([]);
@@ -470,7 +473,7 @@ export function OverviewPage({ page, headingRef, onNavigate }) {
                 )}
                 {isOnline ? 'Live' : 'Offline'}
               </span>
-              <h2 className="text-[22px] font-bold tracking-tight">Sentrix 2</h2>
+              <h2 className="text-[22px] font-bold tracking-tight">{robotName}</h2>
               <span className="text-[12px] opacity-80">ID: Unknown</span>
             </div>
             <p className="text-[15px] opacity-90">

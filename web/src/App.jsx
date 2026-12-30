@@ -12,6 +12,7 @@ import {
   useRoverConnection,
 } from './context/RoverConnectionContext';
 import { AuthProvider, useAuth } from './context/AuthContext';
+import { SettingsProvider, useSettings } from './context/SettingsContext';
 import { IS_DEMO_MODE } from './lib/demoFlag';
 import { formatModeName } from './lib/modeLabel';
 
@@ -33,6 +34,7 @@ const MissionSessionsPage = lazy(() => import('./pages/MissionSessionsPage').the
 const AnalyticsReportsPage = lazy(() => import('./pages/AnalyticsReportsPage').then((m) => ({ default: m.AnalyticsReportsPage })));
 const DeviceManagementPage = lazy(() => import('./pages/DeviceManagementPage').then((m) => ({ default: m.DeviceManagementPage })));
 const MapNavigationPage = lazy(() => import('./pages/MapNavigationPage').then((m) => ({ default: m.MapNavigationPage })));
+const SettingsPage = lazy(() => import('./pages/SettingsPage').then((m) => ({ default: m.SettingsPage })));
 
 function readPageIdFromHash() {
   const raw = window.location.hash.replace(/^#\/?/, '').trim();
@@ -46,13 +48,15 @@ function AuthenticatedShell() {
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [changePasswordOpen, setChangePasswordOpen] = useState(false);
   const [resetModalOpen, setResetModalOpen] = useState(false);
-  const [batteryLimits, setBatteryLimits] = useState({ lowVoltageV: 11.1, criticalVoltageV: 10.5 });
   const headingRef = useRef(null);
   const mobileTriggerRef = useRef(null);
   const hasMountedRef = useRef(false);
 
   const { user, logout } = useAuth();
   const conn = useRoverConnection();
+  const { settings } = useSettings();
+  const robotName = settings.general?.robotName || 'Sentrix 2';
+  const batteryLimits = settings.battery || { lowVoltageV: 11.1, criticalVoltageV: 10.5 };
   const activePage = getPageById(activePageId);
 
   useEffect(() => {
@@ -64,13 +68,13 @@ function AuthenticatedShell() {
   }, []);
 
   useEffect(() => {
-    document.title = `Sentrix 2 — ${activePage.title}`;
+    document.title = `${robotName} — ${activePage.title}`;
     if (hasMountedRef.current) {
       headingRef.current?.focus();
     } else {
       hasMountedRef.current = true;
     }
-  }, [activePage]);
+  }, [activePage, robotName]);
 
   const handleSelectPage = useCallback((pageId) => {
     setActivePageId(pageId);
@@ -93,22 +97,6 @@ function AuthenticatedShell() {
   const handleCloseResetModal = useCallback(() => setResetModalOpen(false), []);
   const handleEmergencyStop = useCallback(() => conn.triggerEstop('operator_estop'), [conn.triggerEstop]);
   const handleConfirmReset = useCallback((confirm, reason) => conn.resetEstop(confirm, reason), [conn.resetEstop]);
-
-  useEffect(() => {
-    let active = true;
-    fetch('/api/settings/battery', { credentials: 'same-origin' })
-      .then((r) => (r.ok ? r.json() : null))
-      .then((d) => {
-        if (!active || !d) return;
-        if (typeof d.lowVoltageV === 'number' && typeof d.criticalVoltageV === 'number') {
-          setBatteryLimits({ lowVoltageV: d.lowVoltageV, criticalVoltageV: d.criticalVoltageV });
-        }
-      })
-      .catch(() => {});
-    return () => {
-      active = false;
-    };
-  }, []);
 
   const sysMeta = conn.getStreamMeta('system');
   const batMeta = conn.getStreamMeta('battery');
@@ -147,6 +135,7 @@ function AuthenticatedShell() {
       </a>
 
       <Sidebar
+        robotName={robotName}
         activePageId={activePageId}
         onSelectPage={handleSelectPage}
         mobileOpen={mobileMenuOpen}
@@ -158,7 +147,7 @@ function AuthenticatedShell() {
 
       <div className="flex min-w-0 flex-1 flex-col lg:min-h-0 lg:overflow-hidden">
         <TopBar
-          robotName="Sentrix 2"
+          robotName={robotName}
           robotId="Unknown"
           isSimulated={conn.isSimulated}
           connectionState={conn.connectionState}
@@ -249,6 +238,12 @@ function AuthenticatedShell() {
             <DeviceManagementPage page={activePage} headingRef={headingRef} />
           ) : activePage.id === 'map-navigation' ? (
             <MapNavigationPage page={activePage} headingRef={headingRef} />
+          ) : activePage.id === 'settings' ? (
+            <SettingsPage
+              page={activePage}
+              headingRef={headingRef}
+              onNavigate={handleSelectPage}
+            />
           ) : (
             <PlaceholderPage
               page={activePage}
@@ -292,9 +287,11 @@ function AuthGate() {
   }
 
   return (
-    <RoverConnectionProvider>
-      <AuthenticatedShell />
-    </RoverConnectionProvider>
+    <SettingsProvider>
+      <RoverConnectionProvider>
+        <AuthenticatedShell />
+      </RoverConnectionProvider>
+    </SettingsProvider>
   );
 }
 

@@ -130,9 +130,14 @@ test('full safety suite: speed limit, estop latch, 300ms stop, RBAC, single driv
     assert.equal((await op1Ws.send('mode.set', { mode: 'monitoring' })).payload.status, 'accepted');
     assert.equal((await op1Ws.send('control.move', { direction: 'forward', speed_pct: 20, lease_ms: 300 })).payload.error_code, 'INVALID_MODE');
 
-    // 4. Speed limit saved = 40; send 60 rejected on server & rover; 40 accepted
-    const setRes = await fetch(`${BASE}/api/settings/motors`, {
+    // 4. Speed limit: Operator rejected (403); Admin saves = 40; send 60 rejected on server & rover; 40 accepted
+    const opSetRes = await fetch(`${BASE}/api/settings/motors`, {
       method: 'POST', headers: { 'Content-Type': 'application/json', Cookie: op1Cookie },
+      body: JSON.stringify({ maxSpeedLimitPct: 40, calibrationFactor: 1.0 }),
+    });
+    assert.equal(opSetRes.status, 403, 'Operator must not change motor settings');
+    const setRes = await fetch(`${BASE}/api/settings/motors`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json', Cookie: admCookie },
       body: JSON.stringify({ maxSpeedLimitPct: 40, calibrationFactor: 1.0 }),
     });
     assert.equal(setRes.status, 200);

@@ -1141,12 +1141,22 @@ const server = http.createServer(async (req, res) => {
     stopMotion('mode_change');
     simState.restartCount += 1;
     startedAt = Date.now();
-    simState.mode = 'standby';
-    console.log(`[SIMULATED] Safe restart completed (count: ${simState.restartCount}).`);
+    // Safe restart MUST NOT clear Emergency Stop; return to Standby only when not latched.
+    if (!simState.estopLatched) {
+      simState.mode = 'standby';
+    }
+    console.log(`[SIMULATED] Safe restart completed (count: ${simState.restartCount}, estopLatched: ${simState.estopLatched}).`);
     emitStream('system');
     emitStream('motors');
     res.writeHead(200, { 'Content-Type': 'application/json' });
-    res.end(JSON.stringify({ ok: true, restartCount: simState.restartCount, mode: 'standby' }));
+    res.end(
+      JSON.stringify({
+        ok: true,
+        restartCount: simState.restartCount,
+        mode: simState.estopLatched ? 'emergency' : simState.mode,
+        estopLatched: simState.estopLatched,
+      })
+    );
     return;
   }
 

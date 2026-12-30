@@ -250,6 +250,7 @@ export function MotorManagementPage({ page, headingRef }) {
 
   async function handleSaveSettings(event) {
     event.preventDefault();
+    if (!isAdmin) return;
     setSaveMsg(null);
     setSaveErr(null);
     setSaving(true);
@@ -700,7 +701,7 @@ export function MotorManagementPage({ page, headingRef }) {
           </div>
         )}
 
-        {isAuthorized ? (
+        {isAdmin ? (
           <form onSubmit={handleSaveSettings} className="flex flex-wrap items-end gap-4">
             <div className="space-y-1">
               <label htmlFor="motor-limit-pct" className="sx-section-label block">
@@ -743,8 +744,8 @@ export function MotorManagementPage({ page, headingRef }) {
         ) : (
           <UnavailableBox
             compact
-            title="Admin or Operator only"
-            description={`Active: Limit ${settings.maxSpeedLimitPct}% · Calibration ${settings.calibrationFactor}.`}
+            title="Admin only"
+            description={`Active: Limit ${settings.maxSpeedLimitPct}% · Calibration ${settings.calibrationFactor}. Only Admin can change motor limits.`}
           />
         )}
       </section>

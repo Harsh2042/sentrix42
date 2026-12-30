@@ -6,6 +6,7 @@ import { NAV_GROUPS } from '../data/pages';
 const APP_COMMIT = typeof __APP_COMMIT__ === 'string' && __APP_COMMIT__ ? __APP_COMMIT__ : 'unknown';
 
 export const Sidebar = memo(function Sidebar({
+  robotName = 'Sentrix 2',
   activePageId,
   onSelectPage,
   mobileOpen,
@@ -85,7 +86,7 @@ export const Sidebar = memo(function Sidebar({
             </div>
             <div className={`min-w-0 ${collapsed ? 'lg:hidden' : ''}`}>
               <p className="truncate font-display text-base font-bold leading-tight tracking-tight text-ink lg:text-sm">
-                Sentrix 2
+                {robotName}
               </p>
               <p className="truncate text-[12px] font-medium text-ink-muted lg:text-[11px] lg:leading-tight">
                 Rover Console

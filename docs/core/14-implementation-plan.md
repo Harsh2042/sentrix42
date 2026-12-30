@@ -32,12 +32,14 @@ Status of the build phases in this repository (`sentrix 2`). Note that the brief
 | Phase 21 | Device Management (`server/src/devices.js`, `DeviceManagementPage.jsx`, 6 parts, `Not confirmed`, live simulated updates, Admin CRUD, manual firmware history) | Built |
 | Design Rollout + Audit Fixes | `docs/DESIGN.md` applied across shell, Login, modals, and all 19 pages; multi-touch `pointerdown` E-stop/Stop; all 8 Medium & 6 Low audit items fixed (`89 PASS / 0 FAIL / 13 NOT TESTED`) | Built |
 | Phase 22 | Map & Navigation (`web/src/lib/geo.js`, `MapNavigationPage.jsx`, `wsManager.js` `gpsTrail`, offline SVG coordinate plot, `Simulated` warning, local-only reference markers, distinct stale/no-fix/unavailable/unknown states) | Built (real GPS hardware `TBD`) |
+| Root RBAC & Demo Samples | Root (`harsh`) protection, teammate Admin restrictions, `npm run add-user` hidden-password CLI, Demo Mode `Missions`/`Analytics`/`Devices` sample data (`ae18044`) | Built (teammate names & demo password skipped by user for now) |
+| Settings Page (brief p. 13 / Page 16) | Consolidated `settings.json` single source of truth, `SettingsContext`, `SettingsPage.jsx`, `robotName`/date-time format, `stopTimeoutMs` `100–500 ms`, `joystickSensitivity`, `movementLock`, sensor limits/units, camera/AI/logs reuse, backup/restore (no secrets), safe restart preserving E-stop, `Not supported` markers, Admin-only writes | Built |
 
 ## Remaining Phases (`Planned` / `TBD`)
 
 | Next Work | Depends On | Status |
 | --- | --- | --- |
-| Remaining 2 placeholder pages (`Settings` global preferences beyond the 6-link hub, and `About` team/build details) | User approval / team info | Planned |
+| Remaining placeholder page (`About` team/build details) | User approval / team info | Planned |
 | Video recording | Final camera choice (`TBD`) | Planned (`TBD`) |
 | Real ESP32 firmware (`firmware/`) | Parts finalized in [parts-list.md](../parts-list.md) | Planned (`TBD`) |
 | Real GPS receiver, encoders, current sensor & assembled rover | Hardware selected and wired | Planned (`TBD`) |

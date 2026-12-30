@@ -5,6 +5,7 @@ import { config } from './config.js';
 import {
   buildEnvelope,
   parseEnvelope,
+  PROTOCOL_VERSION,
   validateClientCommand,
 } from './protocol.js';
 import {
@@ -34,7 +35,27 @@ import {
   setEmergencyUnconfirmed,
 } from './emergency.js';
 import { loadModeHistory, recordModeEvent } from './modeHistory.js';
-import { getAiSettings, getBatteryLimits, getCameraSettings, getLogRetentionSettings, getMotorSettings, saveAiSettings, saveBatteryLimits, saveCameraSettings, saveLogRetentionSettings, saveMotorSettings } from './settings.js';
+import {
+  buildSettingsBackup,
+  getAiSettings,
+  getAllSettings,
+  getBatteryLimits,
+  getCameraSettings,
+  getControlSettings,
+  getGeneralSettings,
+  getLogRetentionSettings,
+  getMotorSettings,
+  getSensorSettings,
+  restoreSettingsBackup,
+  saveAiSettings,
+  saveBatteryLimits,
+  saveCameraSettings,
+  saveControlSettings,
+  saveGeneralSettings,
+  saveLogRetentionSettings,
+  saveMotorSettings,
+  saveSensorSettings,
+} from './settings.js';
 import { createCameraProxy, resolveCameraConfig } from './cameraProxy.js';
 import { createAiService, verifyAiIngestToken } from './aiService.js';
 import { createMissionService } from './missions.js';
@@ -300,6 +321,7 @@ function getPublicControlStatus(session = null, tabId = null) {
     controlOwner.tokenHash === session.tokenHash &&
     !isOwner
   );
+  const ctrlSettings = getControlSettings();
   return {
     owner: controlOwner
       ? {
@@ -311,6 +333,9 @@ function getPublicControlStatus(session = null, tabId = null) {
     isOwner,
     sameUserOtherTab,
     movementLocked: Boolean(controlOwner && !isOwner),
+    adminMovementLock: Boolean(ctrlSettings.movementLock),
+    stopTimeoutMs: ctrlSettings.stopTimeoutMs,
+    joystickSensitivity: ctrlSettings.joystickSensitivity,
     maxSpeedPct: getEffectiveMaxSpeedPct(),
     hardwareMaxSpeedPct: config.roverMaxSpeedPct,
   };
@@ -1256,6 +1281,33 @@ function handleClientMessage(client, rawData) {
     }
   }
 
+  // Enforce Admin movement lock (rejects movement even for the active controller without triggering Emergency Stop).
+  if (msg.type === 'control.move' && getControlSettings().movementLock) {
+    recordAudit({
+      event: 'rejected_action',
+      username: session.username,
+      role: session.role,
+      channel: 'ws',
+      action: 'control.move',
+      reason: 'MOVEMENT_LOCKED',
+      ip: client.ip,
+    });
+    sendToClient(
+      client,
+      'command.ack',
+      {
+        command_type: 'control.move',
+        status: 'rejected',
+        error_code: 'MOVEMENT_LOCKED',
+        error_message: 'Movement lock is turned on by Admin in Settings.',
+        result: null,
+      },
+      'server',
+      msg.request_id
+    );
+    return;
+  }
+
   // Enforce effective saved speed limit (min of hardware cap and saved Motor Settings limit).
   const effectiveMaxSpeedPct = getEffectiveMaxSpeedPct();
   if (msg.type === 'control.move' && msg.payload.speed_pct > effectiveMaxSpeedPct) {
@@ -1625,6 +1677,188 @@ const httpServer = http.createServer(async (req, res) => {
     const auth = requireHttpSession(req, res, action, null, { touch: false });
     if (!auth) return;
     sendJson(res, 200, { entries: loadModeHistory() });
+    return;
+  }
+
+  // Consolidated read-only Settings view (single source of truth; camera URL redacted for non-Admin).
+  function buildPublicAllSettings(role) {
+    const all = getAllSettings();
+    const camCfg = resolveCameraConfig();
+    const sysLatest = latestTelemetry.get('telemetry.system') || null;
+    const aiLatest = aiService.getStatus();
+    return {
+      general: all.general,
+      control: all.control,
+      sensors: all.sensors,
+      battery: all.battery,
+      motors: { ...all.motors, effectiveMaxSpeedPct: getEffectiveMaxSpeedPct(), hardwareMaxSpeedPct: config.roverMaxSpeedPct },
+      logs: all.logs,
+      camera: {
+        configured: Boolean(camCfg.url),
+        source: camCfg.source,
+        viewerAllowed: camCfg.viewerAllowed,
+        cameraUrl: role === 'Admin' ? (all.camera.cameraUrl || '') : null,
+        effectiveDisplayUrl: role === 'Admin' ? camCfg.displayUrl : null,
+        updatedAt: camCfg.updatedAt,
+        updatedBy: camCfg.updatedBy,
+      },
+      ai: all.ai,
+      versions: {
+        serverVersion: '0.1.0',
+        nodeVersion: process.version,
+        protocolVersion: PROTOCOL_VERSION,
+        roverFirmware: sysLatest?.fw_version || 'Unknown',
+        roverSimulated: config.roverSimulated,
+        aiModel: aiLatest?.model || 'Not reported',
+        cameraProtocol: lastCameraStatusSnapshot?.protocol || (camCfg.url ? 'mjpeg' : 'Not configured'),
+      },
+      capabilities: {
+        themeSwitch: false,
+        languageSwitch: false,
+        wifiConfig: false,
+        cameraResolutionConfig: false,
+        cameraQualityConfig: false,
+        aiModelSelection: false,
+        eepromSave: false,
+        remoteFirmwareUpload: false,
+        remoteRestart: config.roverSimulated,
+      },
+    };
+  }
+
+  if (req.method === 'GET' && url.pathname === '/api/settings') {
+    const auth = requireHttpSession(req, res, action, null, { touch: false });
+    if (!auth) return;
+    sendJson(res, 200, buildPublicAllSettings(auth.session.role));
+    return;
+  }
+
+  if (req.method === 'POST' && url.pathname === '/api/settings/general') {
+    const auth = requireHttpSession(req, res, action, ['Admin']);
+    if (!auth) return;
+    let body;
+    try {
+      body = await readJsonBody(req);
+    } catch (err) {
+      sendJson(res, 400, { error: err.message });
+      return;
+    }
+    const result = saveGeneralSettings({
+      robotName: body.robotName,
+      timezone: body.timezone,
+      hourFormat: body.hourFormat,
+      dateOrder: body.dateOrder,
+      username: auth.session.username,
+    });
+    if (!result.ok) {
+      recordAudit({ event: 'rejected_action', username: auth.session.username, role: auth.session.role, channel: 'http', action, reason: result.error, ip });
+      sendJson(res, 400, { error: result.error });
+      return;
+    }
+    recordAudit({ event: 'general_settings_updated', username: auth.session.username, role: auth.session.role, channel: 'http', action, reason: `robotName=${result.settings.robotName}`, ip });
+    sendJson(res, 200, result.settings);
+    return;
+  }
+
+  if (req.method === 'POST' && url.pathname === '/api/settings/control') {
+    const auth = requireHttpSession(req, res, action, ['Admin']);
+    if (!auth) return;
+    let body;
+    try {
+      body = await readJsonBody(req);
+    } catch (err) {
+      sendJson(res, 400, { error: err.message });
+      return;
+    }
+    const result = saveControlSettings({
+      stopTimeoutMs: body.stopTimeoutMs !== undefined ? Number(body.stopTimeoutMs) : undefined,
+      joystickSensitivity: body.joystickSensitivity !== undefined ? Number(body.joystickSensitivity) : undefined,
+      movementLock: body.movementLock,
+      username: auth.session.username,
+    });
+    if (!result.ok) {
+      recordAudit({ event: 'rejected_action', username: auth.session.username, role: auth.session.role, channel: 'http', action, reason: result.error, ip });
+      sendJson(res, 400, { error: result.error });
+      return;
+    }
+    if (result.settings.movementLock) {
+      sendSafeStopToRover('operator_button');
+    }
+    recordAudit({ event: 'control_settings_updated', username: auth.session.username, role: auth.session.role, channel: 'http', action, reason: `timeout=${result.settings.stopTimeoutMs}ms sens=${result.settings.joystickSensitivity}% lock=${result.settings.movementLock}`, ip });
+    sendJson(res, 200, result.settings);
+    return;
+  }
+
+  if (req.method === 'POST' && url.pathname === '/api/settings/sensors') {
+    const auth = requireHttpSession(req, res, action, ['Admin']);
+    if (!auth) return;
+    let body;
+    try {
+      body = await readJsonBody(req);
+    } catch (err) {
+      sendJson(res, 400, { error: err.message });
+      return;
+    }
+    const result = saveSensorSettings({
+      ultrasonicWarnM: body.ultrasonicWarnM !== undefined ? Number(body.ultrasonicWarnM) : undefined,
+      ultrasonicCritM: body.ultrasonicCritM !== undefined ? Number(body.ultrasonicCritM) : undefined,
+      tempWarnC: body.tempWarnC !== undefined ? Number(body.tempWarnC) : undefined,
+      tempCritC: body.tempCritC !== undefined ? Number(body.tempCritC) : undefined,
+      distanceUnit: body.distanceUnit,
+      tempUnit: body.tempUnit,
+      username: auth.session.username,
+    });
+    if (!result.ok) {
+      recordAudit({ event: 'rejected_action', username: auth.session.username, role: auth.session.role, channel: 'http', action, reason: result.error, ip });
+      sendJson(res, 400, { error: result.error });
+      return;
+    }
+    recordAudit({ event: 'sensor_settings_updated', username: auth.session.username, role: auth.session.role, channel: 'http', action, reason: `dist=${result.settings.distanceUnit} temp=${result.settings.tempUnit}`, ip });
+    sendJson(res, 200, result.settings);
+    return;
+  }
+
+  if (req.method === 'GET' && url.pathname === '/api/settings/backup') {
+    const auth = requireHttpSession(req, res, action, ['Admin']);
+    if (!auth) return;
+    const backup = buildSettingsBackup();
+    recordAudit({ event: 'settings_backup_exported', username: auth.session.username, role: auth.session.role, channel: 'http', action, reason: 'no_secrets_included', ip });
+    sendJson(res, 200, backup, {
+      'Content-Disposition': 'attachment; filename="sentrix-settings-backup.json"',
+    });
+    return;
+  }
+
+  if (req.method === 'POST' && url.pathname === '/api/settings/restore') {
+    const auth = requireHttpSession(req, res, action, ['Admin']);
+    if (!auth) return;
+    let body;
+    try {
+      body = await readJsonBody(req, 16384);
+    } catch (err) {
+      sendJson(res, err.message.includes('too large') ? 413 : 400, { error: err.message });
+      return;
+    }
+    const result = restoreSettingsBackup(body, auth.session.username);
+    if (!result.ok) {
+      recordAudit({ event: 'rejected_action', username: auth.session.username, role: auth.session.role, channel: 'http', action, reason: result.error, ip });
+      sendJson(res, 400, { error: result.error });
+      return;
+    }
+    if (result.applied.includes('motors')) {
+      await syncSpeedLimitToRover(getEffectiveMaxSpeedPct());
+    }
+    if (result.applied.includes('camera')) {
+      cameraProxy.onConfigChanged();
+    }
+    if (result.applied.includes('logs')) {
+      pruneOldLogs(result.settings.logs.retentionDays);
+    }
+    if (result.applied.includes('control') && result.settings.control.movementLock) {
+      sendSafeStopToRover('operator_button');
+    }
+    recordAudit({ event: 'settings_backup_restored', username: auth.session.username, role: auth.session.role, channel: 'http', action, reason: result.applied.join(','), ip });
+    sendJson(res, 200, { ok: true, applied: result.applied, settings: buildPublicAllSettings(auth.session.role) });
     return;
   }
 
@@ -2261,9 +2495,9 @@ const httpServer = http.createServer(async (req, res) => {
     return;
   }
 
-  // Safe restart (Admin/Operator only; strictly refused unless rover is stopped).
+  // Safe restart (Admin only; strictly refused unless rover is stopped; NEVER clears Emergency Stop).
   if (req.method === 'POST' && url.pathname === '/api/system/restart') {
-    const auth = requireHttpSession(req, res, action, ['Admin', 'Operator']);
+    const auth = requireHttpSession(req, res, action, ['Admin']);
     if (!auth) return;
 
     if (!roverWs || roverWs.readyState !== WebSocket.OPEN) {
@@ -2359,16 +2593,17 @@ const httpServer = http.createServer(async (req, res) => {
         return;
       }
       const d = await rRes.json().catch(() => ({}));
+      const estopStillLatched = getEmergencyState().estopLatched;
       recordAudit({
         event: 'safe_restart',
         username: auth.session.username,
         role: auth.session.role,
         channel: 'http',
         action,
-        reason: `restartCount=${d.restartCount ?? 'unknown'}`,
+        reason: `restartCount=${d.restartCount ?? 'unknown'} estopLatched=${estopStillLatched}`,
         ip,
       });
-      sendJson(res, 200, { ok: true, ...d });
+      sendJson(res, 200, { ok: true, ...d, estopLatched: estopStillLatched });
     } catch {
       sendJson(res, 501, {
         error: 'Remote safe restart is not available on this rover endpoint. Use the physical reset button.',
@@ -2377,7 +2612,7 @@ const httpServer = http.createServer(async (req, res) => {
     return;
   }
 
-  // Motor speed limits and calibration (readable by all roles; Admin/Operator only edit).
+  // Motor speed limits and calibration (readable by all roles; Admin only edit).
   if (req.method === 'GET' && url.pathname === '/api/settings/motors') {
     const auth = requireHttpSession(req, res, action, null, { touch: false });
     if (!auth) return;
@@ -2386,7 +2621,7 @@ const httpServer = http.createServer(async (req, res) => {
   }
 
   if (req.method === 'POST' && url.pathname === '/api/settings/motors') {
-    const auth = requireHttpSession(req, res, action, ['Admin', 'Operator']);
+    const auth = requireHttpSession(req, res, action, ['Admin']);
     if (!auth) return;
     let body;
     try {

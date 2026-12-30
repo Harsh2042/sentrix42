@@ -84,6 +84,68 @@ export function validateDemoLogRetention(body = {}) {
   return { ok: true, retentionDays: days };
 }
 
+export function validateDemoGeneralSettings(body = {}, base = { robotName: 'Sentrix 2', timezone: 'local', hourFormat: '24h', dateOrder: 'iso' }) {
+  const rawName = body.robotName !== undefined ? body.robotName : base.robotName;
+  const robotName = typeof rawName === 'string' ? rawName.trim().replace(/\s+/g, ' ') : '';
+  if (robotName.length < 2 || robotName.length > 40 || !/^[A-Za-z0-9][A-Za-z0-9 _.,()-]{0,38}[A-Za-z0-9)]$/.test(robotName)) {
+    return { ok: false, error: 'Robot name must be 2–40 characters.' };
+  }
+  const timezone = body.timezone !== undefined ? body.timezone : base.timezone;
+  const hourFormat = body.hourFormat !== undefined ? body.hourFormat : base.hourFormat;
+  const dateOrder = body.dateOrder !== undefined ? body.dateOrder : base.dateOrder;
+  if (!['local', 'utc'].includes(timezone)) return { ok: false, error: 'Timezone must be local or utc.' };
+  if (!['24h', '12h'].includes(hourFormat)) return { ok: false, error: 'Hour format must be 24h or 12h.' };
+  if (!['iso', 'dmy', 'mdy'].includes(dateOrder)) return { ok: false, error: 'Date order must be iso, dmy, or mdy.' };
+  return { ok: true, values: { robotName, timezone, hourFormat, dateOrder } };
+}
+
+export function validateDemoControlSettings(body = {}, base = { stopTimeoutMs: 300, joystickSensitivity: 100, movementLock: false }) {
+  const stopTimeoutMs = body.stopTimeoutMs !== undefined ? Number(body.stopTimeoutMs) : base.stopTimeoutMs;
+  const joystickSensitivity = body.joystickSensitivity !== undefined ? Number(body.joystickSensitivity) : base.joystickSensitivity;
+  const movementLock = body.movementLock !== undefined ? body.movementLock : base.movementLock;
+  if (!Number.isInteger(stopTimeoutMs) || stopTimeoutMs < 100 || stopTimeoutMs > 500) {
+    return { ok: false, error: 'Stop timeout must be an integer between 100 and 500 ms.' };
+  }
+  if (!Number.isInteger(joystickSensitivity) || joystickSensitivity < 25 || joystickSensitivity > 150) {
+    return { ok: false, error: 'Joystick sensitivity must be an integer between 25 and 150%.' };
+  }
+  if (typeof movementLock !== 'boolean') {
+    return { ok: false, error: 'Movement lock must be true or false.' };
+  }
+  return { ok: true, values: { stopTimeoutMs, joystickSensitivity, movementLock } };
+}
+
+export function validateDemoSensorSettings(body = {}, base = { ultrasonicWarnM: 0.5, ultrasonicCritM: 0.25, tempWarnC: 45, tempCritC: 60, distanceUnit: 'm', tempUnit: 'C' }) {
+  const ultrasonicWarnM = body.ultrasonicWarnM !== undefined ? Number(body.ultrasonicWarnM) : base.ultrasonicWarnM;
+  const ultrasonicCritM = body.ultrasonicCritM !== undefined ? Number(body.ultrasonicCritM) : base.ultrasonicCritM;
+  const tempWarnC = body.tempWarnC !== undefined ? Number(body.tempWarnC) : base.tempWarnC;
+  const tempCritC = body.tempCritC !== undefined ? Number(body.tempCritC) : base.tempCritC;
+  const distanceUnit = body.distanceUnit !== undefined ? body.distanceUnit : base.distanceUnit;
+  const tempUnit = body.tempUnit !== undefined ? body.tempUnit : base.tempUnit;
+  if (![ultrasonicWarnM, ultrasonicCritM, tempWarnC, tempCritC].every(Number.isFinite)) {
+    return { ok: false, error: 'Sensor limits must be valid numbers.' };
+  }
+  if (ultrasonicCritM < 0.05 || ultrasonicWarnM > 4.0 || ultrasonicCritM >= ultrasonicWarnM) {
+    return { ok: false, error: 'Ultrasonic limits must satisfy 0.05 m <= critical < warning <= 4.0 m.' };
+  }
+  if (tempWarnC < 0 || tempCritC > 125 || tempCritC <= tempWarnC) {
+    return { ok: false, error: 'Temperature limits must satisfy 0 °C <= warning < critical <= 125 °C.' };
+  }
+  if (!['m', 'cm'].includes(distanceUnit)) return { ok: false, error: 'Distance unit must be m or cm.' };
+  if (!['C', 'F'].includes(tempUnit)) return { ok: false, error: 'Temperature unit must be C or F.' };
+  return {
+    ok: true,
+    values: {
+      ultrasonicWarnM: Number(ultrasonicWarnM.toFixed(2)),
+      ultrasonicCritM: Number(ultrasonicCritM.toFixed(2)),
+      tempWarnC: Number(tempWarnC.toFixed(1)),
+      tempCritC: Number(tempCritC.toFixed(1)),
+      distanceUnit,
+      tempUnit,
+    },
+  };
+}
+
 const DEMO_USERS = {
   Admin: { id: 'demo-admin', username: 'demo_admin', role: 'Admin', isRoot: true },
   Operator: { id: 'demo-operator', username: 'demo_operator', role: 'Operator', isRoot: false },
@@ -396,6 +458,9 @@ export function installDemoRuntime() {
     stoppedSensors: { ultrasonic: false, ir: false, gps: false, temperature: false },
     simClockMode: 'epoch',
     settings: {
+      general: { robotName: 'Sentrix 2', timezone: 'local', hourFormat: '24h', dateOrder: 'iso', updatedAt: null, updatedBy: null },
+      control: { stopTimeoutMs: 300, joystickSensitivity: 100, movementLock: false, updatedAt: null, updatedBy: null },
+      sensors: { ultrasonicWarnM: 0.5, ultrasonicCritM: 0.25, tempWarnC: 45, tempCritC: 60, distanceUnit: 'm', tempUnit: 'C', updatedAt: null, updatedBy: null },
       battery: { lowVoltageV: 11.1, criticalVoltageV: 10.5, updatedAt: null, updatedBy: null, note: 'Demo browser limits.' },
       motors: { maxSpeedLimitPct: 80, calibrationFactor: 1.0, updatedAt: null, updatedBy: null, note: 'Demo browser limits.' },
       logs: { retentionDays: 30, updatedAt: null, updatedBy: null, note: 'Demo browser setting.' },
@@ -970,6 +1035,7 @@ export function installDemoRuntime() {
       if (msg.type === 'control.move') {
         if (activeTabOwner !== this.tabId) return ack('rejected', 'NOT_CONTROLLER', 'Take control first.', null, 'server');
         if (state.estopLatched) return ack('rejected', 'ESTOP_ACTIVE', 'Locked in Emergency.');
+        if (state.settings.control.movementLock) return ack('rejected', 'MOVEMENT_LOCKED', 'Movement lock is turned on by Admin in Settings.', null, 'server');
         if (state.mode !== 'manual' && state.mode !== 'assisted') return ack('rejected', 'INVALID_MODE', `Switch to Manual or Assisted mode (current: ${state.mode}).`);
         const cap = state.settings.motors.maxSpeedLimitPct;
         if (msg.payload.speed_pct > cap) return ack('rejected', 'INVALID_RANGE', `Speed ${msg.payload.speed_pct}% exceeds saved limit of ${cap}%.`);
@@ -1203,6 +1269,9 @@ export function installDemoRuntime() {
         isOwner: activeTabOwner === tabId,
         sameUserOtherTab: false,
         movementLocked: Boolean(activeTabOwner && activeTabOwner !== tabId),
+        adminMovementLock: Boolean(state.settings.control.movementLock),
+        stopTimeoutMs: state.settings.control.stopTimeoutMs,
+        joystickSensitivity: state.settings.control.joystickSensitivity,
         maxSpeedPct: state.settings.motors.maxSpeedLimitPct,
         hardwareMaxSpeedPct: 80,
       });
@@ -1213,7 +1282,17 @@ export function installDemoRuntime() {
         return jsonRes({ error: 'Rover is already controlled by another tab.' }, 409);
       }
       activeTabOwner = tabId;
-      return jsonRes({ owner: { username: currentUser.username, role, acquiredAt: Date.now() }, isOwner: true, sameUserOtherTab: false, movementLocked: false, maxSpeedPct: state.settings.motors.maxSpeedLimitPct, hardwareMaxSpeedPct: 80 });
+      return jsonRes({
+        owner: { username: currentUser.username, role, acquiredAt: Date.now() },
+        isOwner: true,
+        sameUserOtherTab: false,
+        movementLocked: false,
+        adminMovementLock: Boolean(state.settings.control.movementLock),
+        stopTimeoutMs: state.settings.control.stopTimeoutMs,
+        joystickSensitivity: state.settings.control.joystickSensitivity,
+        maxSpeedPct: state.settings.motors.maxSpeedLimitPct,
+        hardwareMaxSpeedPct: 80,
+      });
     }
     if (p === '/api/control/release' && method === 'POST') {
       if (!isAuth) return jsonRes({ error: 'Viewer cannot release control.' }, 403);
@@ -1222,7 +1301,17 @@ export function installDemoRuntime() {
       }
       activeTabOwner = null;
       state.direction = 'none'; state.speedPct = 0; state.leaseExpiresAt = 0;
-      return jsonRes({ owner: null, isOwner: false, sameUserOtherTab: false, movementLocked: false, maxSpeedPct: state.settings.motors.maxSpeedLimitPct, hardwareMaxSpeedPct: 80 });
+      return jsonRes({
+        owner: null,
+        isOwner: false,
+        sameUserOtherTab: false,
+        movementLocked: false,
+        adminMovementLock: Boolean(state.settings.control.movementLock),
+        stopTimeoutMs: state.settings.control.stopTimeoutMs,
+        joystickSensitivity: state.settings.control.joystickSensitivity,
+        maxSpeedPct: state.settings.motors.maxSpeedLimitPct,
+        hardwareMaxSpeedPct: 80,
+      });
     }
 
     if (p === '/api/emergency/status') return jsonRes({ estopLatched: state.estopLatched, status: state.estopStatus, triggeredAt: state.estopTriggeredAt });
@@ -1243,6 +1332,152 @@ export function installDemoRuntime() {
     }
     if (p === '/api/modes/history') return jsonRes({ entries: state.modeHistory });
 
+    const buildDemoAllSettings = () => ({
+      general: state.settings.general,
+      control: state.settings.control,
+      sensors: state.settings.sensors,
+      battery: state.settings.battery,
+      motors: { ...state.settings.motors, effectiveMaxSpeedPct: state.settings.motors.maxSpeedLimitPct, hardwareMaxSpeedPct: 80 },
+      logs: state.settings.logs,
+      camera: {
+        configured: true,
+        source: 'demo',
+        viewerAllowed: state.settings.camera.viewerAllowed,
+        cameraUrl: isAdmin ? 'demo://browser-canvas' : null,
+        effectiveDisplayUrl: isAdmin ? 'In-browser simulated canvas' : null,
+        updatedAt: state.settings.camera.updatedAt,
+        updatedBy: state.settings.camera.updatedBy,
+      },
+      ai: state.settings.ai,
+      versions: {
+        serverVersion: 'demo-browser',
+        nodeVersion: 'Browser runtime',
+        protocolVersion: '1.0',
+        roverFirmware: '0.1.0-demo',
+        roverSimulated: true,
+        aiModel: 'EXAMPLE ONLY - no AI is running',
+        cameraProtocol: 'canvas',
+      },
+      capabilities: {
+        themeSwitch: false,
+        languageSwitch: false,
+        wifiConfig: false,
+        cameraResolutionConfig: false,
+        cameraQualityConfig: false,
+        aiModelSelection: false,
+        eepromSave: false,
+        remoteFirmwareUpload: false,
+        remoteRestart: true,
+      },
+    });
+
+    if (p === '/api/settings' && method === 'GET') {
+      return jsonRes(buildDemoAllSettings());
+    }
+    if (p === '/api/settings/general' && method === 'POST') {
+      if (!isAdmin) return jsonRes({ error: 'Admin only.' }, 403);
+      const v = validateDemoGeneralSettings(readBody(), state.settings.general);
+      if (!v.ok) return jsonRes({ error: v.error }, 400);
+      state.settings.general = { ...v.values, updatedAt: new Date().toISOString(), updatedBy: currentUser.username };
+      return jsonRes(state.settings.general);
+    }
+    if (p === '/api/settings/control' && method === 'POST') {
+      if (!isAdmin) return jsonRes({ error: 'Admin only.' }, 403);
+      const v = validateDemoControlSettings(readBody(), state.settings.control);
+      if (!v.ok) return jsonRes({ error: v.error }, 400);
+      state.settings.control = { ...v.values, updatedAt: new Date().toISOString(), updatedBy: currentUser.username };
+      if (state.settings.control.movementLock) {
+        state.direction = 'none'; state.speedPct = 0; state.leaseExpiresAt = 0;
+        broadcast('telemetry.motors', payloads().motors);
+      }
+      return jsonRes(state.settings.control);
+    }
+    if (p === '/api/settings/sensors' && method === 'POST') {
+      if (!isAdmin) return jsonRes({ error: 'Admin only.' }, 403);
+      const v = validateDemoSensorSettings(readBody(), state.settings.sensors);
+      if (!v.ok) return jsonRes({ error: v.error }, 400);
+      state.settings.sensors = { ...v.values, updatedAt: new Date().toISOString(), updatedBy: currentUser.username };
+      return jsonRes(state.settings.sensors);
+    }
+    if (p === '/api/settings/backup' && method === 'GET') {
+      if (!isAdmin) return jsonRes({ error: 'Admin only.' }, 403);
+      return jsonRes({
+        format: 'sentrix-settings-backup',
+        version: 1,
+        exportedAt: new Date().toISOString(),
+        settings: {
+          general: { robotName: state.settings.general.robotName, timezone: state.settings.general.timezone, hourFormat: state.settings.general.hourFormat, dateOrder: state.settings.general.dateOrder },
+          control: { stopTimeoutMs: state.settings.control.stopTimeoutMs, joystickSensitivity: state.settings.control.joystickSensitivity, movementLock: state.settings.control.movementLock },
+          sensors: { ultrasonicWarnM: state.settings.sensors.ultrasonicWarnM, ultrasonicCritM: state.settings.sensors.ultrasonicCritM, tempWarnC: state.settings.sensors.tempWarnC, tempCritC: state.settings.sensors.tempCritC, distanceUnit: state.settings.sensors.distanceUnit, tempUnit: state.settings.sensors.tempUnit },
+          battery: { lowVoltageV: state.settings.battery.lowVoltageV, criticalVoltageV: state.settings.battery.criticalVoltageV },
+          motors: { maxSpeedLimitPct: state.settings.motors.maxSpeedLimitPct, calibrationFactor: state.settings.motors.calibrationFactor },
+          logs: { retentionDays: state.settings.logs.retentionDays },
+          camera: { cameraUrl: '', viewerAllowed: state.settings.camera.viewerAllowed },
+          ai: { confidenceThreshold: state.settings.ai.confidenceThreshold, alertsEnabled: state.settings.ai.alertsEnabled },
+        },
+      });
+    }
+    if (p === '/api/settings/restore' && method === 'POST') {
+      if (!isAdmin) return jsonRes({ error: 'Admin only.' }, 403);
+      const body = readBody();
+      if (!body || body.format !== 'sentrix-settings-backup' || body.version !== 1 || !body.settings || typeof body.settings !== 'object') {
+        return jsonRes({ error: 'Invalid backup header.' }, 400);
+      }
+      const inc = body.settings;
+      const applied = [];
+      const nextNow = new Date().toISOString();
+      if (inc.general) {
+        const v = validateDemoGeneralSettings(inc.general, state.settings.general);
+        if (!v.ok) return jsonRes({ error: `general: ${v.error}` }, 400);
+        state.settings.general = { ...v.values, updatedAt: nextNow, updatedBy: currentUser.username };
+        applied.push('general');
+      }
+      if (inc.control) {
+        const v = validateDemoControlSettings(inc.control, state.settings.control);
+        if (!v.ok) return jsonRes({ error: `control: ${v.error}` }, 400);
+        state.settings.control = { ...v.values, updatedAt: nextNow, updatedBy: currentUser.username };
+        applied.push('control');
+      }
+      if (inc.sensors) {
+        const v = validateDemoSensorSettings(inc.sensors, state.settings.sensors);
+        if (!v.ok) return jsonRes({ error: `sensors: ${v.error}` }, 400);
+        state.settings.sensors = { ...v.values, updatedAt: nextNow, updatedBy: currentUser.username };
+        applied.push('sensors');
+      }
+      if (inc.battery) {
+        const v = validateDemoBatteryLimits(inc.battery);
+        if (!v.ok) return jsonRes({ error: `battery: ${v.error}` }, 400);
+        state.settings.battery = { ...state.settings.battery, lowVoltageV: v.lowVoltageV, criticalVoltageV: v.criticalVoltageV, updatedAt: nextNow, updatedBy: currentUser.username };
+        applied.push('battery');
+      }
+      if (inc.motors) {
+        const v = validateDemoMotorSettings(inc.motors);
+        if (!v.ok) return jsonRes({ error: `motors: ${v.error}` }, 400);
+        state.settings.motors = { ...state.settings.motors, maxSpeedLimitPct: v.maxSpeedLimitPct, calibrationFactor: v.calibrationFactor, updatedAt: nextNow, updatedBy: currentUser.username };
+        applied.push('motors');
+      }
+      if (inc.logs) {
+        const v = validateDemoLogRetention(inc.logs);
+        if (!v.ok) return jsonRes({ error: `logs: ${v.error}` }, 400);
+        state.settings.logs = { ...state.settings.logs, retentionDays: v.retentionDays, updatedAt: nextNow, updatedBy: currentUser.username };
+        applied.push('logs');
+      }
+      if (inc.ai) {
+        const c = Number(inc.ai.confidenceThreshold);
+        if (!Number.isFinite(c) || c < 0.1 || c > 0.99) return jsonRes({ error: 'ai: confidenceThreshold must be 0.10–0.99.' }, 400);
+        state.settings.ai = { confidenceThreshold: Number(c.toFixed(2)), alertsEnabled: Boolean(inc.ai.alertsEnabled), updatedAt: nextNow, updatedBy: currentUser.username };
+        applied.push('ai');
+      }
+      if (inc.camera && typeof inc.camera.viewerAllowed === 'boolean') {
+        state.settings.camera.viewerAllowed = inc.camera.viewerAllowed;
+        state.settings.camera.updatedAt = nextNow;
+        state.settings.camera.updatedBy = currentUser.username;
+        applied.push('camera');
+      }
+      if (applied.length === 0) return jsonRes({ error: 'Backup contains no supported settings sections.' }, 400);
+      return jsonRes({ ok: true, applied, settings: buildDemoAllSettings() });
+    }
+
     if (p === '/api/settings/battery') {
       if (method === 'POST') {
         if (!isAdmin) return jsonRes({ error: 'Admin only.' }, 403);
@@ -1254,7 +1489,7 @@ export function installDemoRuntime() {
     }
     if (p === '/api/settings/motors') {
       if (method === 'POST') {
-        if (!isAuth) return jsonRes({ error: 'Admin or Operator only.' }, 403);
+        if (!isAdmin) return jsonRes({ error: 'Admin only.' }, 403);
         const v = validateDemoMotorSettings(readBody());
         if (!v.ok) return jsonRes({ error: v.error }, 400);
         state.settings.motors = { ...state.settings.motors, maxSpeedLimitPct: v.maxSpeedLimitPct, calibrationFactor: v.calibrationFactor, updatedAt: new Date().toISOString(), updatedBy: currentUser.username };
@@ -1680,14 +1915,18 @@ export function installDemoRuntime() {
     }
 
     if (p === '/api/system/restart' && method === 'POST') {
-      if (!isAuth) return jsonRes({ error: 'Admin or Operator only.' }, 403);
+      if (!isAdmin) return jsonRes({ error: 'Admin only.' }, 403);
       const moving = state.speedPct > 0 && state.leaseExpiresAt > Date.now() && !state.estopLatched;
       if (moving) return jsonRes({ error: 'Cannot restart while rover is moving.' }, 409);
-      if (state.estopLatched) return jsonRes({ error: 'Cannot restart while Emergency stop is latched.' }, 409);
       state.restartCount += 1;
-      state.mode = 'standby';
-      pushLog({ category: 'firmware', part: 'esp32', source: role, level: 'info', description: 'Simulated safe restart completed (Demo Mode).' });
-      return jsonRes({ ok: true, restartCount: state.restartCount, mode: 'standby' });
+      // Safe restart must NOT clear Emergency Stop; return to Standby only when not latched.
+      if (!state.estopLatched) {
+        state.mode = 'standby';
+      }
+      broadcast('telemetry.system', payloads().system);
+      broadcast('telemetry.motors', payloads().motors);
+      pushLog({ category: 'firmware', part: 'esp32', source: role, level: 'info', description: `Simulated safe restart completed (Demo Mode; estopLatched=${state.estopLatched}).` });
+      return jsonRes({ ok: true, restartCount: state.restartCount, mode: state.estopLatched ? 'emergency' : 'standby', estopLatched: state.estopLatched });
     }
 
     return jsonRes({ error: `Demo endpoint not implemented: ${p}` }, 404);

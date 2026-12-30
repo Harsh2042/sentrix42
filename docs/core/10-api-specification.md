@@ -25,10 +25,16 @@ Session cookie: `sentrix_session` (`HttpOnly; SameSite=Strict`). Unauthenticated
 | `POST` | `/api/control/release` | `Admin`, `Operator` | Releases lock (`403` if held by another tab/user); sends `control.stop` |
 | `GET` | `/api/emergency/status` | Any session | Returns persisted `estopLatched`, `status`, trigger/reset info |
 | `GET` | `/api/modes/history` | Any session | Returns persisted mode transitions & rejection reasons |
+| `GET` | `/api/settings` | Any session | Consolidated single-source Settings view (`cameraUrl` redacted for non-Admin) + `versions` + `capabilities` |
+| `POST` | `/api/settings/general` | `Admin` | Saves validated `robotName` (`2–40`), `timezone`, `hourFormat`, `dateOrder` |
+| `POST` | `/api/settings/control` | `Admin` | Saves `stopTimeoutMs` (`100–500` ms int), `joystickSensitivity` (`25–150%`), `movementLock` (`MOVEMENT_LOCKED`) |
+| `POST` | `/api/settings/sensors` | `Admin` | Saves ultrasonic/temperature warn & critical limits plus `distanceUnit` (`m`/`cm`) and `tempUnit` (`C`/`F`) |
+| `GET` | `/api/settings/backup` | `Admin` | Downloads JSON backup of settings only (no passwords, tokens, or user accounts) |
+| `POST` | `/api/settings/restore` | `Admin` | Atomically validates & restores JSON backup (rejects secret keys and out-of-range values) |
 | `GET` | `/api/settings/battery` | Any session | Returns low/critical battery limits |
 | `POST` | `/api/settings/battery` | `Admin` | Saves validated `0 < criticalVoltageV < lowVoltageV <= 100` |
 | `GET` | `/api/settings/motors` | Any session | Returns `maxSpeedLimitPct` and `calibrationFactor` |
-| `POST` | `/api/settings/motors` | `Admin`, `Operator` | Saves limit (`10–100` int) & calibration (`0.5–2.0`); syncs limit to rover |
+| `POST` | `/api/settings/motors` | `Admin` | Saves limit (`10–100` int) & calibration (`0.5–2.0`); syncs limit to rover (`403` for `Operator`/`Viewer`) |
 | `GET` | `/api/alerts` | Any session | Returns `{ entries, unreadCount }` (source of truth for TopBar bell) |
 | `POST` | `/api/alerts/:id/ack` | `Admin`, `Operator` | Marks alert `acknowledged` (not resolved) |
 | `POST` | `/api/alerts/:id/resolve` | `Admin`, `Operator` | Marks alert `resolved` (`409` if `ESTOP_ACTIVE` while latched) |
@@ -63,7 +69,7 @@ Session cookie: `sentrix_session` (`HttpOnly; SameSite=Strict`). Unauthenticated
 | `DELETE` | `/api/devices/:id` | `Admin` | Removes a device record (`403` for `Operator` / `Viewer`) |
 | `POST` | `/api/devices/firmware-history` | `Admin` | Adds a manual firmware history text entry (`400` on multipart/file upload keys; no firmware upload) |
 | `DELETE` | `/api/devices/firmware-history/:entryId` | `Admin` | Removes a manual firmware history entry |
-| `POST` | `/api/system/restart` | `Admin`, `Operator` | Safe restart only when rover online and fresh telemetry confirms stopped (`409` otherwise) |
+| `POST` | `/api/system/restart` | `Admin` | Safe restart only when rover online and fresh telemetry confirms stopped (`409` otherwise); **never clears Emergency Stop** |
 
 ## WebSocket Endpoint
 

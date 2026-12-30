@@ -361,14 +361,31 @@
 
 ---
 
+## Settings Page (Brief Page 13 / Page 16)
+
+| Check | Result | Proof |
+| --- | --- | --- |
+| Single source of truth (`settings.json` + `SettingsContext`): reuses `battery`, `motors`, `logs`, `camera`, `ai` without duplicate copies; `cameraUrl` redacted for non-Admin | PASS | `server/test/settings.test.js` (`GET /api/settings` reflects `/api/settings/motors` & `/api/settings/battery`; `allOp.camera.cameraUrl === null`). |
+| Admin-only edits (`403` for `Operator` & `Viewer` on all settings writes, `/api/settings/motors`, backup, restore, and `/api/system/restart`); `401` unauthenticated | PASS | `server/test/settings.test.js` + tightened `server/test/safety.test.js` (`opSetRes.status === 403`) + Edge `verify-settings-edge.mjs` (`SETTINGS-OPERATOR-READONLY`: `readOnly=true, hasSaveBtn=false, allInputsDisabled=true`). |
+| Strict validation: `stopTimeoutMs` integer `100–500 ms`, `joystickSensitivity` `25–150%`, `robotName`, date/time format, sensor limits/units (`m`/`cm`, `C`/`F`) | PASS | `server/test/settings.test.js` (`99`, `501`, `300.5`, `'fast'` rejected `400`; `100`/`500` accepted) + `web/test/smoke.test.js` (`22/22 PASS`). |
+| Movement lock rejects `control.move` with `MOVEMENT_LOCKED` on server and disables drive UI without triggering Emergency Stop | PASS | `server/test/settings.test.js` (`lockedMove.payload.error_code === 'MOVEMENT_LOCKED'`) + Edge `verify-settings-edge.mjs` (`SETTINGS-MOVEMENT-LOCK-UI`: `disabled=true, text=true`). |
+| Safe restart refused while moving (`409`) and **never clears Emergency Stop** (`estopLatched: true`, `ESTOP_ACTIVE` after restart) | PASS | `server/test/settings.test.js` (`movingRestart === 409`, `estopRestartData.estopLatched === true`, `blockedAfterRestart === 'ESTOP_ACTIVE'`) + `pretend-rover/src/index.js` + `demoRuntime.js`. |
+| Settings backup JSON excludes secrets/passwords/tokens; restore validates atomically and rejects forbidden secret keys | PASS | `server/test/settings.test.js` (`password` rejected `400`; partial bad restore leaves saved `robotName` unchanged; valid restore succeeds). |
+| `"Not supported"` clearly shown for unavailable features (theme, language, Wi-Fi/AP, camera resolution/quality, AI model select, firmware upload, EEPROM/NVS) | PASS | `SettingsPage.jsx` + Edge `verify-settings-edge.mjs` (`SETTINGS-NOT-SUPPORTED-AND-RESTART-NOTE`, `SETTINGS-NO-250MS-RESET`, `SETTINGS-ROBOT-NAME-LIVE`, `SETTINGS-UNITS-APPLIED-SENSORS`, `SETTINGS-NO-CONSOLE-ERRORS`). |
+| `360×740` mobile layout (`scrollWidth <= clientWidth`, buttons `>= 44 px`, inputs `>= 16 px`) + regression drive/stop/multi-touch suite | PASS | `verify-settings-edge.mjs` (`SETTINGS-MOBILE-360`: `sw=360, cw=360, shortBtns=[], smallInputs=[]`); `estop-verify.mjs` **6/6 PASS**; `multitouch-verify.mjs` **6/6 PASS**; `drive-diag.mjs` solo **9/9 PASS** (`0` drops / `120` samples). |
+| All 49 automated tests (`pretend-camera` `2/2`, `pretend-rover` `3/3`, `server` `14/14`, `web` `22/22`, `ai/test_ai.py` `8/8`) + default & Demo Mode Vite builds | PASS | `task-4094` + `pytest` + `task-4104` + post-polish `web` test `22/22` & default build clean. |
+| Real ESP32 hardware persistence (NVS/EEPROM), real Wi-Fi/AP settings, and hardware restart pin | NOT TESTED | No physical ESP32 hardware connected. |
+
+---
+
 ## Summary Totals
 
-Totals are counted strictly from every table row in **First Check**, **Phases 1–22**, **Telemetry Cadence**, **Design System Rollout**, and **Mobile UI/UX, Performance & Vercel Optimization** (verified programmatically via regex; excludes *Required Documents*):
+Totals are counted strictly from every table row in **First Check**, **Phases 1–22**, **Telemetry Cadence**, **Design System Rollout**, **Mobile UI/UX, Performance & Vercel Optimization**, and **Settings Page** (verified programmatically via regex; excludes *Required Documents*):
 
-- **PASS:** 94
+- **PASS:** 103
 - **FAIL:** 3 *(0 safety/code bugs: historical pre-Git history + superseded `PROTOCOL.md`/`PARTS.md` names)*
-- **NOT TESTED:** 62 *(16 real-hardware checks + 1 physical phone touch check + 45 UI sub-items/earlier checks not re-run)*
-- **Total checks:** 159
+- **NOT TESTED:** 63 *(17 real-hardware checks + 1 physical phone touch check + 45 UI sub-items/earlier checks not re-run)*
+- **Total checks:** 169
 
 ### Remaining 3 FAIL Rows
 

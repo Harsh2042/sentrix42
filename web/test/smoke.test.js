@@ -312,7 +312,8 @@ test('Demo Mode validates settings, guards restart, raises camera/AI alerts, and
   assert.match(src, /CAMERA_OFFLINE/);
   assert.match(src, /AI_FAULT/);
   assert.match(src, /lostConnection.*_emit\('close'|_dropForLinkLoss/);
-  assert.match(src, /Cannot restart while Emergency stop is latched|Cannot restart while rover is moving/);
+  assert.match(src, /Cannot restart while rover is moving/);
+  assert.match(src, /Safe restart must NOT clear Emergency Stop/);
   assert.match(src, /already controlled by another tab|NOT_CONTROLLER/);
 });
 
@@ -489,4 +490,50 @@ test('Mobile safety: commit SHA shown in sidebar, long-press blocked, lock/app-s
       assert.ok(mobileCardCount >= tableCount, `${name} has ${tableCount} tables but only ${mobileCardCount} md:hidden card views`);
     }
   }
+});
+
+test('SettingsPage is wired in App.jsx, reuses shared endpoints, enforces 100-500ms & Not supported, and format helpers work', async () => {
+  const fmt = await import('../src/lib/settingsFormat.js');
+  const demo = await import('../src/lib/demoRuntime.js');
+
+  assert.equal(fmt.convertDistance(1.25, 'm'), 1.25);
+  assert.equal(fmt.convertDistance(1.25, 'cm'), 125);
+  assert.equal(fmt.convertTemperature(25, 'C'), 25);
+  assert.equal(fmt.convertTemperature(25, 'F'), 77);
+  const sampleMs = Date.UTC(2026, 11, 30, 14, 5, 9);
+  assert.match(fmt.formatSettingDate(sampleMs, { timezone: 'utc', dateOrder: 'iso' }), /^2026-12-30$/);
+  assert.match(fmt.formatSettingDate(sampleMs, { timezone: 'utc', dateOrder: 'dmy' }), /^30\/12\/2026$/);
+  assert.match(fmt.formatSettingDate(sampleMs, { timezone: 'utc', dateOrder: 'mdy' }), /^12\/30\/2026$/);
+  assert.match(fmt.formatSettingTime(sampleMs, { timezone: 'utc', hourFormat: '24h' }), /14:05:09 UTC/);
+
+  assert.equal(demo.validateDemoControlSettings({ stopTimeoutMs: 99 }).ok, false);
+  assert.equal(demo.validateDemoControlSettings({ stopTimeoutMs: 501 }).ok, false);
+  assert.equal(demo.validateDemoControlSettings({ stopTimeoutMs: 300, joystickSensitivity: 100, movementLock: false }).ok, true);
+  assert.equal(demo.validateDemoGeneralSettings({ robotName: 'A' }).ok, false);
+  assert.equal(demo.validateDemoSensorSettings({ ultrasonicWarnM: 0.2, ultrasonicCritM: 0.3 }).ok, false);
+  assert.equal(demo.validateDemoSensorSettings({ distanceUnit: 'cm', tempUnit: 'F' }).ok, true);
+
+  const app = fs.readFileSync(new URL('../src/App.jsx', import.meta.url), 'utf8');
+  const sp = fs.readFileSync(new URL('../src/pages/SettingsPage.jsx', import.meta.url), 'utf8');
+  const mm = fs.readFileSync(new URL('../src/pages/MotorManagementPage.jsx', import.meta.url), 'utf8');
+  const rc = fs.readFileSync(new URL('../src/pages/RobotControlPage.jsx', import.meta.url), 'utf8');
+
+  assert.match(app, /SettingsPage/);
+  assert.match(app, /SettingsProvider/);
+  assert.match(app, /activePage\.id === 'settings'/);
+  assert.match(sp, /\/api\/settings\/motors/);
+  assert.match(sp, /\/api\/settings\/battery/);
+  assert.match(sp, /\/api\/settings\/camera/);
+  assert.match(sp, /\/api\/settings\/ai/);
+  assert.match(sp, /\/api\/settings\/logs/);
+  assert.match(sp, /\/api\/settings\/backup/);
+  assert.match(sp, /\/api\/settings\/restore/);
+  assert.match(sp, /\/api\/system\/restart/);
+  assert.match(sp, /Not supported/);
+  assert.match(sp, /100–500 ms/);
+  assert.match(sp, /Emergency Stop will stay latched/);
+  assert.doesNotMatch(sp, /\}, \[open, busy, onCancel\]\);/);
+  assert.match(mm, /Admin only/);
+  assert.match(rc, /adminMovementLock/);
+  assert.match(rc, /effectiveLeaseMs/);
 });

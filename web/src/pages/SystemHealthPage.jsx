@@ -682,7 +682,7 @@ export function SystemHealthPage({ page, headingRef }) {
           </h2>
         </div>
         <p className="text-[14px] text-ink-muted">
-          Allowed only when the rover is fully stopped. Admin or Operator only.
+          Allowed only when the rover is fully stopped. Admin only. Does not clear Emergency Stop.
         </p>
 
         {restartErr && <ErrorBox compact title="Restart rejected" description={restartErr} />}
@@ -696,7 +696,7 @@ export function SystemHealthPage({ page, headingRef }) {
           <input
             type="checkbox"
             checked={confirmRestart}
-            disabled={!isAuthorized || !isRoverStopped}
+            disabled={!isAdmin || !isRoverStopped}
             onChange={(e) => setConfirmRestart(e.target.checked)}
             className="h-4 w-4"
           />
@@ -706,7 +706,7 @@ export function SystemHealthPage({ page, headingRef }) {
         <div className="flex flex-wrap items-center gap-4">
           <button
             type="button"
-            disabled={!isAuthorized || !isRoverStopped || !confirmRestart || restarting}
+            disabled={!isAdmin || !isRoverStopped || !confirmRestart || restarting}
             onClick={handleSafeRestart}
             className="sx-btn-strong inline-flex min-h-11 items-center gap-2 cursor-pointer"
           >
@@ -718,9 +718,9 @@ export function SystemHealthPage({ page, headingRef }) {
               Blocked: rover must be online and fully stopped.
             </span>
           )}
-          {!isAuthorized && (
+          {!isAdmin && (
             <span className="text-[12px] font-semibold text-ink-muted">
-              Only Admin or Operator can restart the rover.
+              Only Admin can restart the rover.
             </span>
           )}
         </div>

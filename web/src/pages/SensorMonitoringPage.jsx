@@ -18,18 +18,16 @@ import {
   useRoverConnection,
 } from '../context/RoverConnectionContext';
 import { useAuth } from '../context/AuthContext';
+import { useSettings } from '../context/SettingsContext';
+import {
+  convertDistance,
+  convertTemperature,
+  distanceUnitLabel,
+  formatSettingTime,
+  temperatureUnitLabel,
+} from '../lib/settingsFormat';
 import { EmptyBox } from '../components/StateBox';
 import { MiniChart } from '../components/MiniChart';
-
-function formatLocalTime(epochMs) {
-  if (epochMs == null) return 'Unknown';
-  return new Date(epochMs).toLocaleTimeString([], {
-    hour12: false,
-    hour: '2-digit',
-    minute: '2-digit',
-    second: '2-digit',
-  });
-}
 
 function formatAge(ageMs) {
   if (ageMs == null) return 'Unknown';
@@ -116,6 +114,7 @@ function SensorCard({
   rawTimestamp = null,
   warningLimit,
   warningExplanation,
+  dateTimeFormat,
   supportsCalibration = false,
   calibrated = null,
   calibrationSteps = [],
@@ -208,7 +207,7 @@ function SensorCard({
       <p className="border-t border-border pt-3 text-[12px] text-ink-muted tabular-nums">
         Last updated:{' '}
         {lastUpdateMs
-          ? `${formatLocalTime(lastUpdateMs)} (${formatAge(ageMs)})${clockIsUptime && rawTimestamp != null ? ` · uptime ${(rawTimestamp / 1000).toFixed(1)} s` : ''}`
+          ? `${formatSettingTime(lastUpdateMs, dateTimeFormat)} (${formatAge(ageMs)})${clockIsUptime && rawTimestamp != null ? ` · uptime ${(rawTimestamp / 1000).toFixed(1)} s` : ''}`
           : 'Unknown'}
       </p>
     </article>
@@ -220,24 +219,22 @@ export function SensorMonitoringPage({ page, headingRef }) {
   const { user } = useAuth();
   const isAdmin = user?.role === 'Admin';
   const conn = useRoverConnection();
+  const { settings } = useSettings();
   const [simStatus, setSimStatus] = useState(null);
-  const [batteryLimits, setBatteryLimits] = useState({ lowVoltageV: 11.1, criticalVoltageV: 10.5 });
-
-  useEffect(() => {
-    let active = true;
-    fetch('/api/settings/battery', { credentials: 'same-origin' })
-      .then((r) => (r.ok ? r.json() : null))
-      .then((d) => {
-        if (!active || !d) return;
-        if (typeof d.lowVoltageV === 'number' && typeof d.criticalVoltageV === 'number') {
-          setBatteryLimits({ lowVoltageV: d.lowVoltageV, criticalVoltageV: d.criticalVoltageV });
-        }
-      })
-      .catch(() => {});
-    return () => {
-      active = false;
-    };
-  }, []);
+  const batteryLimits = settings.battery || { lowVoltageV: 11.1, criticalVoltageV: 10.5 };
+  const sensorLimits = settings.sensors || {
+    ultrasonicWarnM: 0.5,
+    ultrasonicCritM: 0.25,
+    tempWarnC: 45,
+    tempCritC: 60,
+    distanceUnit: 'm',
+    tempUnit: 'C',
+  };
+  const dtFmt = settings.general;
+  const distUnit = sensorLimits.distanceUnit || 'm';
+  const distLbl = distanceUnitLabel(distUnit);
+  const tUnit = sensorLimits.tempUnit || 'C';
+  const tLbl = temperatureUnitLabel(tUnit);
 
   const sensorMeta = conn.getStreamMeta('sensors');
   const ultraMeta = conn.getSensorMeta('ultrasonic');
@@ -308,7 +305,7 @@ export function SensorMonitoringPage({ page, headingRef }) {
     present: Boolean(ultra),
     valid: Boolean(ultra?.valid),
     isFault: ultra?.status === 'fault' || ultra?.status === 'timeout' || ultra?.status === 'out_of_range' || ultra?.distance_m == null,
-    isWarning: typeof ultra?.distance_m === 'number' && ultra.distance_m < 0.5,
+    isWarning: typeof ultra?.distance_m === 'number' && ultra.distance_m < sensorLimits.ultrasonicWarnM,
     meta: ultraMeta,
   });
 
@@ -324,7 +321,7 @@ export function SensorMonitoringPage({ page, headingRef }) {
     present: tempC !== null,
     valid: typeof tempC === 'number' && Number.isFinite(tempC),
     isFault: typeof tempC === 'number' && (tempC < -40 || tempC > 125),
-    isWarning: typeof tempC === 'number' && tempC > 45,
+    isWarning: typeof tempC === 'number' && tempC > sensorLimits.tempWarnC,
     meta: tempMeta,
   });
 
@@ -361,11 +358,25 @@ export function SensorMonitoringPage({ page, headingRef }) {
   // Collect active sensor error / warning alerts
   const sensorAlerts = [];
   if (ultraStatus === 'invalid') sensorAlerts.push({ sensor: 'Front Ultrasonic', level: 'error', msg: 'Invalid or faulted distance reading.' });
-  if (ultraStatus === 'warning') sensorAlerts.push({ sensor: 'Front Ultrasonic', level: 'warning', msg: `Obstacle within ${ultra?.distance_m} m (< 0.50 m warning limit).` });
+  if (ultraStatus === 'warning') {
+    const crit = typeof ultra?.distance_m === 'number' && ultra.distance_m < sensorLimits.ultrasonicCritM;
+    sensorAlerts.push({
+      sensor: 'Front Ultrasonic',
+      level: crit ? 'error' : 'warning',
+      msg: `Obstacle within ${convertDistance(ultra?.distance_m, distUnit)} ${distLbl} (< ${convertDistance(crit ? sensorLimits.ultrasonicCritM : sensorLimits.ultrasonicWarnM, distUnit)} ${distLbl} ${crit ? 'critical' : 'warning'} limit).`,
+    });
+  }
   if (irStatus === 'invalid') sensorAlerts.push({ sensor: 'Front IR Edge Sensor', level: 'error', msg: `Invalid IR state (${ir?.status}).` });
   if (irStatus === 'warning') sensorAlerts.push({ sensor: 'Front IR Edge Sensor', level: 'warning', msg: 'IR sensor triggered (obstacle or edge detected).' });
   if (tempStatus === 'invalid') sensorAlerts.push({ sensor: 'Temperature Sensor', level: 'error', msg: 'Temperature reading out of valid bounds.' });
-  if (tempStatus === 'warning') sensorAlerts.push({ sensor: 'Temperature Sensor', level: 'warning', msg: `Temperature ${tempC} °C exceeds 45 °C warning limit.` });
+  if (tempStatus === 'warning') {
+    const crit = typeof tempC === 'number' && tempC > sensorLimits.tempCritC;
+    sensorAlerts.push({
+      sensor: 'Temperature Sensor',
+      level: crit ? 'error' : 'warning',
+      msg: `Temperature ${convertTemperature(tempC, tUnit)} ${tLbl} exceeds ${convertTemperature(crit ? sensorLimits.tempCritC : sensorLimits.tempWarnC, tUnit)} ${tLbl} ${crit ? 'critical' : 'warning'} limit.`,
+    });
+  }
   if (voltStatus === 'invalid') sensorAlerts.push({ sensor: 'Battery Voltage', level: 'error', msg: 'Invalid battery voltage reading.' });
   if (voltStatus === 'warning') {
     const isCritical = typeof voltageV === 'number' && voltageV < batteryLimits.criticalVoltageV;
@@ -498,10 +509,10 @@ export function SensorMonitoringPage({ page, headingRef }) {
             ultraStatus === 'invalid'
               ? 'Invalid'
               : ultra?.distance_m != null
-                ? String(ultra.distance_m)
+                ? String(convertDistance(ultra.distance_m, distUnit))
                 : 'Unavailable'
           }
-          unit="m"
+          unit={distLbl}
           status={ultraStatus}
           statusNote={
             ultraStatus === 'unknown'
@@ -514,8 +525,9 @@ export function SensorMonitoringPage({ page, headingRef }) {
           ageMs={ultraMeta.ageMs}
           clockIsUptime={ultraMeta.clockIsUptime}
           rawTimestamp={ultraMeta.rawTimestamp}
-          warningLimit="< 0.50 m"
-          warningExplanation="Alerts operator when an obstacle enters the caution zone (valid range: 0.05–4.0 m)."
+          dateTimeFormat={dtFmt}
+          warningLimit={`< ${convertDistance(sensorLimits.ultrasonicWarnM, distUnit)} ${distLbl} (crit < ${convertDistance(sensorLimits.ultrasonicCritM, distUnit)} ${distLbl})`}
+          warningExplanation="Using saved warning limits from Settings (valid range: 0.05–4.0 m)."
         >
           <MiniChart
             title="Ultrasonic Distance"
@@ -557,6 +569,7 @@ export function SensorMonitoringPage({ page, headingRef }) {
           ageMs={irMeta.ageMs}
           clockIsUptime={irMeta.clockIsUptime}
           rawTimestamp={irMeta.rawTimestamp}
+          dateTimeFormat={dtFmt}
           warningLimit="State = ON (Triggered)"
           warningExplanation="Digital obstacle/edge trip. Inspect path immediately when triggered."
           supportsCalibration
@@ -588,7 +601,7 @@ export function SensorMonitoringPage({ page, headingRef }) {
                     >
                       {ev.detail}
                     </span>
-                    <span className="text-[12px] text-ink-muted tabular-nums">{formatLocalTime(ev.timestamp)}</span>
+                    <span className="text-[12px] text-ink-muted tabular-nums">{formatSettingTime(ev.timestamp, dtFmt)}</span>
                   </li>
                 ))}
               </ul>
@@ -605,10 +618,10 @@ export function SensorMonitoringPage({ page, headingRef }) {
             tempStatus === 'invalid'
               ? 'Invalid'
               : tempC != null
-                ? String(tempC)
+                ? String(convertTemperature(tempC, tUnit))
                 : 'Unavailable'
           }
-          unit="°C"
+          unit={tLbl}
           status={tempStatus}
           statusNote={
             tempStatus === 'unknown'
@@ -621,8 +634,9 @@ export function SensorMonitoringPage({ page, headingRef }) {
           ageMs={tempMeta.ageMs}
           clockIsUptime={tempMeta.clockIsUptime}
           rawTimestamp={tempMeta.rawTimestamp}
-          warningLimit="> 45.0 °C"
-          warningExplanation="High electronics temperature risks throttling or hardware damage (final limit TBD)."
+          dateTimeFormat={dtFmt}
+          warningLimit={`> ${convertTemperature(sensorLimits.tempWarnC, tUnit)} ${tLbl} (crit > ${convertTemperature(sensorLimits.tempCritC, tUnit)} ${tLbl})`}
+          warningExplanation="Using saved temperature warning limits from Settings."
         >
           <MiniChart
             title="Temperature"
@@ -654,6 +668,7 @@ export function SensorMonitoringPage({ page, headingRef }) {
           statusNote={voltStatus === 'stale' ? `No fresh update received within ${(batMeta.staleAfterMs ?? 3000) / 1000} seconds.` : null}
           lastUpdateMs={batMeta.entry?.timestamp}
           ageMs={batMeta.ageMs}
+          dateTimeFormat={dtFmt}
           warningLimit={`< ${batteryLimits.lowVoltageV} V (critical < ${batteryLimits.criticalVoltageV} V)`}
           warningExplanation="Using saved battery warning limits from Battery & Power settings."
         >
@@ -694,6 +709,7 @@ export function SensorMonitoringPage({ page, headingRef }) {
             ageMs={gpsMeta.ageMs}
             clockIsUptime={gpsMeta.clockIsUptime}
             rawTimestamp={gpsMeta.rawTimestamp}
+            dateTimeFormat={dtFmt}
           />
         )}
 
@@ -708,6 +724,7 @@ export function SensorMonitoringPage({ page, headingRef }) {
             status={imuStatus}
             lastUpdateMs={sensorMeta.entry?.timestamp}
             ageMs={sensorMeta.ageMs}
+            dateTimeFormat={dtFmt}
             supportsCalibration
             calibrated={imu.calibrated}
             calibrationSteps={[

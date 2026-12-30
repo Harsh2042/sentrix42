@@ -442,6 +442,9 @@ export function RobotControlPage({ page, headingRef }) {
     owner: null,
     isOwner: false,
     movementLocked: false,
+    adminMovementLock: false,
+    stopTimeoutMs: MOVE_LEASE_MS,
+    joystickSensitivity: 100,
     maxSpeedPct: 80,
   });
   const [controlError, setControlError] = useState(null);
@@ -459,6 +462,8 @@ export function RobotControlPage({ page, headingRef }) {
   const stopPointerRef = useRef(false);
 
   const maxSpeedPct = controlStatus.maxSpeedPct || 80;
+  const effectiveLeaseMs = Math.max(100, Math.min(500, Number(controlStatus.stopTimeoutMs) || MOVE_LEASE_MS));
+  const joystickSensitivity = Math.max(25, Math.min(150, Number(controlStatus.joystickSensitivity) || 100));
   const presets = useMemo(() => {
     const round5 = (n) => Math.max(10, Math.min(maxSpeedPct, Math.round(n / 5) * 5));
     const candidates = [
@@ -543,6 +548,7 @@ export function RobotControlPage({ page, headingRef }) {
   }
   if (!canRoleControl) lockReasons.push(`Role ${user?.role || 'Unknown'} is view-only`);
   if (emergencyLatched) lockReasons.push('Emergency stop is active');
+  if (controlStatus.adminMovementLock) lockReasons.push('Movement lock is ON (Settings)');
   if (canRoleControl && !controlStatus.isOwner) {
     lockReasons.push(
       controlStatus.owner
@@ -572,10 +578,10 @@ export function RobotControlPage({ page, headingRef }) {
   const sendMoveOnce = useCallback(
     async (direction, pct) => {
       const clamped = Math.max(0, Math.min(maxSpeedPct, Math.round(pct)));
-      const reply = await wsManager.sendTestMove(direction, clamped, MOVE_LEASE_MS);
+      const reply = await wsManager.sendTestMove(direction, clamped, effectiveLeaseMs);
       setLastMoveInfo(reply);
     },
-    [maxSpeedPct]
+    [effectiveLeaseMs, maxSpeedPct]
   );
 
   const stopHold = useCallback((sendStopCmd = true, reason = 'operator_release') => {
@@ -614,7 +620,7 @@ export function RobotControlPage({ page, headingRef }) {
   const updateJoystick = useCallback(
     (direction, strengthNorm) => {
       if (driveDisabled) return;
-      const scaled = Math.max(10, Math.min(maxSpeedPct, Math.round(speedPct * strengthNorm)));
+      const scaled = Math.max(10, Math.min(maxSpeedPct, Math.round(speedPct * strengthNorm * (joystickSensitivity / 100))));
       if (!activeHoldRef.current) {
         startHold(direction, scaled);
       } else {
@@ -625,7 +631,7 @@ export function RobotControlPage({ page, headingRef }) {
         if (changedDir) sendMoveOnce(direction, scaled);
       }
     },
-    [driveDisabled, maxSpeedPct, sendMoveOnce, speedPct, startHold]
+    [driveDisabled, joystickSensitivity, maxSpeedPct, sendMoveOnce, speedPct, startHold]
   );
 
   useEffect(() => {
