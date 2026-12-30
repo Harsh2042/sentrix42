@@ -72,7 +72,7 @@ test('security & users: active sessions, root-only Admin sign-out, idle sign-out
 
   try {
     const setup = spawnSync(process.execPath, ['src/setup-admin.js'], {
-      env: { ...serverEnv, ADMIN_USERNAME: 'harsh', ADMIN_PASSWORD: rootPw, ADMIN_IS_ROOT: 'true' },
+      env: { ...serverEnv, ADMIN_USERNAME: 'root_owner', ADMIN_PASSWORD: rootPw, ADMIN_IS_ROOT: 'true' },
       encoding: 'utf8',
     });
     assert.equal(setup.status, 0, setup.stderr);
@@ -95,9 +95,9 @@ test('security & users: active sessions, root-only Admin sign-out, idle sign-out
     assert.equal((await fetch(`${BASE}/api/sessions`)).status, 401);
 
     // Failed login recorded
-    assert.equal((await login('harsh', wrongPw, 'Mozilla/5.0 (Windows NT 10.0) Edg/131.0')).status, 401);
+    assert.equal((await login('root_owner', wrongPw, 'Mozilla/5.0 (Windows NT 10.0) Edg/131.0')).status, 401);
 
-    const rootLogin = await login('harsh', rootPw, 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) Edg/131.0');
+    const rootLogin = await login('root_owner', rootPw, 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) Edg/131.0');
     assert.equal(rootLogin.status, 200);
     const rootC = getCookie(rootLogin);
     const rootMe = await (await fetch(`${BASE}/api/auth/me`, { headers: { Cookie: rootC } })).json();
@@ -129,7 +129,7 @@ test('security & users: active sessions, root-only Admin sign-out, idle sign-out
     assert.equal(sesRaw.includes('tokenHash'), false);
     assert.equal(sesRaw.includes('passwordHash'), false);
 
-    const rootSes = sesData.sessions.find((s) => s.username === 'harsh');
+    const rootSes = sesData.sessions.find((s) => s.username === 'root_owner');
     const mate1Ses = sesData.sessions.find((s) => s.username === 'mate_one');
     const mate2Ses = sesData.sessions.find((s) => s.username === 'mate_two');
     const opSes = sesData.sessions.find((s) => s.username === 'op_ses');
@@ -140,7 +140,7 @@ test('security & users: active sessions, root-only Admin sign-out, idle sign-out
     assert.equal(opSes.browser, 'Safari on iOS');
     assert.equal(rootSes.sessionId, rootMe.user.sessionId);
 
-    // Teammate Admin CANNOT sign out root (harsh) or another Admin!
+    // Teammate Admin CANNOT sign out root Admin or another Admin!
     assert.equal((await fetch(`${BASE}/api/sessions/${rootSes.sessionId}`, { method: 'DELETE', headers: { Cookie: mate1C } })).status, 403);
     assert.equal((await fetch(`${BASE}/api/sessions/${mate2Ses.sessionId}`, { method: 'DELETE', headers: { Cookie: mate1C } })).status, 403);
 
@@ -160,7 +160,7 @@ test('security & users: active sessions, root-only Admin sign-out, idle sign-out
     const ctrlAfterRevoke = await (await fetch(`${BASE}/api/control/status`, { headers: { Cookie: rootC } })).json();
     assert.equal(ctrlAfterRevoke.owner, null, 'Control ownership must be released');
 
-    // Root (harsh) CAN sign out teammate Admin mate_two
+    // Root Admin CAN sign out teammate Admin mate_two
     assert.equal((await fetch(`${BASE}/api/sessions/${mate2Ses.sessionId}`, { method: 'DELETE', headers: { Cookie: rootC } })).status, 200);
 
     // Drive-hold protection: do NOT sign out while a drive control is held (past 1.8 s idle timeout!)
@@ -196,7 +196,7 @@ test('security & users: active sessions, root-only Admin sign-out, idle sign-out
     assert.equal((await (await fetch(`${SIM}/sim/status`)).json()).leftDutyPct, 0);
 
     // Re-login root to read full access history (root may also have timed out during 2.6 s idle wait)
-    const rootC2 = getCookie(await login('harsh', rootPw, 'Mozilla/5.0 (Windows NT 10.0) Edg/131.0'));
+    const rootC2 = getCookie(await login('root_owner', rootPw, 'Mozilla/5.0 (Windows NT 10.0) Edg/131.0'));
     const auditRes = await fetch(`${BASE}/api/audit?limit=150`, { headers: { Cookie: rootC2 } });
     assert.equal(auditRes.status, 200);
     const auditData = await auditRes.json();

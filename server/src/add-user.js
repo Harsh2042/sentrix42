@@ -1,6 +1,5 @@
 import readline from 'node:readline';
 import {
-  ROOT_USERNAME,
   ROLES,
   createUser,
   loadUsers,
@@ -57,7 +56,7 @@ async function main() {
   }
 
   const existing = loadUsers();
-  const hasRoot = existing.some((u) => u.isRoot || u.username.toLowerCase() === ROOT_USERNAME);
+  const hasRoot = existing.some((u) => Boolean(u.isRoot));
 
   const rl = readline.createInterface({ input: process.stdin, output: process.stdout });
   const username = await promptVisible(rl, 'Enter username (3-32 chars): ');
@@ -68,26 +67,15 @@ async function main() {
     process.exit(1);
   }
 
-  const isRootAttempt = username.toLowerCase() === ROOT_USERNAME;
-  let role = 'Admin';
-  if (isRootAttempt) {
-    if (hasRoot) {
-      rl.close();
-      console.error(`Refused: root account "${ROOT_USERNAME}" already exists.`);
-      process.exit(1);
-    }
-    console.log(`Creating root account "${ROOT_USERNAME}" with full Admin access.`);
-  } else {
-    const rawRole = await promptVisible(rl, `Enter role (${ROLES.join('/')}) [Admin]: `);
-    const picked = rawRole || 'Admin';
-    const match = ROLES.find((r) => r.toLowerCase() === picked.toLowerCase());
-    if (!match) {
-      rl.close();
-      console.error(`Failed: role must be one of ${ROLES.join(', ')}.`);
-      process.exit(1);
-    }
-    role = match;
+  const rawRole = await promptVisible(rl, `Enter role (${ROLES.join('/')}) [Admin]: `);
+  const picked = rawRole || 'Admin';
+  const match = ROLES.find((r) => r.toLowerCase() === picked.toLowerCase());
+  if (!match) {
+    rl.close();
+    console.error(`Failed: role must be one of ${ROLES.join(', ')}.`);
+    process.exit(1);
   }
+  const role = match;
   rl.close();
 
   const pw1 = await promptHidden(`Enter password for "${username}" (min 8 chars, hidden): `);
@@ -109,7 +97,7 @@ async function main() {
     role,
     actor: { username: 'cli-owner', role: 'Admin', isRoot: true },
     isSetup: true,
-    isRoot: isRootAttempt,
+    isRoot: false,
   });
 
   if (!res.ok) {
@@ -117,9 +105,10 @@ async function main() {
     process.exit(1);
   }
 
-  console.log(
-    `${res.user.isRoot ? 'Root Admin' : res.user.role} account "${res.user.username}" created successfully.`
-  );
+  console.log(`${res.user.role} account "${res.user.username}" created successfully.`);
+  if (!hasRoot && res.user.role === 'Admin') {
+    console.log('No root Admin is set yet. Run "npm run set-root" on this laptop to designate one.');
+  }
 }
 
 main().catch((err) => {

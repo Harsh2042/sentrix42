@@ -18,12 +18,12 @@ Session cookie: `sentrix_session` (`HttpOnly; SameSite=Strict`). Unauthenticated
 | `GET` | `/api/auth/me` | Any session | Current signed-in user info (`touch: false` option where applicable) |
 | `POST` | `/api/auth/change-password` | Any session | Verifies current password, updates hash, revokes other sessions |
 | `GET` | `/api/users` | `Admin` | Lists users (never returns `passwordHash`) |
-| `POST` | `/api/users` | `Admin` | Creates user (`Admin` requires root `harsh`; teammates can create `Operator`/`Viewer`) |
+| `POST` | `/api/users` | `Admin` | Creates user (`Admin` requires `isRoot: true` flag; API always ignores incoming `isRoot`) |
 | `PATCH` / `PUT` | `/api/users/:id` | `Admin` | Updates role or disabled state (root/other-Admin protected) |
 | `POST` | `/api/users/:id/reset-password` | `Admin` | Resets another user's password and revokes their sessions (root/other-Admin protected) |
 | `DELETE` | `/api/users/:id` | `Admin` | Deletes user and revokes their sessions (root/other-Admin protected) |
 | `GET` | `/api/sessions` | `Admin` | Lists active sessions (`user`, `browser`, `lastActivityAt`, `holdingControl`, `holdingDrive`; never exposes tokens/hashes) |
-| `DELETE` | `/api/sessions/:sessionId` | `Admin` | Signs out an active session, releases control, and stops the rover (only root `harsh` can sign out another `Admin`) |
+| `DELETE` | `/api/sessions/:sessionId` | `Admin` | Signs out an active session, releases control, and stops the rover (only the root Admin account can sign out another `Admin`) |
 | `GET` | `/api/audit` | `Admin` | Reads recent access history (logins, failed logins, sign-outs, account & settings changes; no passwords) |
 | `GET` | `/api/control/status` | Any session | Returns `owner`, `isOwner`, `sameUserOtherTab`, `movementLocked`, `maxSpeedPct`, `hardwareMaxSpeedPct` (reads `X-Sentrix-Tab-Id` or `?tabId=`) |
 | `POST` | `/api/control/take` | `Admin`, `Operator` | Claims single-tab lock (requires valid `X-Sentrix-Tab-Id`; returns `400` if missing, `409` if held by another tab/user) |

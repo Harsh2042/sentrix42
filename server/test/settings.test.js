@@ -36,7 +36,7 @@ test('settings: Admin-only RBAC, 100-500ms timeout, movement lock, single source
 
   try {
     const setup = spawnSync(process.execPath, ['src/setup-admin.js'], {
-      env: { ...serverEnv, ADMIN_USERNAME: 'harsh', ADMIN_PASSWORD: admPw, ADMIN_IS_ROOT: 'true' },
+      env: { ...serverEnv, ADMIN_USERNAME: 'root_owner', ADMIN_PASSWORD: admPw, ADMIN_IS_ROOT: 'true' },
       encoding: 'utf8',
     });
     assert.equal(setup.status, 0, setup.stderr);
@@ -60,7 +60,7 @@ test('settings: Admin-only RBAC, 100-500ms timeout, movement lock, single source
         body: JSON.stringify({ username, password }),
       }));
 
-    const admC = await login('harsh', admPw);
+    const admC = await login('root_owner', admPw);
     assert.equal((await fetch(`${BASE}/api/users`, { method: 'POST', headers: { 'Content-Type': 'application/json', Cookie: admC }, body: JSON.stringify({ username: 'op_set', password: opPw, role: 'Operator' }) })).status, 201);
     assert.equal((await fetch(`${BASE}/api/users`, { method: 'POST', headers: { 'Content-Type': 'application/json', Cookie: admC }, body: JSON.stringify({ username: 'vw_set', password: vwPw, role: 'Viewer' }) })).status, 201);
     const opC = await login('op_set', opPw);

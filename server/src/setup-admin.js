@@ -1,5 +1,5 @@
 import readline from 'node:readline';
-import { ROOT_USERNAME, createUser, hasAdminUser, validatePassword, validateUsername } from './auth.js';
+import { createUser, hasAdminUser, validatePassword, validateUsername } from './auth.js';
 import { config } from './config.js';
 
 function promptVisible(rl, question) {
@@ -52,8 +52,8 @@ async function main() {
   let password = process.env.ADMIN_PASSWORD || '';
 
   if (username && password) {
-    // Non-interactive mode via env vars (never CLI argv flags).
-    const isRoot = username.toLowerCase() === ROOT_USERNAME || process.env.ADMIN_IS_ROOT === 'true';
+    // Non-interactive mode via env vars (never CLI argv flags). First Admin gets isRoot when ADMIN_IS_ROOT !== 'false'.
+    const isRoot = process.env.ADMIN_IS_ROOT !== 'false';
     const res = createUser({ username, password, role: 'Admin', isSetup: true, isRoot });
     if (!res.ok) {
       console.error(`Failed: ${res.error}`);
@@ -69,8 +69,7 @@ async function main() {
   }
 
   const rl = readline.createInterface({ input: process.stdin, output: process.stdout });
-  username = await promptVisible(rl, `Enter root Admin username [${ROOT_USERNAME}]: `);
-  if (!username) username = ROOT_USERNAME;
+  username = await promptVisible(rl, 'Enter root Admin username (3-32 chars): ');
   rl.close();
 
   const userErr = validateUsername(username);

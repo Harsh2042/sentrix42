@@ -9,12 +9,9 @@ const DEMO_TEAMMATES_RAW =
 const DEMO_PASSWORD_CONFIGURED =
   typeof import.meta !== 'undefined' && Boolean((import.meta.env?.VITE_DEMO_PASSWORD || '').trim());
 const DEMO_ROSTER_NAMES = DEMO_PASSWORD_CONFIGURED
-  ? [
-      'harsh',
-      ...DEMO_TEAMMATES_RAW.split(',')
-        .map((s) => s.trim())
-        .filter(Boolean),
-    ]
+  ? DEMO_TEAMMATES_RAW.split(',')
+      .map((s) => s.trim())
+      .filter(Boolean)
   : [];
 
 export function LoginView() {

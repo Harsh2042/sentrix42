@@ -25,7 +25,7 @@ async function reqJson(urlPath, { method = 'GET', body, cookie } = {}) {
   return { status: res.status, data, cookie: setCookie ? setCookie.split(';')[0] : null };
 }
 
-test('Root (harsh) vs teammate Admins RBAC enforced strictly on server HTTP API', async () => {
+test('Flag-based isRoot vs teammate Admins RBAC enforced strictly on server HTTP API and CLI only', async () => {
   const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'sentrix-rbac-root-'));
   const rootPw = `Root!${crypto.randomBytes(6).toString('hex')}`;
   const matePw = `Mate!${crypto.randomBytes(6).toString('hex')}`;
@@ -33,14 +33,15 @@ test('Root (harsh) vs teammate Admins RBAC enforced strictly on server HTTP API'
   const vwPw = `Vw!${crypto.randomBytes(6).toString('hex')}`;
   const newPw = `New!${crypto.randomBytes(6).toString('hex')}`;
 
-  // Bootstrap root account harsh via setup-admin CLI (no plain password stored)
+  // Bootstrap root account using an arbitrary username (root comes strictly from isRoot flag, never name)
   const setup = spawnSync(process.execPath, [path.join(ROOT, 'src', 'setup-admin.js')], {
     cwd: ROOT,
     env: {
       ...process.env,
       DATA_DIR: tempDir,
-      ADMIN_USERNAME: 'harsh',
+      ADMIN_USERNAME: 'root_owner',
       ADMIN_PASSWORD: rootPw,
+      ADMIN_IS_ROOT: 'true',
     },
     encoding: 'utf8',
   });
@@ -72,29 +73,38 @@ test('Root (harsh) vs teammate Admins RBAC enforced strictly on server HTTP API'
     }
     assert.equal(ready, true, 'Server did not start in time');
 
-    // 1. harsh signs in as root Admin
-    const harshLogin = await reqJson('/api/auth/login', {
+    // 1. root_owner signs in as root Admin (via isRoot flag)
+    const rootLogin = await reqJson('/api/auth/login', {
       method: 'POST',
-      body: { username: 'harsh', password: rootPw },
+      body: { username: 'root_owner', password: rootPw },
     });
-    assert.equal(harshLogin.status, 200);
-    assert.equal(harshLogin.data.user.isRoot, true);
-    assert.equal(harshLogin.data.user.role, 'Admin');
-    const harshId = harshLogin.data.user.id;
-    const harshCookie = harshLogin.cookie;
+    assert.equal(rootLogin.status, 200);
+    assert.equal(rootLogin.data.user.isRoot, true);
+    assert.equal(rootLogin.data.user.role, 'Admin');
+    const rootId = rootLogin.data.user.id;
+    const rootCookie = rootLogin.cookie;
 
-    // 2. harsh creates 3 teammate Admins
+    // 2. root_owner creates 3 teammate Admins (API must ALWAYS ignore incoming isRoot: true)
     const mates = {};
     for (const name of ['mate_one', 'mate_two', 'mate_three']) {
       const r = await reqJson('/api/users', {
         method: 'POST',
-        cookie: harshCookie,
-        body: { username: name, password: matePw, role: 'Admin' },
+        cookie: rootCookie,
+        body: { username: name, password: matePw, role: 'Admin', isRoot: true },
       });
       assert.equal(r.status, 201, `${name}: ${JSON.stringify(r.data)}`);
-      assert.equal(r.data.user.isRoot, false);
+      assert.equal(r.data.user.isRoot, false, 'HTTP API must never grant isRoot');
       mates[name] = r.data.user.id;
     }
+
+    // Attempt to grant isRoot via PATCH must NOT work (even by current root!)
+    const patchRootTry = await reqJson(`/api/users/${mates.mate_one}`, {
+      method: 'PATCH',
+      cookie: rootCookie,
+      body: { isRoot: true },
+    });
+    assert.equal(patchRootTry.status, 200);
+    assert.equal(patchRootTry.data.user.isRoot, false, 'HTTP PATCH must never grant isRoot');
 
     // 3. Sign in as teammate mate_one and test direct server calls
     const m1Login = await reqJson('/api/auth/login', {
@@ -138,11 +148,11 @@ test('Root (harsh) vs teammate Admins RBAC enforced strictly on server HTTP API'
     });
     assert.equal(promoteAttempt.status, 403);
 
-    // Teammate CANNOT disable, demote, delete, or reset root harsh
-    assert.equal((await reqJson(`/api/users/${harshId}`, { method: 'PATCH', cookie: m1Cookie, body: { disabled: true } })).status, 403);
-    assert.equal((await reqJson(`/api/users/${harshId}`, { method: 'PATCH', cookie: m1Cookie, body: { role: 'Viewer' } })).status, 403);
-    assert.equal((await reqJson(`/api/users/${harshId}`, { method: 'DELETE', cookie: m1Cookie })).status, 403);
-    assert.equal((await reqJson(`/api/users/${harshId}/reset-password`, { method: 'POST', cookie: m1Cookie, body: { newPassword: newPw } })).status, 403);
+    // Teammate CANNOT disable, demote, delete, or reset root_owner
+    assert.equal((await reqJson(`/api/users/${rootId}`, { method: 'PATCH', cookie: m1Cookie, body: { disabled: true } })).status, 403);
+    assert.equal((await reqJson(`/api/users/${rootId}`, { method: 'PATCH', cookie: m1Cookie, body: { role: 'Viewer' } })).status, 403);
+    assert.equal((await reqJson(`/api/users/${rootId}`, { method: 'DELETE', cookie: m1Cookie })).status, 403);
+    assert.equal((await reqJson(`/api/users/${rootId}/reset-password`, { method: 'POST', cookie: m1Cookie, body: { newPassword: newPw } })).status, 403);
 
     // Teammate CANNOT edit, disable, delete, or reset ANOTHER Admin (mate_two)
     assert.equal((await reqJson(`/api/users/${mates.mate_two}`, { method: 'PATCH', cookie: m1Cookie, body: { disabled: true } })).status, 403);
@@ -176,25 +186,40 @@ test('Root (harsh) vs teammate Admins RBAC enforced strictly on server HTTP API'
     });
     assert.equal(opChange.status, 200);
 
-    // harsh still logs in with original password unchanged
-    const harshStillOk = await reqJson('/api/auth/login', {
+    // root_owner still logs in with original password unchanged
+    const rootStillOk = await reqJson('/api/auth/login', {
       method: 'POST',
-      body: { username: 'harsh', password: rootPw },
+      body: { username: 'root_owner', password: rootPw },
     });
-    assert.equal(harshStillOk.status, 200);
+    assert.equal(rootStillOk.status, 200);
 
     // Root CAN reset/disable/demote/delete teammate Admin
-    assert.equal((await reqJson(`/api/users/${mates.mate_three}/reset-password`, { method: 'POST', cookie: harshStillOk.cookie, body: { newPassword: newPw } })).status, 200);
-    assert.equal((await reqJson(`/api/users/${mates.mate_three}`, { method: 'PATCH', cookie: harshStillOk.cookie, body: { role: 'Operator' } })).status, 200);
-    assert.equal((await reqJson(`/api/users/${mates.mate_three}`, { method: 'DELETE', cookie: harshStillOk.cookie })).status, 200);
+    assert.equal((await reqJson(`/api/users/${mates.mate_three}/reset-password`, { method: 'POST', cookie: rootStillOk.cookie, body: { newPassword: newPw } })).status, 200);
+    assert.equal((await reqJson(`/api/users/${mates.mate_three}`, { method: 'PATCH', cookie: rootStillOk.cookie, body: { role: 'Operator' } })).status, 200);
+    assert.equal((await reqJson(`/api/users/${mates.mate_three}`, { method: 'DELETE', cookie: rootStillOk.cookie })).status, 200);
 
     // Verify audit log records rejected_action and NO plain passwords exist in data files
-    const audit = await reqJson('/api/audit?limit=50', { cookie: harshStillOk.cookie });
+    const audit = await reqJson('/api/audit?limit=50', { cookie: rootStillOk.cookie });
     assert.equal(audit.status, 200);
     assert.ok(audit.data.entries.some((e) => e.reason === 'cannot_modify_root_account'));
     assert.ok(audit.data.entries.some((e) => e.reason === 'only_root_can_create_admin'));
     assert.ok(audit.data.entries.some((e) => e.reason === 'only_root_can_manage_other_admins'));
     assert.ok(audit.data.entries.some((e) => e.reason === 'only_root_can_promote_admin'));
+
+    // Local CLI set-root transfers isRoot flag cleanly without altering passwordHash
+    const beforeUsers = JSON.parse(fs.readFileSync(path.join(tempDir, 'users.json'), 'utf8')).users;
+    const beforeMate2Hash = beforeUsers.find((u) => u.username === 'mate_two').passwordHash;
+    const setRootRes = spawnSync(process.execPath, [path.join(ROOT, 'src', 'set-root.js'), 'mate_two'], {
+      cwd: ROOT,
+      env: { ...process.env, DATA_DIR: tempDir },
+      encoding: 'utf8',
+    });
+    assert.equal(setRootRes.status, 0, setRootRes.stderr || setRootRes.stdout);
+    const afterUsers = JSON.parse(fs.readFileSync(path.join(tempDir, 'users.json'), 'utf8')).users;
+    assert.equal(afterUsers.find((u) => u.username === 'mate_two').isRoot, true);
+    assert.equal(afterUsers.find((u) => u.username === 'mate_two').passwordHash, beforeMate2Hash, 'set-root must not touch passwordHash');
+    assert.equal(afterUsers.find((u) => u.username === 'root_owner').isRoot, false);
+    assert.equal(afterUsers.filter((u) => u.isRoot).length, 1, 'Exactly one root Admin allowed');
 
     const usersRaw = fs.readFileSync(path.join(tempDir, 'users.json'), 'utf8');
     const auditRaw = JSON.stringify(audit.data);

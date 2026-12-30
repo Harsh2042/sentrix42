@@ -274,10 +274,10 @@ test('Demo Mode supports root/teammate RBAC on /api/users and allows self Change
   const app = fs.readFileSync(new URL('../src/App.jsx', import.meta.url), 'utf8');
 
   assert.match(demo, /p === '\/api\/users' && method === 'POST'/);
-  assert.match(demo, /Only the root account \(harsh\) can create an Admin account/);
-  assert.match(demo, /The root account \(harsh\) cannot be modified/);
-  assert.match(demo, /Only the root account \(harsh\) can manage another Admin account/);
-  assert.match(demo, /Only the root account \(harsh\) can change an account into Admin/);
+  assert.match(demo, /Only the root Admin account can create an Admin account/);
+  assert.match(demo, /The root Admin account cannot be modified/);
+  assert.match(demo, /Only the root Admin account can manage another Admin account/);
+  assert.match(demo, /Only the root Admin account can change an account into Admin/);
   assert.match(demo, /p === '\/api\/auth\/change-password' && method === 'POST'/);
   assert.match(demo, /status.*201|jsonRes\(\{ user: created \}, 201\)/);
   assert.match(app, /disableChangePassword=\{false\}/);

@@ -48,6 +48,7 @@ npm run setup-admin
 ```
 
 - Passwords are stored as `scrypt` hashes inside `server/data/users.json`.
+- Root privileges are decided strictly by the local `isRoot: true` flag — never by a fixed username and never writable through the website or API. To assign or transfer the single root Admin account locally without touching any password, run `cd server && npm run set-root`.
 - `server/data/` holds runtime state (`users.json`, `emergency-state.json`, `mode-history.json`, `settings.json`, `alerts.json`, `audit.jsonl`, and `sentrix-logs.sqlite`) and is excluded from Git via `.gitignore`.
 
 ## 3. Run the Application

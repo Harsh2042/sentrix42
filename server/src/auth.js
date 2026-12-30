@@ -6,7 +6,6 @@ import { recordAudit } from './audit.js';
 
 export const ROLES = ['Admin', 'Operator', 'Viewer'];
 export const ROLE_SET = new Set(ROLES);
-export const ROOT_USERNAME = 'harsh';
 
 const USERNAME_RE = /^[a-zA-Z0-9._@-]{3,32}$/;
 const SCRYPT_N = 16384;
@@ -128,7 +127,7 @@ export function createUser({ username, password, role, actor = null, ip = null, 
       reason: 'only_root_can_create_admin',
       ip,
     });
-    return { ok: false, status: 403, error: `Only the root account (${ROOT_USERNAME}) can create an Admin account.` };
+    return { ok: false, status: 403, error: 'Only the root Admin account can create an Admin account.' };
   }
   const pwdErr = validatePassword(password, username);
   if (pwdErr) return { ok: false, status: 400, error: pwdErr };
@@ -192,7 +191,7 @@ function checkCanManageTargetUser(actor, target, action, ip) {
       reason: 'cannot_modify_root_account',
       ip,
     });
-    return { ok: false, status: 403, error: `The root account (${ROOT_USERNAME}) cannot be modified, disabled, demoted, deleted, or reset by another account.` };
+    return { ok: false, status: 403, error: 'The root Admin account cannot be modified, disabled, demoted, deleted, or reset by another account.' };
   }
   if (target.role === 'Admin' && target.id !== actor.userId && !actor.isRoot) {
     recordAudit({
@@ -204,7 +203,7 @@ function checkCanManageTargetUser(actor, target, action, ip) {
       reason: 'only_root_can_manage_other_admins',
       ip,
     });
-    return { ok: false, status: 403, error: `Only the root account (${ROOT_USERNAME}) can manage another Admin account.` };
+    return { ok: false, status: 403, error: 'Only the root Admin account can manage another Admin account.' };
   }
   return { ok: true };
 }
@@ -229,7 +228,7 @@ export function updateUser({ userId, role, disabled, actor, ip = null }) {
         reason: 'only_root_can_promote_admin',
         ip,
       });
-      return { ok: false, status: 403, error: `Only the root account (${ROOT_USERNAME}) can change an account into Admin.` };
+      return { ok: false, status: 403, error: 'Only the root Admin account can change an account into Admin.' };
     }
     if (target.isRoot && role !== 'Admin') {
       return { ok: false, status: 400, error: 'The root account cannot be demoted.' };
@@ -353,6 +352,54 @@ export function deleteUser({ userId, actor, ip = null }) {
   return { ok: true, revokedHashes, deleted: { id: target.id, username: target.username } };
 }
 
+/**
+ * Local CLI-only helper: designates exactly one existing Admin account as root
+ * by updating isRoot flags in users.json without reading or modifying passwords.
+ * Never exposed via HTTP or WebSocket endpoints.
+ */
+export function assignRootUser(username) {
+  const clean = typeof username === 'string' ? username.trim() : '';
+  if (!clean) return { ok: false, error: 'Username is required.' };
+  const users = loadUsers();
+  const target = users.find((u) => u.username.toLowerCase() === clean.toLowerCase());
+  if (!target) return { ok: false, error: `Account "${clean}" not found.` };
+  if (target.disabled) return { ok: false, error: `Account "${target.username}" is disabled.` };
+  if (target.role !== 'Admin') return { ok: false, error: `Account "${target.username}" must have role Admin.` };
+
+  const affectedUserIds = [];
+  for (const u of users) {
+    const nextRoot = u.id === target.id;
+    if (Boolean(u.isRoot) !== nextRoot) {
+      affectedUserIds.push(u.id);
+      u.isRoot = nextRoot;
+    }
+  }
+  saveUsers(users);
+  for (const uid of affectedUserIds) {
+    revokeAllUserSessions(uid, null);
+  }
+  recordAudit({
+    event: 'root_assigned',
+    username: target.username,
+    role: 'Admin',
+    channel: 'cli',
+    action: 'set-root',
+    reason: 'single_root_flag_updated',
+    ip: null,
+  });
+
+  return {
+    ok: true,
+    user: {
+      id: target.id,
+      username: target.username,
+      role: target.role,
+      isRoot: true,
+    },
+    demotedCount: affectedUserIds.filter((id) => id !== target.id).length,
+  };
+}
+
 function hashToken(rawToken) {
   return crypto.createHash('sha256').update(rawToken).digest('hex');
 }
@@ -472,7 +519,7 @@ export function revokeSessionById({ sessionId, actor, ip = null }) {
       reason: 'cannot_revoke_root_session',
       ip,
     });
-    return { ok: false, status: 403, error: `The root account (${ROOT_USERNAME}) cannot be signed out by another account.` };
+    return { ok: false, status: 403, error: 'The root Admin account cannot be signed out by another account.' };
   }
   if (target.role === 'Admin' && target.userId !== actor.userId && !actor.isRoot) {
     recordAudit({
@@ -484,7 +531,7 @@ export function revokeSessionById({ sessionId, actor, ip = null }) {
       reason: 'only_root_can_revoke_other_admin_session',
       ip,
     });
-    return { ok: false, status: 403, error: `Only the root account (${ROOT_USERNAME}) can sign out another Admin session.` };
+    return { ok: false, status: 403, error: 'Only the root Admin account can sign out another Admin session.' };
   }
   sessions.delete(targetHash);
   recordAudit({

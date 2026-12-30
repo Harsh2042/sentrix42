@@ -160,15 +160,14 @@ function readDemoAccountsConfig() {
   const teammates = envTeammates
     .split(',')
     .map((s) => s.trim())
-    .filter((s) => /^[A-Za-z0-9._@-]{3,32}$/.test(s) && s.toLowerCase() !== 'harsh');
+    .filter((s) => /^[A-Za-z0-9._@-]{3,32}$/.test(s));
   if (!envPw) return { passwordMode: false, password: '', accounts: [] };
   const accounts = [
-    { id: 'demo-root-harsh', username: 'harsh', role: 'Admin', isRoot: true },
     ...teammates.map((name, idx) => ({
-      id: `demo-mate-${idx + 1}`,
+      id: idx === 0 ? 'demo-root' : `demo-mate-${idx}`,
       username: name,
       role: 'Admin',
-      isRoot: false,
+      isRoot: idx === 0,
     })),
   ];
   return { passwordMode: true, password: envPw, accounts };
@@ -210,7 +209,7 @@ function buildSeededDemoMissions(nowMs) {
         missionId: 'mis-demo-1002',
         title: 'Demo Corridor Check',
         status: 'ended',
-        operatorUsername: 'harsh',
+        operatorUsername: 'demo_admin',
         operatorRole: 'Admin',
         startedAtUtc: new Date(m1Start).toISOString(),
         startedAtMs: m1Start,
@@ -224,10 +223,10 @@ function buildSeededDemoMissions(nowMs) {
         counts: { moveStarts: 4, estops: 0, alerts: 1, detections: 1, readings: 6 },
       },
       events: [
-        { id: 1, timestampUtc: new Date(m1Start).toISOString(), epochMs: m1Start, eventType: 'started', actor: 'harsh', summary: 'Mission started (Simulated demo).', simulated: true },
-        { id: 2, timestampUtc: new Date(m1Start + 30000).toISOString(), epochMs: m1Start + 30000, eventType: 'move_start', actor: 'harsh', summary: 'Manual forward drive at 40% (Simulated).', simulated: true },
+        { id: 1, timestampUtc: new Date(m1Start).toISOString(), epochMs: m1Start, eventType: 'started', actor: 'demo_admin', summary: 'Mission started (Simulated demo).', simulated: true },
+        { id: 2, timestampUtc: new Date(m1Start + 30000).toISOString(), epochMs: m1Start + 30000, eventType: 'move_start', actor: 'demo_admin', summary: 'Manual forward drive at 40% (Simulated).', simulated: true },
         { id: 3, timestampUtc: new Date(m1Start + 90000).toISOString(), epochMs: m1Start + 90000, eventType: 'detection', actor: 'ai', summary: 'person detected (86%, Simulated).', simulated: true },
-        { id: 4, timestampUtc: new Date(m1End).toISOString(), epochMs: m1End, eventType: 'ended', actor: 'harsh', summary: 'Mission ended and rover stopped in Standby (Simulated).', simulated: true },
+        { id: 4, timestampUtc: new Date(m1End).toISOString(), epochMs: m1End, eventType: 'ended', actor: 'demo_admin', summary: 'Mission ended and rover stopped in Standby (Simulated).', simulated: true },
       ],
       readings: mkReadings(m1Start, 6, 12.64),
     },
@@ -236,7 +235,7 @@ function buildSeededDemoMissions(nowMs) {
         missionId: 'mis-demo-1001',
         title: 'Demo Battery Warmup',
         status: 'interrupted',
-        operatorUsername: 'harsh',
+        operatorUsername: 'demo_admin',
         operatorRole: 'Admin',
         startedAtUtc: new Date(m2Start).toISOString(),
         startedAtMs: m2Start,
@@ -250,7 +249,7 @@ function buildSeededDemoMissions(nowMs) {
         counts: { moveStarts: 2, estops: 0, alerts: 0, detections: 0, readings: 5 },
       },
       events: [
-        { id: 1, timestampUtc: new Date(m2Start).toISOString(), epochMs: m2Start, eventType: 'started', actor: 'harsh', summary: 'Mission started (Simulated demo).', simulated: true },
+        { id: 1, timestampUtc: new Date(m2Start).toISOString(), epochMs: m2Start, eventType: 'started', actor: 'demo_admin', summary: 'Mission started (Simulated demo).', simulated: true },
         { id: 2, timestampUtc: new Date(m2End).toISOString(), epochMs: m2End, eventType: 'interrupted', actor: 'system', summary: 'Marked interrupted after demo restart (Simulated).', simulated: true },
       ],
       readings: mkReadings(m2Start, 5, 12.48),
@@ -271,8 +270,8 @@ function buildSeededDemoDevices(nowMs) {
 
 function buildSeededDemoFirmware(nowMs) {
   return [
-    { entryId: 'fw-demo-1', deviceId: 'dev-esp32', deviceName: 'Main Controller (ESP32)', version: '0.1.0-sim', updatedDateUtc: new Date(nowMs - 86400000 * 3).toISOString().slice(0, 10), notes: 'Initial simulated baseline build.', recordedBy: 'harsh' },
-    { entryId: 'fw-demo-2', deviceId: 'dev-camera', deviceName: 'Surveillance Camera', version: 'demo-canvas', updatedDateUtc: new Date(nowMs - 86400000).toISOString().slice(0, 10), notes: 'Browser simulated MJPEG canvas preview.', recordedBy: 'harsh' },
+    { entryId: 'fw-demo-1', deviceId: 'dev-esp32', deviceName: 'Main Controller (ESP32)', version: '0.1.0-sim', updatedDateUtc: new Date(nowMs - 86400000 * 3).toISOString().slice(0, 10), notes: 'Initial simulated baseline build.', recordedBy: 'demo_admin' },
+    { entryId: 'fw-demo-2', deviceId: 'dev-camera', deviceName: 'Surveillance Camera', version: 'demo-canvas', updatedDateUtc: new Date(nowMs - 86400000).toISOString().slice(0, 10), notes: 'Browser simulated MJPEG canvas preview.', recordedBy: 'demo_admin' },
   ];
 }
 
@@ -1199,7 +1198,7 @@ export function installDemoRuntime() {
       }
       if (urole === 'Admin' && !isRoot) {
         pushAudit('rejected_action', `create_user:${uname}:Admin`, 'only_root_can_create_admin');
-        return jsonRes({ error: 'Only the root account (harsh) can create an Admin account.' }, 403);
+        return jsonRes({ error: 'Only the root Admin account can create an Admin account.' }, 403);
       }
       if (upw.length < 8) {
         return jsonRes({ error: 'Password must be at least 8 characters.' }, 400);
@@ -1229,11 +1228,11 @@ export function installDemoRuntime() {
       if (!target) return jsonRes({ error: 'Account not found.' }, 404);
       if (target.isRoot && target.id !== currentUser.id) {
         pushAudit('rejected_action', `reset_password:${target.username}`, 'cannot_modify_root_account');
-        return jsonRes({ error: 'The root account (harsh) cannot be modified, disabled, demoted, deleted, or reset by another account.' }, 403);
+        return jsonRes({ error: 'The root Admin account cannot be modified, disabled, demoted, deleted, or reset by another account.' }, 403);
       }
       if (target.role === 'Admin' && target.id !== currentUser.id && !isRoot) {
         pushAudit('rejected_action', `reset_password:${target.username}`, 'only_root_can_manage_other_admins');
-        return jsonRes({ error: 'Only the root account (harsh) can manage another Admin account.' }, 403);
+        return jsonRes({ error: 'Only the root Admin account can manage another Admin account.' }, 403);
       }
       const b = readBody();
       const next = typeof b.newPassword === 'string' ? b.newPassword : '';
@@ -1250,18 +1249,18 @@ export function installDemoRuntime() {
       if (!target) return jsonRes({ error: 'Account not found.' }, 404);
       if (target.isRoot && target.id !== currentUser.id) {
         pushAudit('rejected_action', `update_user:${target.username}`, 'cannot_modify_root_account');
-        return jsonRes({ error: 'The root account (harsh) cannot be modified, disabled, demoted, deleted, or reset by another account.' }, 403);
+        return jsonRes({ error: 'The root Admin account cannot be modified, disabled, demoted, deleted, or reset by another account.' }, 403);
       }
       if (target.role === 'Admin' && target.id !== currentUser.id && !isRoot) {
         pushAudit('rejected_action', `update_user:${target.username}`, 'only_root_can_manage_other_admins');
-        return jsonRes({ error: 'Only the root account (harsh) can manage another Admin account.' }, 403);
+        return jsonRes({ error: 'Only the root Admin account can manage another Admin account.' }, 403);
       }
       const b = readBody();
       if (b.role !== undefined) {
         if (!['Admin', 'Operator', 'Viewer'].includes(b.role)) return jsonRes({ error: 'Invalid role.' }, 400);
         if (b.role === 'Admin' && target.role !== 'Admin' && !isRoot) {
           pushAudit('rejected_action', `promote_user:${target.username}:Admin`, 'only_root_can_promote_admin');
-          return jsonRes({ error: 'Only the root account (harsh) can change an account into Admin.' }, 403);
+          return jsonRes({ error: 'Only the root Admin account can change an account into Admin.' }, 403);
         }
         if (target.isRoot && b.role !== 'Admin') return jsonRes({ error: 'The root account cannot be demoted.' }, 400);
         if (target.id === currentUser.id && b.role !== 'Admin') return jsonRes({ error: 'You cannot demote your own active Admin account.' }, 400);
@@ -1282,11 +1281,11 @@ export function installDemoRuntime() {
       const target = state.users[idx];
       if (target.isRoot && target.id !== currentUser.id) {
         pushAudit('rejected_action', `delete_user:${target.username}`, 'cannot_modify_root_account');
-        return jsonRes({ error: 'The root account (harsh) cannot be deleted.' }, 403);
+        return jsonRes({ error: 'The root Admin account cannot be deleted.' }, 403);
       }
       if (target.role === 'Admin' && target.id !== currentUser.id && !isRoot) {
         pushAudit('rejected_action', `delete_user:${target.username}`, 'only_root_can_manage_other_admins');
-        return jsonRes({ error: 'Only the root account (harsh) can delete another Admin account.' }, 403);
+        return jsonRes({ error: 'Only the root Admin account can delete another Admin account.' }, 403);
       }
       if (target.id === currentUser.id) return jsonRes({ error: 'You cannot delete your own active account.' }, 400);
       state.users.splice(idx, 1);
@@ -1316,11 +1315,11 @@ export function installDemoRuntime() {
       const target = state.sessions[idx];
       if (target.isRoot && !target.isCurrent) {
         pushAudit('rejected_action', `revoke_session:${target.username}`, 'cannot_revoke_root_session');
-        return jsonRes({ error: 'The root account (harsh) cannot be signed out by another account.' }, 403);
+        return jsonRes({ error: 'The root Admin account cannot be signed out by another account.' }, 403);
       }
       if (target.role === 'Admin' && !target.isCurrent && !isRoot) {
         pushAudit('rejected_action', `revoke_session:${target.username}`, 'only_root_can_revoke_other_admin_session');
-        return jsonRes({ error: 'Only the root account (harsh) can sign out another Admin session.' }, 403);
+        return jsonRes({ error: 'Only the root Admin account can sign out another Admin session.' }, 403);
       }
       state.sessions.splice(idx, 1);
       pushAudit('session_revoked', `revoke_session:${target.username}`, 'admin_sign_out');

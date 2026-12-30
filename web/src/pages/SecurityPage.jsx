@@ -872,7 +872,7 @@ export function SecurityPage({ page, headingRef, onOpenChangePassword }) {
               <p className="text-[12px] text-ink-muted">
                 {isRoot
                   ? 'As root, you can create Admin, Operator, or Viewer accounts.'
-                  : 'Teammate Admins can create Operator or Viewer accounts. Only root (harsh) can create or modify Admins.'}
+                  : 'Teammate Admins can create Operator or Viewer accounts. Only the root Admin account can create or modify Admins.'}
               </p>
 
               {createErr && <ErrorBox compact title="Create failed" description={createErr} />}
@@ -984,7 +984,7 @@ export function SecurityPage({ page, headingRef, onOpenChangePassword }) {
         {sessionsState === 'ready' && sessions.length > 0 && (
           <div className="sx-card p-5 space-y-3">
             <p className="text-[12px] text-ink-muted">
-              Only root (harsh) can sign out another Admin session. Signing out a controlling session releases control and stops the rover.
+              Only the root Admin account can sign out another Admin session. Signing out a controlling session releases control and stops the rover.
             </p>
             <div className="space-y-2.5 md:hidden" aria-label="Active session cards">
               {sessions.map((s) => {

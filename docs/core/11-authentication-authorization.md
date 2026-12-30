@@ -19,7 +19,7 @@
 - Default max session age: `8 hours` (`SESSION_MAX_AGE_MS = 28800000`).
 - Polling endpoints (`/api/control/status`, `/api/alerts`, `/api/sessions`, background `system.ping`) pass `touch: false` so background polling does not keep an idle session alive forever.
 - **Active drive-hold protection:** Idle sign-out and session sweeps **never** sign out a session while an accepted `control.move` hold is active. Once movement stops, normal idle expiry signs the user out, releases control ownership, and sends `control.stop` to the rover.
-- **Active session management (`Admin`):** `GET /api/sessions` lists active sessions (user, browser, last activity, control status). `DELETE /api/sessions/:sessionId` signs one out immediately, releases control, and stops the rover. Only root (`harsh`) can sign out another `Admin` session (`403` for teammate Admins).
+- **Active session management (`Admin`):** `GET /api/sessions` lists active sessions (user, browser, last activity, control status). `DELETE /api/sessions/:sessionId` signs one out immediately, releases control, and stops the rover. Only the root Admin account (`isRoot: true` in local `users.json`, set solely via `npm run set-root` on the host laptop — never via HTTP/API or fixed username) can sign out another `Admin` session (`403` for teammate Admins).
 - Changing password revokes other active sessions and releases control if owned.
 - Restarting `server/` clears all in-memory sessions (users must log in again).
 
