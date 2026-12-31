@@ -16,6 +16,7 @@ import {
   ErrorBox,
   LoadingBox,
 } from '../components/StateBox';
+import { GpsSourcesSection } from '../components/GpsSourcesSection';
 
 const TYPE_LABELS = {
   esp32: 'ESP32',
@@ -748,6 +749,7 @@ export function DeviceManagementPage({ page, headingRef }) {
         onClose={handleCloseEdit}
         onSave={handleSaveEdit}
       />
+      {isAdmin && <GpsSourcesSection />}
       <ConfirmDeleteModal
         target={deleteTarget}
         busy={busy}

@@ -18,7 +18,10 @@ let loadPromise = null;
 let authFailed = false;
 const authFailureListeners = new Set();
 
-function readApiKey() {
+function readApiKey(overrideKey = '') {
+  if (typeof overrideKey === 'string' && overrideKey.trim()) {
+    return overrideKey.trim();
+  }
   const raw = typeof import.meta !== 'undefined' ? import.meta.env?.VITE_GOOGLE_MAPS_API_KEY : '';
   return typeof raw === 'string' ? raw.trim() : '';
 }
@@ -29,9 +32,9 @@ function readMapId() {
   return trimmed || DEFAULT_MAP_ID;
 }
 
-export function getGoogleMapsConfig() {
+export function getGoogleMapsConfig(overrideKey = '') {
   return {
-    hasKey: Boolean(readApiKey()),
+    hasKey: Boolean(readApiKey(overrideKey)),
     mapId: readMapId(),
   };
 }
@@ -139,13 +142,13 @@ export function resetGoogleMapsLoader() {
   }
 }
 
-export async function loadGoogleMapsLibraries() {
-  const apiKey = readApiKey();
+export async function loadGoogleMapsLibraries(overrideKey = '') {
+  const apiKey = readApiKey(overrideKey);
   if (!apiKey) {
     return {
       ok: false,
       reason: 'missing_key',
-      message: 'Google Maps API key (VITE_GOOGLE_MAPS_API_KEY) is not set in web/.env. Showing plain coordinate grid.',
+      message: 'Google Maps API key is not configured (set it in Device Management → GPS or web/.env). Showing plain coordinate grid.',
     };
   }
   if (authFailed) {

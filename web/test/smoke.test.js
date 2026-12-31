@@ -657,3 +657,26 @@ test('Simulated labels come solely from server ROVER_SIMULATED (no VITE_SIMULATE
     assert.doesNotMatch(src, /\bIS_SIMULATED\b|\bVITE_SIMULATED\b/, `${name} still references static IS_SIMULATED/VITE_SIMULATED`);
   }
 });
+
+test('Device Management GPS section is Admin-only, masked, explains browser-visible Maps key, and Map page uses enabled source', () => {
+  const dp = fs.readFileSync(new URL('../src/pages/DeviceManagementPage.jsx', import.meta.url), 'utf8');
+  const gs = fs.readFileSync(new URL('../src/components/GpsSourcesSection.jsx', import.meta.url), 'utf8');
+  const mp = fs.readFileSync(new URL('../src/pages/MapNavigationPage.jsx', import.meta.url), 'utf8');
+  const demo = fs.readFileSync(new URL('../src/lib/demoRuntime.js', import.meta.url), 'utf8');
+
+  assert.match(dp, /isAdmin && <GpsSourcesSection \/>/);
+  assert.match(gs, /\/api\/gps\/sources/);
+  assert.match(gs, /\/api\/gps\/google-maps-key/);
+  assert.match(gs, /Test connection/);
+  assert.match(gs, /type="password"/);
+  assert.match(gs, /HTTP referrers/);
+  assert.match(gs, /Maps JavaScript API/);
+  assert.match(gs, /never moves the rover/i);
+  assert.doesNotMatch(gs, /#[0-9a-fA-F]{3,8}\b/);
+  assert.doesNotMatch(gs, /AIza[0-9A-Za-z_-]{20,}/);
+
+  assert.match(mp, /\/api\/map\/gps/);
+  assert.match(mp, /\/api\/map\/config/);
+  assert.match(demo, /\/api\/gps\/sources/);
+  assert.match(demo, /\/api\/map\/gps/);
+});

@@ -64,6 +64,7 @@ import { createMissionService } from './missions.js';
 import { createAnalyticsService } from './analytics.js';
 import { createDeviceService } from './devices.js';
 import { createMapService } from './mapService.js';
+import { createGpsSourceService } from './gpsSources.js';
 import { acknowledgeAlert, listAlerts, recordIncomingAlert, resolveAlert } from './alerts.js';
 import { addLog, closeLogsDb, exportLogsCsv, initLogsDb, pruneOldLogs, queryLogs } from './logsDb.js';
 
@@ -217,6 +218,18 @@ const deviceService = createDeviceService({
   getCameraStatusSnapshot: () => lastCameraStatusSnapshot,
 });
 const mapService = createMapService();
+const gpsSourceService = createGpsSourceService({
+  getLatestSensors: () => {
+    if (!latestTelemetry.has('telemetry.sensors')) return null;
+    return {
+      payload: latestTelemetry.get('telemetry.sensors'),
+      receivedAt: latestTelemetryAt.get('telemetry.sensors') ?? null,
+    };
+  },
+  onExternalGpsSample: ({ gps, simulated, updated_at_ms }) => {
+    mapService.recordGpsSample({ gps, updated_at_ms }, Date.now(), simulated);
+  },
+});
 
 function buildEmergencyAlertPayload(em, event = 'raised') {
   const now = Date.now();
@@ -943,7 +956,9 @@ function handleRoverMessage(rawData) {
       }
       if (rc !== null) lastTelemetrySnapshots.restartCount = rc;
     } else if (msg.type === 'telemetry.sensors') {
-      mapService.recordGpsSample(msg.payload);
+      if (gpsSourceService.getActiveSourceType() === 'esp32') {
+        mapService.recordGpsSample(msg.payload);
+      }
       const st = msg.payload?.status || 'unknown';
       if (st !== lastTelemetrySnapshots.sensorStatus) {
         addLog({
@@ -2473,6 +2488,138 @@ const httpServer = http.createServer(async (req, res) => {
     return;
   }
 
+  // GPS Source Management (Admin ONLY; Operator and Viewer receive 403 and never see tokens/URLs).
+  if (req.method === 'GET' && url.pathname === '/api/gps/sources') {
+    const auth = requireHttpSession(req, res, action, ['Admin'], { touch: false });
+    if (!auth) return;
+    sendJson(res, 200, gpsSourceService.listForAdmin());
+    return;
+  }
+
+  if (req.method === 'POST' && url.pathname === '/api/gps/sources') {
+    const auth = requireHttpSession(req, res, action, ['Admin']);
+    if (!auth) return;
+    let body;
+    try {
+      body = await readJsonBody(req);
+    } catch (err) {
+      sendJson(res, 400, { error: err.message });
+      return;
+    }
+    const result = gpsSourceService.addSource({
+      body,
+      username: auth.session.username,
+      role: auth.session.role,
+      ip,
+    });
+    sendJson(res, result.status, result.ok ? result : { error: result.error });
+    return;
+  }
+
+  if (req.method === 'POST' && url.pathname === '/api/gps/google-maps-key') {
+    const auth = requireHttpSession(req, res, action, ['Admin']);
+    if (!auth) return;
+    let body;
+    try {
+      body = await readJsonBody(req);
+    } catch (err) {
+      sendJson(res, 400, { error: err.message });
+      return;
+    }
+    const result = gpsSourceService.saveGoogleMapsApiKey({
+      key: body.googleMapsApiKey,
+      username: auth.session.username,
+      role: auth.session.role,
+      ip,
+    });
+    sendJson(res, result.status, result.ok ? result : { error: result.error });
+    return;
+  }
+
+  const gpsEnableMatch = url.pathname.match(/^\/api\/gps\/sources\/([^/]+)\/enable$/);
+  if (req.method === 'POST' && gpsEnableMatch) {
+    const auth = requireHttpSession(req, res, action, ['Admin']);
+    if (!auth) return;
+    const id = decodeURIComponent(gpsEnableMatch[1]);
+    const result = gpsSourceService.enableSource({
+      id,
+      username: auth.session.username,
+      role: auth.session.role,
+      ip,
+    });
+    sendJson(res, result.status, result.ok ? result : { error: result.error });
+    return;
+  }
+
+  const gpsTestMatch = url.pathname.match(/^\/api\/gps\/sources\/([^/]+)\/test$/);
+  if (req.method === 'POST' && gpsTestMatch) {
+    const auth = requireHttpSession(req, res, action, ['Admin']);
+    if (!auth) return;
+    let body = {};
+    try {
+      body = await readJsonBody(req);
+    } catch (err) {
+      sendJson(res, 400, { error: err.message });
+      return;
+    }
+    const id = decodeURIComponent(gpsTestMatch[1]);
+    const result = await gpsSourceService.testSource({ id: id === 'draft' ? null : id, body });
+    sendJson(res, result.status, result.ok !== undefined && result.result ? result.result : { error: result.error });
+    return;
+  }
+
+  const gpsIdMatch = url.pathname.match(/^\/api\/gps\/sources\/([^/]+)$/);
+  if (req.method === 'PUT' && gpsIdMatch) {
+    const auth = requireHttpSession(req, res, action, ['Admin']);
+    if (!auth) return;
+    let body;
+    try {
+      body = await readJsonBody(req);
+    } catch (err) {
+      sendJson(res, 400, { error: err.message });
+      return;
+    }
+    const id = decodeURIComponent(gpsIdMatch[1]);
+    const result = gpsSourceService.updateSource({
+      id,
+      body,
+      username: auth.session.username,
+      role: auth.session.role,
+      ip,
+    });
+    sendJson(res, result.status, result.ok ? result : { error: result.error });
+    return;
+  }
+
+  if (req.method === 'DELETE' && gpsIdMatch) {
+    const auth = requireHttpSession(req, res, action, ['Admin']);
+    if (!auth) return;
+    const id = decodeURIComponent(gpsIdMatch[1]);
+    const result = gpsSourceService.deleteSource({
+      id,
+      username: auth.session.username,
+      role: auth.session.role,
+      ip,
+    });
+    sendJson(res, result.status, result.ok ? result : { error: result.error });
+    return;
+  }
+
+  // Authenticated Map read endpoints (zero External API URLs or tokens leaked).
+  if (req.method === 'GET' && url.pathname === '/api/map/gps') {
+    const auth = requireHttpSession(req, res, action, null, { touch: false });
+    if (!auth) return;
+    sendJson(res, 200, gpsSourceService.getActiveMapGps());
+    return;
+  }
+
+  if (req.method === 'GET' && url.pathname === '/api/map/config') {
+    const auth = requireHttpSession(req, res, action, null, { touch: false });
+    if (!auth) return;
+    sendJson(res, 200, gpsSourceService.getPublicMapConfig());
+    return;
+  }
+
   // Map & Navigation reference markers/waypoints + GPS history (isolated from rover control).
   // All signed-in roles may read; only Operator and Admin may add/delete markers & waypoints.
   if (req.method === 'GET' && url.pathname === '/api/map/markers') {
@@ -3304,6 +3451,7 @@ function shutdown() {
   });
   missionService?.shutdown();
   analyticsService?.stopSampler();
+  gpsSourceService.stop();
   closeLogsDb();
   cameraProxy.shutdown();
   clearInterval(sessionSweepTimer);
@@ -3361,6 +3509,7 @@ httpServer.listen(config.port, config.host, () => {
   const interrupted = missionService.init();
   deviceService.init();
   analyticsService.startSampler();
+  gpsSourceService.start();
   if (interrupted > 0) {
     console.warn(`[server] Marked ${interrupted} open mission(s) as interrupted after server restart.`);
   }

@@ -34,6 +34,7 @@ import {
   haversineMeters,
   hdopQualityLabel,
   isValidCoordinate,
+  shouldAppendGpsPoint,
 } from '../lib/geo';
 import {
   getGoogleMapsConfig,
@@ -100,17 +101,19 @@ export function MapNavigationPage({ page, headingRef }) {
   const isAdmin = user?.role === 'Admin';
   const canEditMarkers = user?.role === 'Admin' || user?.role === 'Operator';
 
-  // Map engine state: Google Maps when key + internet work, plain coordinate grid fallback otherwise.
-  const mapsCfg = getGoogleMapsConfig();
+  // Map engine state: reads Admin-configured Google Maps key from /api/map/config (falls back to web/.env).
+  const [serverMapsKey, setServerMapsKey] = useState(null);
+  const [mapConfigLoaded, setMapConfigLoaded] = useState(false);
   const [preferPlainGrid, setPreferPlainGrid] = useState(false);
-  const [mapsStatus, setMapsStatus] = useState(mapsCfg.hasKey ? 'loading' : 'fallback');
+  const [mapsStatus, setMapsStatus] = useState('loading');
   const [mapsBundle, setMapsBundle] = useState(null);
-  const [mapsFallbackReason, setMapsFallbackReason] = useState(
-    mapsCfg.hasKey
-      ? null
-      : 'Google Maps API key (VITE_GOOGLE_MAPS_API_KEY) is not set in web/.env. Showing plain coordinate grid.'
-  );
+  const [mapsFallbackReason, setMapsFallbackReason] = useState(null);
   const [mapsRetryToken, setMapsRetryToken] = useState(0);
+  const mapsCfg = getGoogleMapsConfig(serverMapsKey || '');
+
+  // Active enabled GPS source from Device Management (/api/map/gps).
+  const [activeGpsCfg, setActiveGpsCfg] = useState(null);
+  const [externalTrail, setExternalTrail] = useState([]);
 
   // Reference destination (local UI only — never sent to rover).
   const [destination, setDestination] = useState(null);
@@ -145,17 +148,74 @@ export function MapNavigationPage({ page, headingRef }) {
   const [simError, setSimError] = useState(null);
   const [simGpsStatus, setSimGpsStatus] = useState(null);
 
+  // Fetch browser-side Google Maps config (Admin-saved key in Device Management overrides web/.env).
+  useEffect(() => {
+    let active = true;
+    fetch('/api/map/config', { credentials: 'same-origin', cache: 'no-store' })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (!active) return;
+        setServerMapsKey(d?.googleMapsApiKey || null);
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (active) setMapConfigLoaded(true);
+      });
+    return () => {
+      active = false;
+    };
+  }, [mapsRetryToken]);
+
+  // Poll active enabled GPS source from Device Management (no URL/token returned).
+  const fetchActiveGps = useCallback(async () => {
+    try {
+      const res = await fetch('/api/map/gps', { credentials: 'same-origin', cache: 'no-store' });
+      if (!res.ok) return;
+      const d = await res.json();
+      setActiveGpsCfg(d);
+      if (d?.sourceType === 'external_api' && d?.gps && hasValidGpsFix(d.gps)) {
+        const ts = d.lastUpdatedAt || Date.now();
+        setExternalTrail((prev) => {
+          const last = prev[prev.length - 1] || null;
+          if (!shouldAppendGpsPoint(last, d.gps.lat_deg, d.gps.lon_deg, ts)) return prev;
+          return [
+            ...prev,
+            {
+              t: ts,
+              lat: d.gps.lat_deg,
+              lon: d.gps.lon_deg,
+              alt: d.gps.alt_m ?? null,
+              heading: d.gps.heading_deg ?? null,
+              speed: d.gps.speed_mps ?? null,
+              fixType: d.gps.fix_type,
+              hdop: d.gps.hdop ?? null,
+              satellites: d.gps.satellites ?? null,
+            },
+          ].slice(-40);
+        });
+      }
+    } catch {
+      // keep previous state on transient fetch error
+    }
+  }, []);
+
+  useEffect(() => {
+    fetchActiveGps();
+    const timer = setInterval(fetchActiveGps, 2000);
+    return () => clearInterval(timer);
+  }, [fetchActiveGps]);
+
   // Load Google Maps dynamically only when configured and online.
   useEffect(() => {
     let active = true;
-    if (preferPlainGrid) {
+    if (preferPlainGrid || !mapConfigLoaded) {
       return () => {
         active = false;
       };
     }
 
     setMapsStatus('loading');
-    loadGoogleMapsLibraries().then((res) => {
+    loadGoogleMapsLibraries(serverMapsKey || '').then((res) => {
       if (!active) return;
       if (res.ok) {
         setMapsBundle(res);
@@ -171,7 +231,7 @@ export function MapNavigationPage({ page, headingRef }) {
     return () => {
       active = false;
     };
-  }, [preferPlainGrid, mapsRetryToken]);
+  }, [preferPlainGrid, mapConfigLoaded, serverMapsKey, mapsRetryToken]);
 
   // Switch cleanly to plain grid if the browser loses internet or key fails auth while viewing the map.
   useEffect(() => {
@@ -284,19 +344,36 @@ export function MapNavigationPage({ page, headingRef }) {
       .catch(() => {});
   }, [isAdmin, conn.isSimulated]);
 
-  // Derive honest GPS state from shared WebSocket telemetry.
+  // Derive honest GPS state from the enabled GPS source (Rover ESP32 WS or server-polled External API).
+  const usingExternalGps = activeGpsCfg?.enabled && activeGpsCfg?.sourceType === 'external_api';
+  const noGpsSourceEnabled = activeGpsCfg !== null && activeGpsCfg.enabled === false;
   const sensorMeta = conn.getStreamMeta('sensors');
   const gpsMeta = conn.getSensorMeta('gps');
   const disconnected =
-    conn.connectionState !== 'connected' || conn.roverLinkState !== 'connected';
+    !usingExternalGps &&
+    (conn.connectionState !== 'connected' || conn.roverLinkState !== 'connected');
 
-  const gps = sensorMeta.entry?.data?.gps || null;
-  const imuYaw = sensorMeta.entry?.data?.imu?.yaw_deg ?? null;
+  const gps = noGpsSourceEnabled
+    ? null
+    : usingExternalGps
+      ? activeGpsCfg.gps || null
+      : sensorMeta.entry?.data?.gps || null;
+  const imuYaw = usingExternalGps ? null : (sensorMeta.entry?.data?.imu?.yaw_deg ?? null);
   const gpsHasCoords = hasValidGpsFix(gps);
-  const trail = conn.history.gpsTrail || [];
+  const trail = usingExternalGps ? externalTrail : (conn.history.gpsTrail || []);
+  const effectiveIsSimulated = usingExternalGps
+    ? Boolean(activeGpsCfg.simulated)
+    : conn.isSimulated;
 
   let gpsState = 'unavailable';
-  if (disconnected) gpsState = 'disconnected';
+  if (noGpsSourceEnabled) gpsState = 'unavailable';
+  else if (usingExternalGps) {
+    if (activeGpsCfg.state === 'error' || activeGpsCfg.state === 'offline') gpsState = 'disconnected';
+    else if (!gps) gpsState = 'unavailable';
+    else if (activeGpsCfg.stale) gpsState = 'stale';
+    else if (!gpsHasCoords) gpsState = 'no_fix';
+    else gpsState = activeGpsCfg.simulated ? 'simulated' : 'live';
+  } else if (disconnected) gpsState = 'disconnected';
   else if (!gps) gpsState = 'unavailable';
   else if (!gpsMeta.entry) gpsState = 'unavailable';
   else if (gpsMeta.freshnessUnknown) gpsState = 'unknown';
@@ -334,9 +411,13 @@ export function MapNavigationPage({ page, headingRef }) {
         ? 'IMU compass'
         : null;
 
-  const lastUpdatedText = gpsMeta.displayTimestamp
-    ? `${formatLocalTime(gpsMeta.displayTimestamp)} (${formatAge(gpsMeta.ageMs)})${gpsMeta.clockIsUptime && gpsMeta.rawTimestamp != null ? ` · uptime ${(gpsMeta.rawTimestamp / 1000).toFixed(1)} s` : ''}`
-    : 'Unknown';
+  const lastUpdatedText = usingExternalGps
+    ? activeGpsCfg.lastUpdatedAt
+      ? `${formatLocalTime(activeGpsCfg.lastUpdatedAt)} (${formatAge(activeGpsCfg.ageMs)})`
+      : 'Unknown'
+    : gpsMeta.displayTimestamp
+      ? `${formatLocalTime(gpsMeta.displayTimestamp)} (${formatAge(gpsMeta.ageMs)})${gpsMeta.clockIsUptime && gpsMeta.rawTimestamp != null ? ` · uptime ${(gpsMeta.rawTimestamp / 1000).toFixed(1)} s` : ''}`
+      : 'Unknown';
 
   const destinationDistanceM =
     showRoverMarker && destination && isValidCoordinate(gps.lat_deg, gps.lon_deg)
@@ -493,7 +574,15 @@ export function MapNavigationPage({ page, headingRef }) {
               </span>
             </div>
             <p className="text-[15px] text-ink-muted">
-              Google Maps with plain coordinate grid fallback, heading, trail, history, and reference pins.
+              Source:{' '}
+              <strong className="text-ink">
+                {noGpsSourceEnabled
+                  ? 'None enabled'
+                  : activeGpsCfg?.sourceName
+                    ? `${activeGpsCfg.sourceName} (${activeGpsCfg.sourceType === 'external_api' ? 'External API' : 'Rover ESP32'})`
+                    : 'Rover ESP32'}
+              </strong>{' '}
+              · Google Maps with plain coordinate grid fallback.
             </p>
           </div>
         </div>
@@ -602,7 +691,7 @@ export function MapNavigationPage({ page, headingRef }) {
               <button
                 type="button"
                 disabled={trail.length === 0}
-                onClick={() => conn.clearGpsTrail()}
+                onClick={() => (usingExternalGps ? setExternalTrail([]) : conn.clearGpsTrail())}
                 className="sx-btn-secondary sx-btn-compact min-h-11 gap-1.5 px-3 text-[13px]"
               >
                 <Trash2 className="h-4 w-4" aria-hidden="true" />
@@ -635,7 +724,7 @@ export function MapNavigationPage({ page, headingRef }) {
               gps={gps}
               showRoverMarker={showRoverMarker}
               isStale={gpsState === 'stale'}
-              isSimulated={conn.isSimulated}
+              isSimulated={effectiveIsSimulated}
               headingDeg={effectiveHeading}
               trail={trail}
               historyPoints={historyData.points}
@@ -648,7 +737,7 @@ export function MapNavigationPage({ page, headingRef }) {
             />
           ) : (
             <PlainGridMap
-              isSimulated={conn.isSimulated}
+              isSimulated={effectiveIsSimulated}
               isStale={gpsState === 'stale'}
               gps={gps}
               showRoverMarker={showRoverMarker}

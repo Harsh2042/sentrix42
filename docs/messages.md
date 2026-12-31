@@ -869,6 +869,42 @@ Range/obstacle sensors, IMU, GPS/GNSS, and optional environment readings. Exact 
 
 `SENSOR_TIMEOUT`, `SENSOR_FAULT`, `STALE_READING`, `CALIBRATION_REQUIRED`, `GPS_NO_FIX`, `HARDWARE_UNAVAILABLE`, `INVALID_PAYLOAD`, `MESSAGE_TOO_LARGE`, `UNSUPPORTED_VERSION`, `OUT_OF_ORDER_SEQ`.
 
+#### 6.5.1 External GPS API JSON Format (Server-Polled Only)
+
+When an Admin enables an **External API** source in **Device Management → GPS Sources & Google Maps** (`server/src/gpsSources.js`), the **server** polls that URL directly (never the browser) with `Authorization: Bearer <apiToken>` if a token is saved. Only `http://` and `https://` URLs resolving to public IP addresses are allowed; loopback, private/link-local/metadata IPs, server self IPs, embedded URL credentials, and **all HTTP redirects (`3xx`)** are blocked. Responses are capped at `64 KiB` and strictly validated before use.
+
+```json
+{
+  "fix_type": "3d",
+  "lat_deg": 28.6139,
+  "lon_deg": 77.209,
+  "alt_m": 216.4,
+  "speed_mps": 0.42,
+  "heading_deg": 142.0,
+  "hdop": 1.1,
+  "satellites": 9,
+  "fix_age_ms": 240,
+  "updated_at_ms": 1798283552000,
+  "simulated": false
+}
+```
+
+| Field | Type | Required | Rules |
+| --- | --- | --- | --- |
+| `fix_type` | string | Yes | `"none"`, `"2d"`, `"3d"`, `"dgps"`, `"rtk_float"`, `"rtk_fixed"` |
+| `lat_deg` | number \| null | Yes (non-null when fix != `"none"`) | `-90` to `90`; MUST be `null` when `fix_type == "none"` (never `0`) |
+| `lon_deg` | number \| null | Yes (non-null when fix != `"none"`) | `-180` to `180`; MUST be `null` when `fix_type == "none"` (never `0`) |
+| `alt_m` | number \| null | No | `-500` to `20000` (`m`) |
+| `speed_mps` | number \| null | No | `0` to `200` (`m/s`) |
+| `heading_deg` | number \| null | No | `0` to `360` (`deg`) |
+| `hdop` | number \| null | No | `0` to `100` |
+| `satellites` | integer \| null | No | `0` to `100` |
+| `fix_age_ms` | integer \| null | No | `0` to `86400000` (`ms`) |
+| `updated_at_ms` | integer \| null | No | UTC Unix epoch `ms` (`>= 0`). Readings older than `max(3000, 3 × updateIntervalMs)` show **`Stale`**. |
+| `simulated` | boolean | No (default `false`) | Set `true` for test/mock feeds so the UI displays **`Simulated`**. |
+
+Forbidden secret keys (`password`, `token`, `secret`, `api_key`, `authorization`, etc.) anywhere in the JSON cause immediate rejection. External GPS data is reference-only and **never** sends movement commands to the rover.
+
 ---
 
 ### 6.6 `telemetry.camera`

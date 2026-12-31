@@ -9,7 +9,7 @@
     "setup-admin": "node src/setup-admin.js",
     "add-user": "node src/add-user.js",
     "set-root": "node src/set-root.js",
-    "test": "node --test test/safety.test.js test/camera.test.js test/ai.test.js test/missions.test.js test/analytics.test.js test/schema-contract.test.js test/devices.test.js test/map.test.js test/rbac-root.test.js test/settings.test.js test/security-sessions.test.js"
+    "test": "node --test test/safety.test.js test/camera.test.js test/ai.test.js test/missions.test.js test/analytics.test.js test/schema-contract.test.js test/devices.test.js test/map.test.js test/gps-sources.test.js test/rbac-root.test.js test/settings.test.js test/security-sessions.test.js"
   },
   "dependencies": {
     "ws": "^8.18.0"

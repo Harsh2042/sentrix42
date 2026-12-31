@@ -504,6 +504,27 @@ export function installDemoRuntime() {
     firmwareHistory: seededFirmware,
     analyticsSamples: seededAnalytics,
     mapMarkers: [],
+    gpsSources: [
+      {
+        id: 'gps-rover-esp32',
+        name: 'Rover ESP32 GPS',
+        type: 'esp32',
+        apiUrl: '',
+        hasApiToken: false,
+        apiTokenMasked: '',
+        updateIntervalMs: 1000,
+        enabled: true,
+        state: 'online',
+        simulated: true,
+        lastUpdatedAt: startedAt,
+        lat_deg: 28.6139,
+        lon_deg: 77.209,
+        fix_type: '3d',
+        error: null,
+      },
+    ],
+    googleMapsKeyMasked: '',
+    googleMapsKeyConfigured: false,
     gpsHistory: (() => {
       const todayIso = new Date(startedAt).toISOString().slice(0, 10);
       const yestIso = new Date(startedAt - 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
@@ -1952,6 +1973,86 @@ export function installDemoRuntime() {
     }
 
     // Simulated Device Management (in-browser only, zero server/rover calls)
+    if (p === '/api/map/config' && method === 'GET') {
+      return jsonRes({ hasGoogleMapsKey: false, googleMapsApiKey: null, keySource: 'env_or_none' });
+    }
+    if (p === '/api/map/gps' && method === 'GET') {
+      const enabled = state.gpsSources.find((s) => s.enabled) || null;
+      return jsonRes({
+        enabled: Boolean(enabled),
+        sourceId: enabled?.id || null,
+        sourceName: enabled?.name || null,
+        sourceType: enabled?.type || null,
+        state: enabled ? 'online' : 'unavailable',
+        simulated: true,
+        stale: false,
+        staleAfterMs: 3000,
+        lastUpdatedAt: cache.gpsAt,
+        ageMs: 0,
+        gps: cache.gps,
+        error: null,
+      });
+    }
+    if (p === '/api/gps/sources' && method === 'GET') {
+      if (!isAdmin) return jsonRes({ error: 'Admin role required.' }, 403);
+      return jsonRes({
+        sources: state.gpsSources,
+        googleMapsKeyConfigured: state.googleMapsKeyConfigured,
+        googleMapsKeyMasked: state.googleMapsKeyMasked,
+      });
+    }
+    if (p === '/api/gps/google-maps-key' && method === 'POST') {
+      if (!isAdmin) return jsonRes({ error: 'Admin role required.' }, 403);
+      const b = readBody();
+      const k = String(b.googleMapsApiKey || '').trim();
+      state.googleMapsKeyConfigured = Boolean(k);
+      state.googleMapsKeyMasked = k ? (k.length > 4 ? `••••${k.slice(-4)}` : '••••') : '';
+      return jsonRes({ ok: true, sources: state.gpsSources, googleMapsKeyConfigured: state.googleMapsKeyConfigured, googleMapsKeyMasked: state.googleMapsKeyMasked });
+    }
+    if (p === '/api/gps/sources' && method === 'POST') {
+      if (!isAdmin) return jsonRes({ error: 'Admin role required.' }, 403);
+      const b = readBody();
+      const id = `gps-demo-${Date.now().toString(16)}`;
+      if (b.enabled) for (const s of state.gpsSources) s.enabled = false;
+      state.gpsSources.push({
+        id,
+        name: String(b.name || 'GPS Source').slice(0, 60),
+        type: b.type === 'esp32' ? 'esp32' : 'external_api',
+        apiUrl: String(b.apiUrl || ''),
+        hasApiToken: Boolean(b.apiToken),
+        apiTokenMasked: b.apiToken ? '••••demo' : '',
+        updateIntervalMs: Number(b.updateIntervalMs || 2000),
+        enabled: Boolean(b.enabled),
+        state: 'unavailable',
+        simulated: true,
+        lastUpdatedAt: null,
+        lat_deg: null,
+        lon_deg: null,
+        fix_type: null,
+        error: null,
+      });
+      return jsonRes({ ok: true, id, sources: state.gpsSources, googleMapsKeyConfigured: state.googleMapsKeyConfigured, googleMapsKeyMasked: state.googleMapsKeyMasked }, 201);
+    }
+    const gpsEnM = p.match(/^\/api\/gps\/sources\/([^/]+)\/enable$/);
+    if (gpsEnM && method === 'POST') {
+      if (!isAdmin) return jsonRes({ error: 'Admin role required.' }, 403);
+      const id = decodeURIComponent(gpsEnM[1]);
+      for (const s of state.gpsSources) s.enabled = s.id === id;
+      return jsonRes({ ok: true, sources: state.gpsSources, googleMapsKeyConfigured: state.googleMapsKeyConfigured, googleMapsKeyMasked: state.googleMapsKeyMasked });
+    }
+    const gpsTestM = p.match(/^\/api\/gps\/sources\/([^/]+)\/test$/);
+    if (gpsTestM && method === 'POST') {
+      if (!isAdmin) return jsonRes({ error: 'Admin role required.' }, 403);
+      return jsonRes({ ok: true, state: 'online', simulated: true, message: 'Demo Mode: simulated GPS connection OK.' });
+    }
+    const gpsIdM = p.match(/^\/api\/gps\/sources\/([^/]+)$/);
+    if (gpsIdM && method === 'DELETE') {
+      if (!isAdmin) return jsonRes({ error: 'Admin role required.' }, 403);
+      const id = decodeURIComponent(gpsIdM[1]);
+      state.gpsSources = state.gpsSources.filter((s) => s.id !== id);
+      return jsonRes({ ok: true, sources: state.gpsSources, googleMapsKeyConfigured: state.googleMapsKeyConfigured, googleMapsKeyMasked: state.googleMapsKeyMasked });
+    }
+
     if (p === '/api/map/markers' && method === 'GET') {
       return jsonRes({ isSimulated: true, markers: state.mapMarkers });
     }

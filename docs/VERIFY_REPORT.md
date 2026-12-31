@@ -421,14 +421,26 @@
 
 ---
 
+## GPS Sources in Device Management
+
+| Check | Result | Proof |
+| --- | --- | --- |
+| SSRF protection (`http`/`https` only, blocks loopback/private/link-local/metadata/decimal/hex/IPv4-mapped IPv6/self IPs, DNS-rebinding block, `3xx` redirect block, `64 KiB` cap) + strict External GPS JSON validation | PASS | `server/test/gps-sources.test.js` (`21/21` server tests PASS): blocks `127.0.0.1`, `localhost`, `::1`, `169.254.169.254`, `10.x`, `192.168.x`, `::ffff:127.0.0.1`, decimal/hex IPs, `302` redirect, forbidden secret keys, `fix_type: 'none'` with `0, 0`. |
+| Admin-only CRUD (`/api/gps/sources*`, `/api/gps/google-maps-key`), masked token (`••••xxxx`) & masked Maps key, zero leaks in `audit.jsonl` or `/api/map/gps`, single enabled source rule, `Operator`/`Viewer` `403`, zero rover motion | PASS | `server/test/gps-sources.test.js` + `web/test/smoke.test.js` (`27/27 PASS`): `401` unauth, `403` Op/Viewer, blank token preserves saved token, rover stays in `standby` `(0, 0)`. |
+| Device Management UI shows GPS section strictly to Admin (hidden for Operator & Viewer), `"Test connection"` works, masked token displayed, Google Maps key restriction guide shown, Map page reads enabled source automatically | PASS | Edge `verify-device-gps.mjs` (`8/8 PASS`): `DG-ADMIN-GPS-VISIBLE`, `DG-TEST-CONNECTION`, `DG-MASKED-TOKEN`, `DG-OPERATOR-HIDDEN`, `DG-VIEWER-HIDDEN`, `DG-MAP-USES-ENABLED`, `DG-NO-CONSOLE-ERRORS`. |
+| `360 px` mobile layout (`sw=360, cw=360`, cards instead of table, buttons `>= 44 px`, inputs `>= 16 px`) + full automated suite (`54/54`) & production web build | PASS | Edge `DG-MOBILE-360` (`devgps-mobile-360.png`), `npm test` (`cam` `2/2`, `rover` `4/4`, `server` `21/21`, `web` `27/27`), `vite build` exited `0`. |
+| Live external third-party GNSS HTTP API over the public internet | NOT TESTED | Tested with mocked DNS/fetch responses and simulated ESP32 GPS; no live external GNSS endpoint connected yet. |
+
+---
+
 ## Summary Totals
 
-Totals are counted strictly from every table row in **First Check**, **Phases 1–22**, **Telemetry Cadence**, **Design System Rollout**, **Mobile UI/UX, Performance & Vercel Optimization**, **Settings Page**, **Security & Users**, **About Page**, and **Map & Navigation with Google Maps** (verified programmatically via regex; excludes *Required Documents*):
+Totals are counted strictly from every table row in **First Check**, **Phases 1–22**, **Telemetry Cadence**, **Design System Rollout**, **Mobile UI/UX, Performance & Vercel Optimization**, **Settings Page**, **Security & Users**, **About Page**, **Map & Navigation with Google Maps**, and **GPS Sources in Device Management** (verified programmatically via regex; excludes *Required Documents*):
 
-- **PASS:** 122
+- **PASS:** 126
 - **FAIL:** 3 *(0 safety/code bugs: historical pre-Git history + superseded `PROTOCOL.md`/`PARTS.md` names)*
-- **NOT TESTED:** 66 *(18 real-hardware checks + 1 physical phone touch check + 1 HTTPS/WSS transport check + 1 team/hardware/device check + 45 UI sub-items/earlier checks not re-run)*
-- **Total checks:** 191
+- **NOT TESTED:** 67 *(19 real-hardware/live-external-API checks + 1 physical phone touch check + 1 HTTPS/WSS transport check + 1 team/hardware/device check + 45 UI sub-items/earlier checks not re-run)*
+- **Total checks:** 196
 
 ### Remaining 3 FAIL Rows
 

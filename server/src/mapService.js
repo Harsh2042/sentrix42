@@ -125,7 +125,7 @@ export function createMapService() {
     return initLogsDb();
   }
 
-  function recordGpsSample(sensorsPayload, nowMs = Date.now()) {
+  function recordGpsSample(sensorsPayload, nowMs = Date.now(), simulatedOverride = undefined) {
     if (!sensorsPayload || typeof sensorsPayload !== 'object') return false;
     const rawTs = sensorsPayload.updated_at_ms?.gps;
     if (typeof rawTs !== 'number' || !Number.isFinite(rawTs) || rawTs < 0) return false;
@@ -135,7 +135,10 @@ export function createMapService() {
     const gps = sensorsPayload.gps;
     if (!hasValidGpsFix(gps)) return false;
 
-    const isSim = config.roverSimulated ? 1 : 0;
+    const isSim =
+      typeof simulatedOverride === 'boolean'
+        ? (simulatedOverride ? 1 : 0)
+        : (config.roverSimulated ? 1 : 0);
     const prev = lastSavedBySim[isSim];
     if (prev) {
       const movedM = haversineMeters(prev.lat_deg, prev.lon_deg, gps.lat_deg, gps.lon_deg);
