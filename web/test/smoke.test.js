@@ -438,6 +438,14 @@ test('MapNavigationPage is wired in App.jsx, validates GPS strictly, uses no ext
   assert.ok(dist > 105 && dist < 118, `expected ~111m, got ${dist}`);
   const proj = geo.projectToMeters(28.6149, 77.209, 28.6139, 77.209);
   assert.ok(proj.y > 105 && proj.y < 118 && Math.abs(proj.x) < 0.01);
+  const unproj = geo.unprojectFromMeters(proj.x, proj.y, 28.6139, 77.209);
+  assert.ok(Math.abs(unproj.lat_deg - 28.6149) < 0.00001 && Math.abs(unproj.lon_deg - 77.209) < 0.00001);
+  const brg = geo.bearingDegrees(28.6139, 77.209, 28.6149, 77.209);
+  assert.ok(brg >= 359 || brg <= 1, `expected north bearing, got ${brg}`);
+  assert.equal(geo.formatDistanceMeters(8.44), '8.4 m');
+  assert.equal(geo.formatDistanceMeters(111.2), '111 m');
+  assert.equal(geo.formatDistanceMeters(1250), '1.25 km');
+  assert.equal(geo.formatDistanceMeters(null), 'Unavailable');
   assert.equal(geo.shouldAppendGpsPoint(null, 28.6, 77.2, 1000), true);
   assert.equal(geo.shouldAppendGpsPoint({ t: 1000, lat: 28.6139, lon: 77.209 }, 28.6139, 77.209, 2000), false);
   assert.equal(geo.shouldAppendGpsPoint({ t: 1000, lat: 28.6139, lon: 77.209 }, 28.6139, 77.209, 12000), true);
@@ -445,7 +453,12 @@ test('MapNavigationPage is wired in App.jsx, validates GPS strictly, uses no ext
 
   const app = fs.readFileSync(new URL('../src/App.jsx', import.meta.url), 'utf8');
   const mp = fs.readFileSync(new URL('../src/pages/MapNavigationPage.jsx', import.meta.url), 'utf8');
+  const gm = fs.readFileSync(new URL('../src/components/GoogleMapView.jsx', import.meta.url), 'utf8');
+  const pg = fs.readFileSync(new URL('../src/components/PlainGridMap.jsx', import.meta.url), 'utf8');
+  const loader = fs.readFileSync(new URL('../src/lib/googleMapsLoader.js', import.meta.url), 'utf8');
   const wm = fs.readFileSync(new URL('../src/lib/wsManager.js', import.meta.url), 'utf8');
+  const envEx = fs.readFileSync(new URL('../.env.example', import.meta.url), 'utf8');
+  const demo = fs.readFileSync(new URL('../src/lib/demoRuntime.js', import.meta.url), 'utf8');
 
   assert.match(app, /MapNavigationPage/);
   assert.match(app, /activePage\.id === 'map-navigation'/);
@@ -455,7 +468,51 @@ test('MapNavigationPage is wired in App.jsx, validates GPS strictly, uses no ext
   assert.match(mp, /future features and are turned off/);
   assert.match(mp, /no external map tiles/);
   assert.match(mp, /Last updated/i);
+  assert.match(mp, /No fix/);
+  assert.match(mp, /Unavailable/);
+  assert.match(mp, /Recorded/);
+  assert.match(mp, /\/api\/map\/markers/);
+  assert.match(mp, /\/api\/map\/history/);
+  assert.match(mp, /type="date"/);
+  assert.match(mp, /never move the rover/);
+  assert.match(mp, /never saved for offline use/);
   assert.doesNotMatch(mp, /https?:\/\//);
+
+  // Google Maps loader reads key solely from VITE_GOOGLE_MAPS_API_KEY and handles failures safely.
+  assert.match(envEx, /VITE_GOOGLE_MAPS_API_KEY=/);
+  assert.match(loader, /VITE_GOOGLE_MAPS_API_KEY/);
+  assert.match(loader, /importLibrary/);
+  assert.match(loader, /gm_authFailure/);
+  assert.match(loader, /navigator\.onLine === false/);
+  assert.match(loader, /LOAD_TIMEOUT_MS/);
+  assert.doesNotMatch(loader, /AIza[0-9A-Za-z_-]{20,}/);
+  assert.doesNotMatch(loader, /caches\.open|serviceWorker|localStorage/);
+
+  // GoogleMapView uses modern AdvancedMarkerElement + PinElement + Polyline + cooperative touch zoom.
+  assert.match(gm, /AdvancedMarkerElement/);
+  assert.match(gm, /PinElement/);
+  assert.match(gm, /Polyline/);
+  assert.match(gm, /gestureHandling:\s*'cooperative'/);
+  assert.match(gm, /if \(!validPos\)/);
+  assert.match(gm, /not saved for offline use/);
+  assert.doesNotMatch(gm, /#[0-9a-fA-F]{3,8}\b/);
+
+  // PlainGridMap supports touch pinch zoom, destination straight line, and hides marker without valid fix.
+  assert.match(pg, /pinchStartRef/);
+  assert.match(pg, /unprojectFromMeters/);
+  assert.match(pg, /formatDistanceMeters/);
+  assert.match(pg, /showRoverMarker && gps/);
+  assert.doesNotMatch(pg, /https?:\/\//);
+  assert.doesNotMatch(pg, /#[0-9a-fA-F]{3,8}\b/);
+
+  // Demo Mode enforces role checks on /api/map/markers.
+  assert.match(demo, /p === '\/api\/map\/markers' && method === 'POST'/);
+  assert.match(demo, /p === '\/api\/map\/history' && method === 'GET'/);
+  assert.match(demo, /Operator or Admin role required/);
+
+  // Zero hardcoded hex colors across Map files.
+  assert.doesNotMatch(mp, /#[0-9a-fA-F]{3,8}\b/);
+  assert.doesNotMatch(loader, /#[0-9a-fA-F]{3,8}\b/);
 });
 
 test('Mobile safety: commit SHA shown in sidebar, long-press blocked, lock/app-switch stop wired, tables become cards', () => {

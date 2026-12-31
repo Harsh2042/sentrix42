@@ -40,6 +40,8 @@ npm --prefix web install
 
 Optional environment templates are provided in `server/.env.example` and `web/.env.example`. Never commit real `.env` files or `server/data/`.
 
+To enable live **Google Maps** on **Map & Navigation** (`#/map-navigation`), copy `web/.env.example` to `web/.env` and set `VITE_GOOGLE_MAPS_API_KEY=<your-restricted-key>` (restrict it by HTTP referrer in Google Cloud Console and limit it to the Maps JavaScript API). If unset, offline, or rejected, the page falls back automatically to the interactive plain coordinate grid without saving map tiles offline.
+
 ## 2. Create the First Admin User
 
 There is **no default password**. Before signing in for the first time, create an Admin account with the interactive setup command:

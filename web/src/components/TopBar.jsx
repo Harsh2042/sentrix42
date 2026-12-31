@@ -50,7 +50,7 @@ function StatusChip({
   return (
     <div
       title={`${label}: ${value}`}
-      className={`inline-flex min-h-8 min-w-0 items-center gap-1.5 rounded-full px-2.5 py-1 text-[12px] font-semibold whitespace-nowrap ${toneClass} ${maxWidthClass}`}
+      className={`relative inline-flex min-h-8 min-w-0 items-center gap-1.5 rounded-full px-2.5 py-1 text-[12px] font-semibold whitespace-nowrap ${toneClass} ${maxWidthClass}`}
     >
       <Icon
         className={`h-3.5 w-3.5 shrink-0 ${spin ? 'motion-safe:animate-spin' : ''}`}

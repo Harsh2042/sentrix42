@@ -63,6 +63,7 @@ import { createAiService, verifyAiIngestToken } from './aiService.js';
 import { createMissionService } from './missions.js';
 import { createAnalyticsService } from './analytics.js';
 import { createDeviceService } from './devices.js';
+import { createMapService } from './mapService.js';
 import { acknowledgeAlert, listAlerts, recordIncomingAlert, resolveAlert } from './alerts.js';
 import { addLog, closeLogsDb, exportLogsCsv, initLogsDb, pruneOldLogs, queryLogs } from './logsDb.js';
 
@@ -215,6 +216,7 @@ const deviceService = createDeviceService({
   getAiStatus: () => aiService.getStatus(),
   getCameraStatusSnapshot: () => lastCameraStatusSnapshot,
 });
+const mapService = createMapService();
 
 function buildEmergencyAlertPayload(em, event = 'raised') {
   const now = Date.now();
@@ -941,6 +943,7 @@ function handleRoverMessage(rawData) {
       }
       if (rc !== null) lastTelemetrySnapshots.restartCount = rc;
     } else if (msg.type === 'telemetry.sensors') {
+      mapService.recordGpsSample(msg.payload);
       const st = msg.payload?.status || 'unknown';
       if (st !== lastTelemetrySnapshots.sensorStatus) {
         addLog({
@@ -2467,6 +2470,91 @@ const httpServer = http.createServer(async (req, res) => {
       'Cache-Control': 'no-store',
     });
     res.end(csv);
+    return;
+  }
+
+  // Map & Navigation reference markers/waypoints + GPS history (isolated from rover control).
+  // All signed-in roles may read; only Operator and Admin may add/delete markers & waypoints.
+  if (req.method === 'GET' && url.pathname === '/api/map/markers') {
+    const auth = requireHttpSession(req, res, action, null, { touch: false });
+    if (!auth) return;
+    sendJson(res, 200, mapService.listMarkers({ simulated: url.searchParams.get('simulated') ?? undefined }));
+    return;
+  }
+
+  if (req.method === 'POST' && url.pathname === '/api/map/markers') {
+    const auth = requireHttpSession(req, res, action, ['Admin', 'Operator']);
+    if (!auth) return;
+    let body;
+    try {
+      body = await readJsonBody(req);
+    } catch (err) {
+      sendJson(res, 400, { error: err.message });
+      return;
+    }
+    const result = mapService.addMarker({
+      body,
+      username: auth.session.username,
+      role: auth.session.role,
+      ip,
+    });
+    if (!result.ok) {
+      recordAudit({
+        event: 'rejected_action',
+        username: auth.session.username,
+        role: auth.session.role,
+        channel: 'http',
+        action,
+        reason: result.error,
+        ip,
+      });
+      sendJson(res, result.status, { error: result.error });
+      return;
+    }
+    sendJson(res, 201, {
+      ok: true,
+      marker: result.marker,
+      ...mapService.listMarkers({ simulated: result.marker.simulated }),
+    });
+    return;
+  }
+
+  const mapMarkerDelMatch = url.pathname.match(/^\/api\/map\/markers\/([^/]+)$/);
+  if (req.method === 'DELETE' && mapMarkerDelMatch) {
+    const auth = requireHttpSession(req, res, action, ['Admin', 'Operator']);
+    if (!auth) return;
+    const id = decodeURIComponent(mapMarkerDelMatch[1]);
+    const result = mapService.deleteMarker({
+      id,
+      username: auth.session.username,
+      role: auth.session.role,
+      ip,
+    });
+    if (!result.ok) {
+      sendJson(res, result.status, { error: result.error });
+      return;
+    }
+    sendJson(res, 200, {
+      ok: true,
+      deletedId: result.deletedId,
+      ...mapService.listMarkers({ simulated: result.isSimulated }),
+    });
+    return;
+  }
+
+  if (req.method === 'GET' && url.pathname === '/api/map/history') {
+    const auth = requireHttpSession(req, res, action, null, { touch: false });
+    if (!auth) return;
+    sendJson(
+      res,
+      200,
+      mapService.getHistory({
+        dateFrom: url.searchParams.get('dateFrom') || '',
+        dateTo: url.searchParams.get('dateTo') || '',
+        simulated: url.searchParams.get('simulated') ?? undefined,
+        limit: url.searchParams.get('limit') || 200,
+      })
+    );
     return;
   }
 

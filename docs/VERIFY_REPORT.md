@@ -406,14 +406,28 @@
 
 ---
 
+## Map & Navigation with Google Maps (Brief Page 11 — Branch `map-navigation`)
+
+| Check | Result | Proof |
+| --- | --- | --- |
+| Google Maps JS API Dynamic Library Import loader reads `VITE_GOOGLE_MAPS_API_KEY` from `web/.env`, uses `AdvancedMarkerElement`/`PinElement`/`Polyline`/`gestureHandling: 'cooperative'`, never hardcodes keys or caches map tiles offline | PASS | `web/src/lib/googleMapsLoader.js`, `web/src/components/GoogleMapView.jsx`, `web/.env.example`, `web/test/smoke.test.js` (`25/25 PASS`). |
+| Automatic plain coordinate grid fallback (`PlainGridMap`) on missing key, offline/blocked Google Maps host, timeout, and `gm_authFailure`; supports touch pinch-zoom, pan, `+`/`−`/`Reset View`, click-to-set destination with straight line & haversine distance | PASS | Edge `verify-map.mjs` (`14/14 PASS`): `MAP-MISSING-KEY-FALLBACK`, `MAP-CLICK-DESTINATION`, `MAP-NO-INTERNET-FALLBACK`, `MAP-BAD-KEY-FALLBACK`. |
+| Server-enforced RBAC & SQLite persistence (`/api/map/markers`, `/api/map/history`) using canonical `docs/messages.md` GPS field names only; zero rover control coupling | PASS | `server/test/map.test.js` + `npm test` (`pretend-camera` `2/2`, `pretend-rover` `4/4`, `server` `17/17`, `web` `25/25` = **48/48 PASS**): `401` unauth, `403` `Viewer` writes, `201`/`200` `Operator`/`Admin` CRUD, `Simulated` vs `Recorded` separation, UTC date filter, rover stays in `standby` `(0, 0)`. |
+| Honest GPS states: `No GPS` → `Unavailable` (never `0, 0`, no marker), `No fix` → `No fix` (no live marker), `Stale` (> 3 s), `Simulated` route trail & history badge, `Recorded` label for real bucket, no autonomous/indoor claims | PASS | Edge `verify-map.mjs`: `MAP-NO-FIX`, `MAP-NO-GPS`, `MAP-STALE`, `MAP-SIM-ROUTE`, `MAP-SIM-LABELS-AND-ESTOP`, `map-grid-1280.png`, `map-nofix-1280.png`. |
+| `360 px` mobile layout (`sw=360, cw=360`, fixed `StatusChip` `sr-only` leak in `TopBar.jsx`, buttons `>= 44 px`, inputs `>= 16 px`, mobile history cards), `Viewer` read-only UI, `Emergency Stop` visible and latches E-stop, zero console errors | PASS | Edge `verify-map.mjs`: `MAP-MOBILE-360`, `MAP-VIEWER-READONLY`, `MAP-ESTOP-WORKS`, `MAP-NO-CONSOLE-ERRORS`. |
+| Production Vite builds (default and Demo Mode `VITE_DEMO_MODE=true`) pass cleanly; zero hardcoded hex colours in new/edited Map files | PASS | `vite build` default & Demo exited `0`; `MapNavigationPage.jsx`, `GoogleMapView.jsx`, `PlainGridMap.jsx`, `googleMapsLoader.js` = `0` hex literals. |
+| Live Google Maps tile rendering with a real billing-enabled `VITE_GOOGLE_MAPS_API_KEY` & real GPS hardware fix | NOT TESTED | No real Google Maps API key or physical GPS receiver present during verification. |
+
+---
+
 ## Summary Totals
 
-Totals are counted strictly from every table row in **First Check**, **Phases 1–22**, **Telemetry Cadence**, **Design System Rollout**, **Mobile UI/UX, Performance & Vercel Optimization**, **Settings Page**, **Security & Users**, and **About Page** (verified programmatically via regex; excludes *Required Documents*):
+Totals are counted strictly from every table row in **First Check**, **Phases 1–22**, **Telemetry Cadence**, **Design System Rollout**, **Mobile UI/UX, Performance & Vercel Optimization**, **Settings Page**, **Security & Users**, **About Page**, and **Map & Navigation with Google Maps** (verified programmatically via regex; excludes *Required Documents*):
 
-- **PASS:** 115
+- **PASS:** 121
 - **FAIL:** 3 *(0 safety/code bugs: historical pre-Git history + superseded `PROTOCOL.md`/`PARTS.md` names)*
-- **NOT TESTED:** 65 *(17 real-hardware checks + 1 physical phone touch check + 1 HTTPS/WSS transport check + 1 team/hardware/device check + 45 UI sub-items/earlier checks not re-run)*
-- **Total checks:** 183
+- **NOT TESTED:** 66 *(18 real-hardware/live-key checks + 1 physical phone touch check + 1 HTTPS/WSS transport check + 1 team/hardware/device check + 45 UI sub-items/earlier checks not re-run)*
+- **Total checks:** 190
 
 ### Remaining 3 FAIL Rows
 

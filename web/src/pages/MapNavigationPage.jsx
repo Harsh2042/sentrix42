@@ -1,6 +1,7 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import {
   AlertTriangle,
+  Calendar,
   ClockAlert,
   CloudOff,
   Compass,
@@ -9,36 +10,37 @@ import {
   MapPin,
   Navigation,
   Plus,
+  RefreshCw,
   Trash2,
   WifiOff,
+  X,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
-import {
-  useRoverConnection,
-} from '../context/RoverConnectionContext';
+import { useRoverConnection } from '../context/RoverConnectionContext';
 import {
   EmptyBox,
   ErrorBox,
   StaleBox,
   UnavailableBox,
 } from '../components/StateBox';
+import { GoogleMapView } from '../components/GoogleMapView';
+import { PlainGridMap } from '../components/PlainGridMap';
 import {
+  bearingDegrees,
   compassDirection,
+  formatDistanceMeters,
   formatFixType,
   hasValidGpsFix,
   haversineMeters,
   hdopQualityLabel,
   isValidCoordinate,
-  projectToMeters,
 } from '../lib/geo';
-
-const MAX_MARKERS = 20;
-
-function markerStorageKey(isSimulated) {
-  return isSimulated
-    ? 'sentrix.map.markers.sim.v1'
-    : 'sentrix.map.markers.real.v1';
-}
+import {
+  getGoogleMapsConfig,
+  loadGoogleMapsLibraries,
+  resetGoogleMapsLoader,
+  subscribeGoogleMapsAuthFailure,
+} from '../lib/googleMapsLoader';
 
 function formatLocalTime(epochMs) {
   if (epochMs == null) return 'Unknown';
@@ -50,6 +52,13 @@ function formatLocalTime(epochMs) {
   });
 }
 
+function formatUtcTimestamp(isoOrMs) {
+  if (!isoOrMs) return 'Unknown';
+  const d = new Date(isoOrMs);
+  if (Number.isNaN(d.getTime())) return 'Unknown';
+  return `${d.toISOString().slice(0, 10)} ${d.toISOString().slice(11, 19)} UTC`;
+}
+
 function formatAge(ageMs) {
   if (ageMs == null) return 'Unknown';
   if (ageMs < 1500) return 'Just now';
@@ -58,41 +67,6 @@ function formatAge(ageMs) {
 
 function formatCoord(val) {
   return typeof val === 'number' && Number.isFinite(val) ? `${val.toFixed(6)}°` : 'Unavailable';
-}
-
-function formatMeters(m) {
-  if (typeof m !== 'number' || !Number.isFinite(m)) return 'Unavailable';
-  if (m >= 1000) return `${(m / 1000).toFixed(2)} km`;
-  if (m >= 10) return `${Math.round(m)} m`;
-  return `${m.toFixed(1)} m`;
-}
-
-function loadMarkers(isSimulated) {
-  try {
-    const raw = window.localStorage.getItem(markerStorageKey(isSimulated));
-    if (!raw) return [];
-    const parsed = JSON.parse(raw);
-    if (!Array.isArray(parsed)) return [];
-    return parsed
-      .filter(
-        (m) =>
-          m &&
-          typeof m.id === 'string' &&
-          typeof m.label === 'string' &&
-          isValidCoordinate(m.lat, m.lon)
-      )
-      .slice(0, MAX_MARKERS);
-  } catch {
-    return [];
-  }
-}
-
-function saveMarkers(list, isSimulated) {
-  try {
-    window.localStorage.setItem(markerStorageKey(isSimulated), JSON.stringify(list));
-  } catch {
-    // ignore storage quota errors
-  }
 }
 
 function SimBadge() {
@@ -108,254 +82,209 @@ function SimBadge() {
 const GPS_BADGE_CONFIG = {
   live: { label: 'Live Fix', className: 'sx-badge-live', icon: Navigation },
   simulated: { label: 'Simulated Fix', className: 'sx-badge-lavender', icon: Navigation },
-  no_fix: { label: 'No Fix', className: 'sx-badge-stale', icon: AlertTriangle },
+  no_fix: { label: 'No fix', className: 'sx-badge-stale', icon: AlertTriangle },
   stale: { label: 'Stale', className: 'sx-badge-stale', icon: ClockAlert },
   unknown: { label: 'Unknown', className: 'sx-badge-stale', icon: HelpCircle },
   disconnected: { label: 'Offline', className: 'sx-badge-offline', icon: WifiOff },
-  unavailable: { label: 'Unavailable', className: 'border border-border-strong bg-unavailable-bg text-ink-muted', icon: CloudOff },
+  unavailable: {
+    label: 'Unavailable',
+    className: 'border border-border-strong bg-unavailable-bg text-ink-muted',
+    icon: CloudOff,
+  },
 };
-
-function OfflineCoordinatePlot({
-  gps,
-  gpsValid,
-  headingDeg,
-  trail,
-  markers,
-  isSimulated,
-}) {
-  const W = 560;
-  const H = 340;
-  const PAD = 38;
-
-  const plotState = useMemo(() => {
-    const pts = [];
-    if (gpsValid) pts.push({ lat: gps.lat_deg, lon: gps.lon_deg });
-    for (const p of trail) {
-      if (isValidCoordinate(p.lat, p.lon)) pts.push({ lat: p.lat, lon: p.lon });
-    }
-    for (const m of markers) {
-      if (isValidCoordinate(m.lat, m.lon)) pts.push({ lat: m.lat, lon: m.lon });
-    }
-    if (pts.length === 0) return null;
-
-    const originLat = gpsValid ? gps.lat_deg : pts[0].lat;
-    const originLon = gpsValid ? gps.lon_deg : pts[0].lon;
-    const projected = pts.map((p) => projectToMeters(p.lat, p.lon, originLat, originLon));
-    const maxAbsX = Math.max(...projected.map((p) => Math.abs(p.x)), 0);
-    const maxAbsY = Math.max(...projected.map((p) => Math.abs(p.y)), 0);
-    // Minimum 20 m half-span so stationary rover sits clearly centered.
-    const span = Math.max(20, maxAbsX * 1.25, maxAbsY * 1.25);
-
-    const innerW = W - PAD * 2;
-    const innerH = H - PAD * 2;
-    const halfDraw = Math.min(innerW, innerH) / 2;
-    const cx = W / 2;
-    const cy = H / 2;
-    const scale = halfDraw / span;
-
-    const toSvg = (lat, lon) => {
-      const m = projectToMeters(lat, lon, originLat, originLon);
-      return { x: cx + m.x * scale, y: cy - m.y * scale };
-    };
-
-    // Nice round scale bar targeting ~70-120 px width.
-    const rawBarM = (90 / scale);
-    const niceSteps = [1, 2, 5, 10, 20, 50, 100, 200, 500, 1000, 2000, 5000];
-    const barM = niceSteps.find((s) => s >= rawBarM) || Math.round(rawBarM);
-    const barPx = Math.min(130, barM * scale);
-
-    return { originLat, originLon, span, cx, cy, halfDraw, toSvg, barM, barPx };
-  }, [gps, gpsValid, trail, markers]);
-
-  if (!plotState) {
-    return (
-      <div className="flex h-72 flex-col items-center justify-center rounded-2xl border-2 border-dashed border-border-strong bg-unavailable-bg p-6 text-center">
-        <CloudOff className="h-8 w-8 text-ink-muted" aria-hidden="true" />
-        <p className="font-display mt-2 text-[18px] font-bold text-ink">
-          No valid coordinates to plot
-        </p>
-        <p className="mt-1 max-w-sm text-[14px] text-ink-muted">
-          The coordinate plot activates only when a valid position fix is available. Missing coordinates are never shown as 0, 0.
-        </p>
-      </div>
-    );
-  }
-
-  const trailSvg = trail
-    .filter((p) => isValidCoordinate(p.lat, p.lon))
-    .map((p) => plotState.toSvg(p.lat, p.lon));
-  const polylinePoints = trailSvg.map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ');
-  const roverSvg = gpsValid ? plotState.toSvg(gps.lat_deg, gps.lon_deg) : null;
-
-  return (
-    <div className="space-y-2">
-      <svg
-        viewBox={`0 0 ${W} ${H}`}
-        className="h-auto w-full rounded-2xl border border-border bg-canvas"
-        role="img"
-        aria-label={`Offline coordinate plot showing ${isSimulated ? 'simulated ' : ''}rover position, ${trailSvg.length} trail points, and ${markers.length} markers`}
-      >
-        {/* Grid */}
-        {[-1, -0.5, 0, 0.5, 1].map((frac) => {
-          const x = plotState.cx + frac * plotState.halfDraw;
-          const y = plotState.cy + frac * plotState.halfDraw;
-          return (
-            <g key={frac}>
-              <line
-                x1={x}
-                y1={plotState.cy - plotState.halfDraw}
-                x2={x}
-                y2={plotState.cy + plotState.halfDraw}
-                stroke="var(--color-border)"
-                strokeDasharray={frac === 0 ? undefined : '4 4'}
-                strokeWidth={frac === 0 ? 1.2 : 1}
-              />
-              <line
-                x1={plotState.cx - plotState.halfDraw}
-                y1={y}
-                x2={plotState.cx + plotState.halfDraw}
-                y2={y}
-                stroke="var(--color-border)"
-                strokeDasharray={frac === 0 ? undefined : '4 4'}
-                strokeWidth={frac === 0 ? 1.2 : 1}
-              />
-            </g>
-          );
-        })}
-
-        {/* Compass North indicator */}
-        <g transform={`translate(${W - 36}, 32)`}>
-          <circle cx="0" cy="0" r="18" fill="var(--color-surface)" stroke="var(--color-border)" />
-          <polygon points="0,-11 4,-1 -4,-1" fill="var(--color-accent)" />
-          <text x="0" y="10" textAnchor="middle" fontSize="10" fontWeight="700" fill="var(--color-ink)">
-            N
-          </text>
-        </g>
-
-        {/* Simulated watermark inside plot */}
-        {isSimulated && (
-          <g transform="translate(14, 14)">
-            <rect width="92" height="22" rx="11" fill="var(--color-soft-purple)" stroke="var(--color-soft-purple-border)" />
-            <text x="46" y="15" textAnchor="middle" fontSize="10" fontWeight="700" fill="var(--color-accent-pressed)">
-              SIMULATED
-            </text>
-          </g>
-        )}
-
-        {/* Trail polyline */}
-        {trailSvg.length >= 2 && (
-          <polyline
-            points={polylinePoints}
-            fill="none"
-            stroke="var(--color-accent)"
-            strokeWidth="2.5"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          />
-        )}
-        {trailSvg.map((p, idx) => (
-          <circle
-            key={`tr-${idx}`}
-            cx={p.x}
-            cy={p.y}
-            r="3"
-            fill="var(--color-chart-4)"
-            opacity="0.8"
-          />
-        ))}
-
-        {/* Markers / Waypoints */}
-        {markers.map((m) => {
-          const pos = plotState.toSvg(m.lat, m.lon);
-          return (
-            <g key={m.id} transform={`translate(${pos.x.toFixed(1)}, ${pos.y.toFixed(1)})`}>
-              <circle r="7" fill="var(--color-soft-pink)" stroke="var(--color-ink)" strokeWidth="1.5" />
-              <circle r="2.5" fill="var(--color-ink)" />
-              <text
-                x="10"
-                y="4"
-                fontSize="11"
-                fontWeight="600"
-                fill="var(--color-ink)"
-              >
-                {m.label}
-              </text>
-            </g>
-          );
-        })}
-
-        {/* Current Rover Marker + Heading Arrow */}
-        {roverSvg && (
-          <g transform={`translate(${roverSvg.x.toFixed(1)}, ${roverSvg.y.toFixed(1)})`}>
-            <circle r="13" fill="var(--color-soft-purple)" opacity="0.85" />
-            {typeof headingDeg === 'number' && Number.isFinite(headingDeg) ? (
-              <g transform={`rotate(${headingDeg})`}>
-                <polygon points="0,-16 7,7 0,3 -7,7" fill="var(--color-accent)" stroke="var(--color-surface)" strokeWidth="1.5" />
-              </g>
-            ) : (
-              <circle r="7" fill="var(--color-accent)" stroke="var(--color-surface)" strokeWidth="2" />
-            )}
-          </g>
-        )}
-
-        {/* Scale Bar */}
-        <g transform={`translate(16, ${H - 22})`}>
-          <line x1="0" y1="6" x2={plotState.barPx} y2="6" stroke="var(--color-ink)" strokeWidth="2" />
-          <line x1="0" y1="2" x2="0" y2="10" stroke="var(--color-ink)" strokeWidth="2" />
-          <line x1={plotState.barPx} y1="2" x2={plotState.barPx} y2="10" stroke="var(--color-ink)" strokeWidth="2" />
-          <text x="0" y="-1" fontSize="10" fontWeight="600" fill="var(--color-ink-muted)">
-            Scale: {formatMeters(plotState.barM)}
-          </text>
-        </g>
-
-        <text
-          x={W - 16}
-          y={H - 16}
-          textAnchor="end"
-          fontSize="10"
-          fill="var(--color-ink-muted)"
-        >
-          Center: {plotState.originLat.toFixed(5)}°, {plotState.originLon.toFixed(5)}°
-        </text>
-      </svg>
-
-      <div className="flex flex-wrap items-center justify-between gap-2 text-[12px] text-ink-muted">
-        <span>Offline coordinate plot — no external map tiles loaded.</span>
-        <span className="inline-flex flex-wrap items-center gap-3">
-          <span className="inline-flex items-center gap-1.5">
-            <span className="inline-block h-2.5 w-2.5 rounded-full bg-accent" aria-hidden="true" />
-            Rover
-          </span>
-          <span className="inline-flex items-center gap-1.5">
-            <span className="inline-block h-2.5 w-2.5 rounded-full bg-chart-4" aria-hidden="true" />
-            Trail ({trailSvg.length})
-          </span>
-          <span className="inline-flex items-center gap-1.5">
-            <span className="inline-block h-2.5 w-2.5 rounded-full border border-ink bg-soft-pink" aria-hidden="true" />
-            Markers ({markers.length})
-          </span>
-        </span>
-      </div>
-    </div>
-  );
-}
 
 export function MapNavigationPage({ page, headingRef }) {
   const Icon = page.icon;
   const { user } = useAuth();
   const conn = useRoverConnection();
+  const isAdmin = user?.role === 'Admin';
   const canEditMarkers = user?.role === 'Admin' || user?.role === 'Operator';
 
-  const [markers, setMarkers] = useState(() => loadMarkers(conn.isSimulated));
-  useEffect(() => {
-    setMarkers(loadMarkers(conn.isSimulated));
-  }, [conn.isSimulated]);
+  // Map engine state: Google Maps when key + internet work, plain coordinate grid fallback otherwise.
+  const mapsCfg = getGoogleMapsConfig();
+  const [preferPlainGrid, setPreferPlainGrid] = useState(false);
+  const [mapsStatus, setMapsStatus] = useState(mapsCfg.hasKey ? 'loading' : 'fallback');
+  const [mapsBundle, setMapsBundle] = useState(null);
+  const [mapsFallbackReason, setMapsFallbackReason] = useState(
+    mapsCfg.hasKey
+      ? null
+      : 'Google Maps API key (VITE_GOOGLE_MAPS_API_KEY) is not set in web/.env. Showing plain coordinate grid.'
+  );
+  const [mapsRetryToken, setMapsRetryToken] = useState(0);
+
+  // Reference destination (local UI only — never sent to rover).
+  const [destination, setDestination] = useState(null);
+
+  // Server-backed markers & waypoints (Admin/Operator edit; Viewer read-only).
+  const [markers, setMarkers] = useState([]);
+  const [markersLoading, setMarkersLoading] = useState(true);
+  const [markersError, setMarkersError] = useState(null);
   const [markerLabel, setMarkerLabel] = useState('');
+  const [markerKind, setMarkerKind] = useState('marker');
   const [markerLat, setMarkerLat] = useState('');
   const [markerLon, setMarkerLon] = useState('');
-  const [markerError, setMarkerError] = useState(null);
-  const [confirmClearMarkers, setConfirmClearMarkers] = useState(false);
+  const [markerFormError, setMarkerFormError] = useState(null);
+  const [markerSubmitting, setMarkerSubmitting] = useState(false);
 
+  // Server-backed position history with UTC date filter.
+  const [dateFrom, setDateFrom] = useState('');
+  const [dateTo, setDateTo] = useState('');
+  const [historyData, setHistoryData] = useState({
+    isSimulated: conn.isSimulated,
+    routeLabel: conn.isSimulated ? 'Simulated' : 'Recorded',
+    totalMatching: 0,
+    dates: [],
+    points: [],
+  });
+  const [historyLoading, setHistoryLoading] = useState(true);
+  const [historyError, setHistoryError] = useState(null);
+  const [showHistoryOverlay, setShowHistoryOverlay] = useState(true);
+
+  // Admin-only simulator GPS test feedback.
+  const [simBusy, setSimBusy] = useState(false);
+  const [simError, setSimError] = useState(null);
+  const [simGpsStatus, setSimGpsStatus] = useState(null);
+
+  // Load Google Maps dynamically only when configured and online.
+  useEffect(() => {
+    let active = true;
+    if (preferPlainGrid) {
+      return () => {
+        active = false;
+      };
+    }
+
+    setMapsStatus('loading');
+    loadGoogleMapsLibraries().then((res) => {
+      if (!active) return;
+      if (res.ok) {
+        setMapsBundle(res);
+        setMapsStatus('ready');
+        setMapsFallbackReason(null);
+      } else {
+        setMapsBundle(null);
+        setMapsStatus('fallback');
+        setMapsFallbackReason(res.message);
+      }
+    });
+
+    return () => {
+      active = false;
+    };
+  }, [preferPlainGrid, mapsRetryToken]);
+
+  // Switch cleanly to plain grid if the browser loses internet or key fails auth while viewing the map.
+  useEffect(() => {
+    function handleOffline() {
+      setMapsBundle(null);
+      setMapsStatus('fallback');
+      setMapsFallbackReason('No internet connection. Showing plain coordinate grid (tiles are never cached offline).');
+    }
+    const unsubAuth = subscribeGoogleMapsAuthFailure((err) => {
+      setMapsBundle(null);
+      setMapsStatus('fallback');
+      setMapsFallbackReason(err.message);
+    });
+    window.addEventListener('offline', handleOffline);
+    return () => {
+      unsubAuth();
+      window.removeEventListener('offline', handleOffline);
+    };
+  }, []);
+
+  const handleMapsFallback = useCallback((_reason, message) => {
+    setMapsBundle(null);
+    setMapsStatus('fallback');
+    setMapsFallbackReason(
+      message || 'Google Maps could not be loaded. Showing plain coordinate grid.'
+    );
+  }, []);
+
+  function handleRetryGoogleMaps() {
+    resetGoogleMapsLoader();
+    setPreferPlainGrid(false);
+    setMapsFallbackReason(null);
+    setMapsRetryToken((t) => t + 1);
+  }
+
+  const fetchMarkers = useCallback(async () => {
+    try {
+      const res = await fetch(`/api/map/markers?simulated=${conn.isSimulated}`, {
+        credentials: 'same-origin',
+      });
+      if (!res.ok) {
+        const d = await res.json().catch(() => ({}));
+        setMarkersError(d.error || 'Could not load saved markers.');
+        return;
+      }
+      const data = await res.json();
+      setMarkers(Array.isArray(data.markers) ? data.markers : []);
+      setMarkersError(null);
+    } catch {
+      setMarkersError('Server unreachable while loading markers.');
+    } finally {
+      setMarkersLoading(false);
+    }
+  }, [conn.isSimulated]);
+
+  const fetchHistory = useCallback(async () => {
+    try {
+      const params = new URLSearchParams();
+      params.set('simulated', String(conn.isSimulated));
+      params.set('limit', '200');
+      if (dateFrom) params.set('dateFrom', dateFrom);
+      if (dateTo) params.set('dateTo', dateTo);
+      const res = await fetch(`/api/map/history?${params.toString()}`, {
+        credentials: 'same-origin',
+      });
+      if (!res.ok) {
+        const d = await res.json().catch(() => ({}));
+        setHistoryError(d.error || 'Could not load position history.');
+        return;
+      }
+      const data = await res.json();
+      setHistoryData({
+        isSimulated: Boolean(data.isSimulated),
+        routeLabel: data.routeLabel || (data.isSimulated ? 'Simulated' : 'Recorded'),
+        totalMatching: Number(data.totalMatching || 0),
+        dates: Array.isArray(data.dates) ? data.dates : [],
+        points: Array.isArray(data.points) ? data.points : [],
+      });
+      setHistoryError(null);
+    } catch {
+      setHistoryError('Server unreachable while loading position history.');
+    } finally {
+      setHistoryLoading(false);
+    }
+  }, [conn.isSimulated, dateFrom, dateTo]);
+
+  useEffect(() => {
+    fetchMarkers();
+  }, [fetchMarkers]);
+
+  useEffect(() => {
+    fetchHistory();
+    const timer = setInterval(fetchHistory, 10000);
+    return () => clearInterval(timer);
+  }, [fetchHistory]);
+
+  // Keep Admin simulator status indicator synced when simulated.
+  useEffect(() => {
+    if (!isAdmin || !conn.isSimulated) return;
+    fetch('/api/sim/status', { credentials: 'same-origin' })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (d) {
+          setSimGpsStatus({
+            gpsMode: d.gpsMode || 'ok',
+            stopped: Boolean(d.stoppedSensors?.gps),
+          });
+        }
+      })
+      .catch(() => {});
+  }, [isAdmin, conn.isSimulated]);
+
+  // Derive honest GPS state from shared WebSocket telemetry.
   const sensorMeta = conn.getStreamMeta('sensors');
   const gpsMeta = conn.getSensorMeta('gps');
   const disconnected =
@@ -368,7 +297,8 @@ export function MapNavigationPage({ page, headingRef }) {
 
   let gpsState = 'unavailable';
   if (disconnected) gpsState = 'disconnected';
-  else if (!gps || !gpsMeta.entry) gpsState = 'unavailable';
+  else if (!gps) gpsState = 'unavailable';
+  else if (!gpsMeta.entry) gpsState = 'unavailable';
   else if (gpsMeta.freshnessUnknown) gpsState = 'unknown';
   else if (gpsMeta.stale) gpsState = 'stale';
   else if (!gpsHasCoords) gpsState = 'no_fix';
@@ -376,6 +306,13 @@ export function MapNavigationPage({ page, headingRef }) {
 
   const badge = GPS_BADGE_CONFIG[gpsState] || GPS_BADGE_CONFIG.unavailable;
   const BadgeIcon = badge.icon;
+
+  // NEVER draw a live rover marker when GPS is unavailable, no fix, or disconnected.
+  const showRoverMarker =
+    gpsHasCoords &&
+    gpsState !== 'unavailable' &&
+    gpsState !== 'no_fix' &&
+    gpsState !== 'disconnected';
 
   const gpsValidAndFresh =
     (gpsState === 'live' || gpsState === 'simulated') && gpsHasCoords;
@@ -401,78 +338,143 @@ export function MapNavigationPage({ page, headingRef }) {
     ? `${formatLocalTime(gpsMeta.displayTimestamp)} (${formatAge(gpsMeta.ageMs)})${gpsMeta.clockIsUptime && gpsMeta.rawTimestamp != null ? ` · uptime ${(gpsMeta.rawTimestamp / 1000).toFixed(1)} s` : ''}`
     : 'Unknown';
 
+  const destinationDistanceM =
+    showRoverMarker && destination && isValidCoordinate(gps.lat_deg, gps.lon_deg)
+      ? haversineMeters(gps.lat_deg, gps.lon_deg, destination.lat_deg, destination.lon_deg)
+      : null;
+  const destinationBearingDeg =
+    showRoverMarker && destination && isValidCoordinate(gps.lat_deg, gps.lon_deg)
+      ? bearingDegrees(gps.lat_deg, gps.lon_deg, destination.lat_deg, destination.lon_deg)
+      : null;
+
+  const useGoogleMaps = !preferPlainGrid && mapsStatus === 'ready' && Boolean(mapsBundle);
+
+  function handlePickDestination(lat, lon) {
+    if (!isValidCoordinate(lat, lon)) return;
+    setDestination({
+      lat_deg: Number(lat.toFixed(6)),
+      lon_deg: Number(lon.toFixed(6)),
+    });
+  }
+
   function handleUseCurrentPosition() {
     if (!gpsValidAndFresh) return;
     setMarkerLat(gps.lat_deg.toFixed(6));
     setMarkerLon(gps.lon_deg.toFixed(6));
-    setMarkerError(null);
+    setMarkerFormError(null);
   }
 
-  function handleAddMarker(e) {
+  function handleUseDestination() {
+    if (!destination) return;
+    setMarkerLat(destination.lat_deg.toFixed(6));
+    setMarkerLon(destination.lon_deg.toFixed(6));
+    setMarkerKind('waypoint');
+    setMarkerFormError(null);
+  }
+
+  async function handleAddMarker(e) {
     e.preventDefault();
     if (!canEditMarkers) return;
-    setMarkerError(null);
-    if (!gpsValidAndFresh) {
-      setMarkerError('Markers can only be added while a valid, fresh position fix is active.');
-      return;
-    }
+    setMarkerFormError(null);
     const label = markerLabel.trim();
     if (!label || label.length > 40) {
-      setMarkerError('Enter a marker label (1–40 characters).');
+      setMarkerFormError('Enter a label (1–40 characters).');
       return;
     }
     const lat = Number(markerLat);
     const lon = Number(markerLon);
-    if (!isValidCoordinate(lat, lon)) {
-      setMarkerError('Enter valid latitude (-90 to 90) and longitude (-180 to 180).');
+    if (markerLat.trim() === '' || markerLon.trim() === '' || !isValidCoordinate(lat, lon)) {
+      setMarkerFormError('Enter valid latitude (-90 to 90) and longitude (-180 to 180).');
       return;
     }
-    if (markers.length >= MAX_MARKERS) {
-      setMarkerError(`Maximum of ${MAX_MARKERS} saved markers reached.`);
-      return;
+
+    setMarkerSubmitting(true);
+    try {
+      const res = await fetch('/api/map/markers', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'same-origin',
+        body: JSON.stringify({
+          label,
+          kind: markerKind,
+          lat_deg: lat,
+          lon_deg: lon,
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setMarkerFormError(data.error || 'Could not save marker.');
+        return;
+      }
+      setMarkers(Array.isArray(data.markers) ? data.markers : []);
+      setMarkerLabel('');
+      setMarkerLat('');
+      setMarkerLon('');
+    } catch {
+      setMarkerFormError('Server unreachable while saving marker.');
+    } finally {
+      setMarkerSubmitting(false);
     }
-    const next = [
-      ...markers,
-      {
-        id: `mk-${Date.now()}-${Math.random().toString(16).slice(2, 6)}`,
-        label,
-        lat: Number(lat.toFixed(6)),
-        lon: Number(lon.toFixed(6)),
-        simulated: conn.isSimulated,
-        createdAt: Date.now(),
-      },
-    ];
-    setMarkers(next);
-    saveMarkers(next, conn.isSimulated);
-    setMarkerLabel('');
-    setMarkerLat('');
-    setMarkerLon('');
   }
 
-  function handleRemoveMarker(id) {
-    const next = markers.filter((m) => m.id !== id);
-    setMarkers(next);
-    saveMarkers(next, conn.isSimulated);
+  async function handleRemoveMarker(id) {
+    if (!canEditMarkers) return;
+    setMarkersError(null);
+    try {
+      const res = await fetch(`/api/map/markers/${encodeURIComponent(id)}`, {
+        method: 'DELETE',
+        credentials: 'same-origin',
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setMarkersError(data.error || 'Could not delete marker.');
+        return;
+      }
+      setMarkers(Array.isArray(data.markers) ? data.markers : markers.filter((m) => m.id !== id));
+    } catch {
+      setMarkersError('Server unreachable while deleting marker.');
+    }
   }
 
-  function handleClearAllMarkers() {
-    setMarkers([]);
-    saveMarkers([], conn.isSimulated);
-    setConfirmClearMarkers(false);
+  async function handleSimGpsPreset(patch) {
+    if (!isAdmin || !conn.isSimulated) return;
+    setSimBusy(true);
+    setSimError(null);
+    try {
+      const res = await fetch('/api/sim/faults', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'same-origin',
+        body: JSON.stringify(patch),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setSimError(data.error || 'Simulator update failed.');
+        return;
+      }
+      setSimGpsStatus({
+        gpsMode: data.gpsMode || 'ok',
+        stopped: Boolean(data.stoppedSensors?.gps),
+      });
+    } catch {
+      setSimError('Simulator API unreachable.');
+    } finally {
+      setSimBusy(false);
+    }
   }
 
   return (
     <div className="mx-auto max-w-7xl space-y-6">
       {/* Header */}
       <header className="flex flex-wrap items-center justify-between gap-4 border-b border-border pb-4">
-        <div className="flex items-center gap-3">
+        <div className="flex min-w-0 items-center gap-3">
           <div
             className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-border bg-surface text-accent shadow-[0_2px_10px_rgb(23_19_16_/_0.04)]"
             aria-hidden="true"
           >
             <Icon className="h-5 w-5" />
           </div>
-          <div>
+          <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
               <h1
                 ref={headingRef}
@@ -491,28 +493,26 @@ export function MapNavigationPage({ page, headingRef }) {
               </span>
             </div>
             <p className="text-[15px] text-ink-muted">
-              Position, heading, movement trail, and reference markers (hardware-dependent).
+              Google Maps with plain coordinate grid fallback, heading, trail, history, and reference pins.
             </p>
           </div>
         </div>
       </header>
 
-      {/* Honesty notice — never claim simulated location as live or promise autonomous driving */}
+      {/* Honesty notice */}
       <div className="sx-card-purple flex flex-wrap items-start justify-between gap-3 p-4 text-[14px] text-ink">
         <div className="space-y-1">
-          <p className="sx-section-label">Location Notice</p>
+          <p className="sx-section-label">Location &amp; Safety Notice</p>
           <p className="font-medium">
             {conn.isSimulated
               ? 'Simulated position — not a real GPS location. '
               : ''}
-            Autonomous navigation and route following are future features and are turned off. Indoor mapping requires a separate localization system not yet installed.
+            Autonomous navigation and route following are future features and are turned off. Indoor mapping requires a separate localization system not yet installed. Destinations and waypoints are reference-only and never move the rover. Map tiles are never saved for offline use.
           </p>
         </div>
-        {conn.isSimulated && (
-          <span className="sx-badge-lavender px-3 py-1 text-[12px] font-semibold">
-            Simulated Data
-          </span>
-        )}
+        <span className={conn.isSimulated ? 'sx-badge-lavender px-3 py-1 text-[12px] font-semibold' : 'sx-badge-live px-3 py-1 text-[12px] font-semibold'}>
+          {conn.isSimulated ? 'Simulated' : 'Recorded'}
+        </span>
       </div>
 
       {/* State Alerts */}
@@ -520,19 +520,20 @@ export function MapNavigationPage({ page, headingRef }) {
         <ErrorBox
           compact
           title="Connection offline"
-          description="Rover or server link is disconnected. Live position updates have stopped."
+          description="Rover or server link is disconnected. Live position updates have stopped and no live rover marker is shown."
         />
       )}
       {gpsState === 'unavailable' && (
         <UnavailableBox
           compact
           title="GPS unavailable"
-          description="No GPS receiver is installed or reporting coordinates yet."
+          description="No GPS receiver is installed or reporting coordinates yet. Coordinates are shown as Unavailable, never 0, 0."
         />
       )}
       {gpsState === 'unknown' && (
         <StaleBox
           compact
+          badgeLabel="Unknown"
           title="GPS freshness unknown"
           description="Sample time is missing, so freshness cannot be verified."
           lastUpdated="Unknown"
@@ -541,7 +542,7 @@ export function MapNavigationPage({ page, headingRef }) {
       {gpsState === 'stale' && (
         <StaleBox
           compact
-          title="GPS data is stale"
+          title="GPS data is Stale"
           description={`No fresh GPS update received within ${(gpsMeta.staleAfterMs ?? 3000) / 1000} seconds.`}
           lastUpdated={lastUpdatedText}
         />
@@ -549,46 +550,166 @@ export function MapNavigationPage({ page, headingRef }) {
       {gpsState === 'no_fix' && (
         <StaleBox
           compact
+          badgeLabel="No fix"
           title="Waiting for GPS fix"
-          description="GPS receiver is reporting no valid position fix yet. Coordinates are hidden rather than showing 0, 0."
+          description="GPS receiver is reporting no valid position fix yet. No live marker is shown and coordinates are never shown as 0, 0."
           lastUpdated={lastUpdatedText}
         />
       )}
 
-      {/* Main layout: Coordinate Plot + Readings */}
+      {/* Main layout: Map Card + GPS Readings Card */}
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-12">
-        {/* Offline Plot Card */}
-        <section aria-label="Coordinate plot" className="sx-card p-5 space-y-4 xl:col-span-7">
+        <section aria-label="Position map" className="sx-card p-4 sm:p-5 space-y-4 xl:col-span-7">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
               <p className="sx-section-label">Position Map</p>
-              <h2 className="font-display text-[22px] font-bold text-ink">
-                Coordinate Plot
-              </h2>
+              <div className="flex flex-wrap items-center gap-2">
+                <h2 className="font-display text-[22px] font-bold text-ink">
+                  {useGoogleMaps ? 'Google Maps' : 'Plain Coordinate Grid'}
+                </h2>
+                <span
+                  data-testid="map-engine-badge"
+                  className={useGoogleMaps ? 'sx-badge-live inline-flex items-center px-2.5 py-0.5 text-[11px] font-semibold' : 'sx-badge-stale inline-flex items-center px-2.5 py-0.5 text-[11px] font-semibold'}
+                >
+                  {useGoogleMaps ? 'Google Maps' : 'Plain Grid Fallback'}
+                </span>
+              </div>
+              <p className="text-[12px] text-ink-muted">
+                Click or tap the map to set a reference destination (straight line &amp; distance only — never moves the rover).
+              </p>
             </div>
-            <button
-              type="button"
-              disabled={trail.length === 0}
-              onClick={() => conn.clearGpsTrail()}
-              className="sx-btn-secondary sx-btn-compact min-h-11 gap-2 px-4 text-[13px]"
-            >
-              <Trash2 className="h-4 w-4" aria-hidden="true" />
-              Clear Trail
-            </button>
+
+            <div className="flex flex-wrap items-center gap-2">
+              {mapsCfg.hasKey && !useGoogleMaps && (
+                <button
+                  type="button"
+                  onClick={handleRetryGoogleMaps}
+                  className="sx-btn-secondary sx-btn-compact min-h-11 gap-1.5 px-3 text-[13px]"
+                >
+                  <RefreshCw className="h-4 w-4" aria-hidden="true" />
+                  Retry Google Maps
+                </button>
+              )}
+              {useGoogleMaps && (
+                <button
+                  type="button"
+                  onClick={() => setPreferPlainGrid(true)}
+                  className="sx-btn-secondary sx-btn-compact min-h-11 px-3 text-[13px]"
+                >
+                  Use Plain Grid
+                </button>
+              )}
+              <button
+                type="button"
+                disabled={trail.length === 0}
+                onClick={() => conn.clearGpsTrail()}
+                className="sx-btn-secondary sx-btn-compact min-h-11 gap-1.5 px-3 text-[13px]"
+              >
+                <Trash2 className="h-4 w-4" aria-hidden="true" />
+                Clear Trail
+              </button>
+            </div>
           </div>
 
-          <OfflineCoordinatePlot
-            isSimulated={conn.isSimulated}
-            gps={gps}
-            gpsValid={gpsHasCoords && gpsState !== 'disconnected' && gpsState !== 'unavailable'}
-            headingDeg={effectiveHeading}
-            trail={trail}
-            markers={markers}
-          />
+          {!useGoogleMaps && (mapsFallbackReason || preferPlainGrid) && (
+            <div
+              data-testid="maps-fallback-notice"
+              role="note"
+              className="rounded-xl border border-stale-border bg-stale-bg px-3.5 py-2.5 text-[13px] text-stale-ink"
+            >
+              {preferPlainGrid
+                ? 'Switched to plain coordinate grid — no external map tiles loaded or saved offline.'
+                : mapsFallbackReason}
+            </div>
+          )}
+
+          {mapsStatus === 'loading' && !preferPlainGrid && mapsCfg.hasKey ? (
+            <div className="rounded-2xl border border-border bg-surface-subtle p-4 text-[14px] text-ink-muted">
+              Loading Google Maps JavaScript API… showing plain grid underneath until ready.
+            </div>
+          ) : null}
+
+          {useGoogleMaps ? (
+            <GoogleMapView
+              mapsBundle={mapsBundle}
+              gps={gps}
+              showRoverMarker={showRoverMarker}
+              isStale={gpsState === 'stale'}
+              isSimulated={conn.isSimulated}
+              headingDeg={effectiveHeading}
+              trail={trail}
+              historyPoints={historyData.points}
+              showHistoryOverlay={showHistoryOverlay}
+              historyIsSimulated={historyData.isSimulated}
+              markers={markers}
+              destination={destination}
+              onPickDestination={handlePickDestination}
+              onFallback={handleMapsFallback}
+            />
+          ) : (
+            <PlainGridMap
+              isSimulated={conn.isSimulated}
+              isStale={gpsState === 'stale'}
+              gps={gps}
+              showRoverMarker={showRoverMarker}
+              headingDeg={effectiveHeading}
+              trail={trail}
+              historyPoints={historyData.points}
+              showHistoryOverlay={showHistoryOverlay}
+              historyIsSimulated={historyData.isSimulated}
+              markers={markers}
+              destination={destination}
+              onPickDestination={handlePickDestination}
+            />
+          )}
+
+          {/* Reference destination distance readout */}
+          {destination && (
+            <div
+              data-testid="destination-readout"
+              className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-warning-border-strong bg-warning-bg-soft p-3 text-[13px] text-warning-ink-strong"
+            >
+              <div className="min-w-0 space-y-0.5 tabular-nums">
+                <p className="font-bold">
+                  Reference Destination (never moves the rover)
+                </p>
+                <p>
+                  {formatCoord(destination.lat_deg)}, {formatCoord(destination.lon_deg)} · Straight-line distance:{' '}
+                  <strong>
+                    {destinationDistanceM !== null
+                      ? formatDistanceMeters(destinationDistanceM)
+                      : 'Unavailable (no active fix)'}
+                  </strong>
+                  {destinationBearingDeg !== null
+                    ? ` · ${Math.round(destinationBearingDeg)}° ${compassDirection(destinationBearingDeg)}`
+                    : ''}
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                {canEditMarkers && (
+                  <button
+                    type="button"
+                    onClick={handleUseDestination}
+                    className="sx-btn-secondary sx-btn-compact min-h-11 px-3 text-[13px]"
+                  >
+                    Save as Waypoint
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => setDestination(null)}
+                  className="sx-btn-secondary sx-btn-compact min-h-11 gap-1 px-3 text-[13px]"
+                >
+                  <X className="h-4 w-4" aria-hidden="true" />
+                  Clear
+                </button>
+              </div>
+            </div>
+          )}
         </section>
 
         {/* GPS Readings Card */}
-        <section aria-label="Position readings" className="sx-card p-5 space-y-4 xl:col-span-5">
+        <section aria-label="Position readings" className="sx-card p-4 sm:p-5 space-y-4 xl:col-span-5">
           <div>
             <p className="sx-section-label">Position Details</p>
             <h2 className="font-display text-[22px] font-bold text-ink">
@@ -597,53 +718,53 @@ export function MapNavigationPage({ page, headingRef }) {
           </div>
 
           <dl className="grid grid-cols-2 gap-3 text-[14px]">
-            <div className="rounded-xl border border-border bg-canvas p-3">
+            <div className="min-w-0 rounded-xl border border-border bg-canvas p-3">
               <dt className="sx-section-label">Latitude</dt>
-              <dd className="font-display mt-1 text-[16px] font-bold text-ink tabular-nums">
+              <dd data-testid="gps-lat" className="font-display mt-1 truncate text-[15px] font-bold text-ink tabular-nums sm:text-[16px]">
                 {gpsHasCoords ? formatCoord(gps.lat_deg) : 'Unavailable'}
               </dd>
             </div>
-            <div className="rounded-xl border border-border bg-canvas p-3">
+            <div className="min-w-0 rounded-xl border border-border bg-canvas p-3">
               <dt className="sx-section-label">Longitude</dt>
-              <dd className="font-display mt-1 text-[16px] font-bold text-ink tabular-nums">
+              <dd data-testid="gps-lon" className="font-display mt-1 truncate text-[15px] font-bold text-ink tabular-nums sm:text-[16px]">
                 {gpsHasCoords ? formatCoord(gps.lon_deg) : 'Unavailable'}
               </dd>
             </div>
-            <div className="rounded-xl border border-border bg-canvas p-3">
+            <div className="min-w-0 rounded-xl border border-border bg-canvas p-3">
               <dt className="sx-section-label">Fix Quality</dt>
-              <dd className="font-display mt-1 text-[16px] font-bold text-ink">
+              <dd data-testid="gps-fix" className="font-display mt-1 text-[15px] font-bold text-ink sm:text-[16px]">
                 {gps ? formatFixType(gps.fix_type) : 'Unavailable'}
               </dd>
             </div>
-            <div className="rounded-xl border border-border bg-canvas p-3">
+            <div className="min-w-0 rounded-xl border border-border bg-canvas p-3">
               <dt className="sx-section-label">Satellites</dt>
-              <dd className="font-display mt-1 text-[16px] font-bold text-ink tabular-nums">
+              <dd data-testid="gps-sats" className="font-display mt-1 text-[15px] font-bold text-ink tabular-nums sm:text-[16px]">
                 {typeof gps?.satellites === 'number' ? gps.satellites : 'Unavailable'}
               </dd>
             </div>
-            <div className="rounded-xl border border-border bg-canvas p-3">
+            <div className="min-w-0 rounded-xl border border-border bg-canvas p-3">
               <dt className="sx-section-label">HDOP</dt>
-              <dd className="font-display mt-1 text-[16px] font-bold text-ink tabular-nums">
+              <dd className="font-display mt-1 break-words text-[15px] font-bold text-ink tabular-nums sm:text-[16px]">
                 {typeof gps?.hdop === 'number'
                   ? `${gps.hdop} (${hdopQualityLabel(gps.hdop)})`
                   : 'Unavailable'}
               </dd>
             </div>
-            <div className="rounded-xl border border-border bg-canvas p-3">
+            <div className="min-w-0 rounded-xl border border-border bg-canvas p-3">
               <dt className="sx-section-label">Altitude</dt>
-              <dd className="font-display mt-1 text-[16px] font-bold text-ink tabular-nums">
+              <dd className="font-display mt-1 text-[15px] font-bold text-ink tabular-nums sm:text-[16px]">
                 {typeof gps?.alt_m === 'number' ? `${gps.alt_m} m` : 'Unavailable'}
               </dd>
             </div>
-            <div className="rounded-xl border border-border bg-canvas p-3">
+            <div className="min-w-0 rounded-xl border border-border bg-canvas p-3">
               <dt className="sx-section-label">Ground Speed</dt>
-              <dd className="font-display mt-1 text-[16px] font-bold text-ink tabular-nums">
+              <dd className="font-display mt-1 text-[15px] font-bold text-ink tabular-nums sm:text-[16px]">
                 {typeof gps?.speed_mps === 'number' ? `${gps.speed_mps} m/s` : 'Unavailable'}
               </dd>
             </div>
-            <div className="rounded-xl border border-border bg-canvas p-3">
+            <div className="min-w-0 rounded-xl border border-border bg-canvas p-3">
               <dt className="sx-section-label">Heading</dt>
-              <dd className="font-display mt-1 flex items-center gap-1.5 text-[16px] font-bold text-ink tabular-nums">
+              <dd className="font-display mt-1 flex items-center gap-1.5 text-[15px] font-bold text-ink tabular-nums sm:text-[16px]">
                 <Compass className="h-4 w-4 text-accent" aria-hidden="true" />
                 {effectiveHeading !== null
                   ? `${Math.round(effectiveHeading)}° ${compassDirection(effectiveHeading)}`
@@ -661,66 +782,56 @@ export function MapNavigationPage({ page, headingRef }) {
         </section>
       </div>
 
-      {/* Reference Markers / Waypoints + Position History */}
+      {/* Reference Markers / Waypoints + Date-Filtered Position History */}
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-12">
-        <section aria-label="Markers and waypoints" className="sx-card p-6 space-y-4 xl:col-span-6">
-          <div className="flex flex-wrap items-start justify-between gap-2">
-            <div>
-              <p className="sx-section-label">Reference Pins</p>
-              <h2 className="font-display text-[22px] font-bold text-ink">
-                Markers &amp; Waypoints ({markers.length})
-              </h2>
-              <p className="text-[13px] text-ink-muted">
-                Saved locally in this browser for reference only — never sent to the rover.
-              </p>
-            </div>
-            {canEditMarkers && markers.length > 0 && !confirmClearMarkers && (
-              <button
-                type="button"
-                onClick={() => setConfirmClearMarkers(true)}
-                className="sx-btn-secondary sx-btn-compact min-h-11 px-4 text-[13px]"
-              >
-                Clear All
-              </button>
-            )}
-            {canEditMarkers && confirmClearMarkers && (
-              <div className="flex flex-wrap items-center gap-2">
-                <button
-                  type="button"
-                  onClick={handleClearAllMarkers}
-                  className="inline-flex min-h-11 items-center rounded-full bg-danger-solid px-4 py-2 text-[13px] font-semibold text-on-solid cursor-pointer"
-                >
-                  Confirm Clear
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setConfirmClearMarkers(false)}
-                  className="sx-btn-secondary sx-btn-compact min-h-11 px-4 text-[13px]"
-                >
-                  Cancel
-                </button>
-              </div>
-            )}
+        <section aria-label="Markers and waypoints" className="sx-card p-4 sm:p-6 space-y-4 xl:col-span-6">
+          <div>
+            <p className="sx-section-label">Reference Pins</p>
+            <h2 className="font-display text-[22px] font-bold text-ink">
+              Markers &amp; Waypoints ({markers.length})
+            </h2>
+            <p className="text-[13px] text-ink-muted">
+              Saved on the server as reference points only — never sent to move the rover.
+            </p>
           </div>
+
+          {markersError && (
+            <ErrorBox compact title="Markers error" description={markersError} />
+          )}
 
           {canEditMarkers ? (
             <form onSubmit={handleAddMarker} className="sx-card-pink space-y-3 p-4">
-              {markerError && <ErrorBox compact title="Marker not added" description={markerError} />}
+              {markerFormError && (
+                <ErrorBox compact title="Marker not saved" description={markerFormError} />
+              )}
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-                <div className="sm:col-span-3">
+                <div className="sm:col-span-2">
                   <label htmlFor="map-mk-label" className="sx-section-label block">
-                    Marker Label
+                    Label
                   </label>
                   <input
                     id="map-mk-label"
                     type="text"
                     maxLength={40}
-                    disabled={!gpsValidAndFresh}
                     value={markerLabel}
                     onChange={(e) => setMarkerLabel(e.target.value)}
                     placeholder="e.g., Gate Check"
-                    className="mt-1 w-full border border-border-strong bg-surface px-3 py-2 text-[14px] text-ink disabled:cursor-not-allowed disabled:bg-accent-disabled-bg disabled:text-ink-muted"
+                    className="mt-1 min-h-11 w-full rounded-xl border border-border-strong bg-surface px-3 py-2 text-[16px] text-ink sm:text-[14px]"
                   />
+                </div>
+                <div>
+                  <label htmlFor="map-mk-kind" className="sx-section-label block">
+                    Type
+                  </label>
+                  <select
+                    id="map-mk-kind"
+                    value={markerKind}
+                    onChange={(e) => setMarkerKind(e.target.value)}
+                    className="mt-1 min-h-11 w-full rounded-xl border border-border-strong bg-surface px-3 py-2 text-[16px] text-ink sm:text-[14px]"
+                  >
+                    <option value="marker">Marker</option>
+                    <option value="waypoint">Waypoint</option>
+                  </select>
                 </div>
                 <div>
                   <label htmlFor="map-mk-lat" className="sx-section-label block">
@@ -732,11 +843,10 @@ export function MapNavigationPage({ page, headingRef }) {
                     step="any"
                     min={-90}
                     max={90}
-                    disabled={!gpsValidAndFresh}
                     value={markerLat}
                     onChange={(e) => setMarkerLat(e.target.value)}
                     placeholder="28.613900"
-                    className="mt-1 w-full border border-border-strong bg-surface px-3 py-2 text-[14px] text-ink disabled:cursor-not-allowed disabled:bg-accent-disabled-bg disabled:text-ink-muted"
+                    className="mt-1 min-h-11 w-full rounded-xl border border-border-strong bg-surface px-3 py-2 text-[16px] text-ink sm:text-[14px]"
                   />
                 </div>
                 <div>
@@ -749,14 +859,13 @@ export function MapNavigationPage({ page, headingRef }) {
                     step="any"
                     min={-180}
                     max={180}
-                    disabled={!gpsValidAndFresh}
                     value={markerLon}
                     onChange={(e) => setMarkerLon(e.target.value)}
                     placeholder="77.209000"
-                    className="mt-1 w-full border border-border-strong bg-surface px-3 py-2 text-[14px] text-ink disabled:cursor-not-allowed disabled:bg-accent-disabled-bg disabled:text-ink-muted"
+                    className="mt-1 min-h-11 w-full rounded-xl border border-border-strong bg-surface px-3 py-2 text-[16px] text-ink sm:text-[14px]"
                   />
                 </div>
-                <div className="flex items-end">
+                <div className="flex flex-col justify-end gap-2">
                   <button
                     type="button"
                     disabled={!gpsValidAndFresh}
@@ -769,39 +878,45 @@ export function MapNavigationPage({ page, headingRef }) {
                 </div>
               </div>
 
-              <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 <button
                   type="submit"
-                  disabled={!gpsValidAndFresh}
+                  disabled={markerSubmitting}
                   className="sx-btn-primary sx-btn-compact min-h-11 gap-2 px-5 text-[14px]"
                 >
                   <Plus className="h-4 w-4" aria-hidden="true" />
-                  Add Marker
+                  {markerSubmitting ? 'Saving…' : markerKind === 'waypoint' ? 'Add Waypoint' : 'Add Marker'}
                 </button>
-                {!gpsValidAndFresh && (
-                  <p className="text-[12px] text-ink-muted">
-                    Requires a valid, fresh position fix.
-                  </p>
+                {destination && (
+                  <button
+                    type="button"
+                    onClick={handleUseDestination}
+                    className="sx-btn-secondary sx-btn-compact min-h-11 px-4 text-[13px]"
+                  >
+                    Use Destination
+                  </button>
                 )}
               </div>
             </form>
           ) : (
-            <p className="text-[13px] text-ink-muted">
-              Read-only view for role <strong className="text-ink">{user?.role || 'Unknown'}</strong>. Only Operator or Admin can manage markers.
+            <p className="rounded-xl border border-border bg-surface-subtle p-3 text-[13px] text-ink-muted">
+              Read-only view for role <strong className="text-ink">{user?.role || 'Unknown'}</strong>. Only Operator and Admin can add or delete markers and waypoints.
             </p>
           )}
 
-          {markers.length === 0 ? (
+          {markersLoading ? (
+            <p className="text-[13px] text-ink-muted">Loading saved markers…</p>
+          ) : markers.length === 0 ? (
             <EmptyBox
               compact
-              title="No markers saved"
-              description="Add a reference pin when a valid position fix is active."
+              title="No markers or waypoints saved"
+              description="Add a reference pin with valid coordinates, or click the map and save a destination."
             />
           ) : (
             <ul className="divide-y divide-border rounded-xl border border-border">
               {markers.map((m) => {
-                const dist = gpsValidAndFresh
-                  ? haversineMeters(gps.lat_deg, gps.lon_deg, m.lat, m.lon)
+                const dist = showRoverMarker
+                  ? haversineMeters(gps.lat_deg, gps.lon_deg, m.lat_deg, m.lon_deg)
                   : null;
                 return (
                   <li key={m.id} className="flex flex-wrap items-center justify-between gap-2 p-3">
@@ -809,6 +924,9 @@ export function MapNavigationPage({ page, headingRef }) {
                       <p className="flex flex-wrap items-center gap-2 font-semibold text-ink">
                         <MapPin className="h-4 w-4 shrink-0 text-accent" aria-hidden="true" />
                         <span>{m.label}</span>
+                        <span className="rounded-full border border-border bg-surface-subtle px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wide text-ink-muted">
+                          {m.kind === 'waypoint' ? 'Waypoint' : 'Marker'}
+                        </span>
                         {m.simulated && (
                           <span className="sx-badge-lavender px-2 py-0.5 text-[11px] font-semibold">
                             Simulated
@@ -816,18 +934,18 @@ export function MapNavigationPage({ page, headingRef }) {
                         )}
                       </p>
                       <p className="text-[12px] text-ink-muted tabular-nums">
-                        {formatCoord(m.lat)}, {formatCoord(m.lon)}
-                        {dist !== null ? ` · ${formatMeters(dist)} away` : ''}
+                        {formatCoord(m.lat_deg)}, {formatCoord(m.lon_deg)}
+                        {dist !== null ? ` · ${formatDistanceMeters(dist)} away` : ''}
                       </p>
                     </div>
                     {canEditMarkers && (
                       <button
                         type="button"
                         onClick={() => handleRemoveMarker(m.id)}
-                        aria-label={`Remove marker ${m.label}`}
+                        aria-label={`Delete ${m.kind} ${m.label}`}
                         className="sx-btn-secondary sx-btn-compact min-h-11 px-4 text-[13px]"
                       >
-                        Remove
+                        Delete
                       </button>
                     )}
                   </li>
@@ -837,62 +955,156 @@ export function MapNavigationPage({ page, headingRef }) {
           )}
         </section>
 
-        <section aria-label="Position history" className="sx-card p-6 space-y-4 xl:col-span-6">
-          <div>
-            <p className="sx-section-label">Movement Trail</p>
-            <h2 className="font-display text-[22px] font-bold text-ink">
-              Position History ({trail.length})
-            </h2>
-            <p className="text-[13px] text-ink-muted">
-              Latest valid fixes collected in this session (up to 40 points).
-            </p>
+        {/* Position History with Date Filter */}
+        <section aria-label="Position history" className="sx-card p-4 sm:p-6 space-y-4 xl:col-span-6">
+          <div className="flex flex-wrap items-start justify-between gap-2">
+            <div>
+              <p className="sx-section-label">Route &amp; Trail History</p>
+              <div className="flex flex-wrap items-center gap-2">
+                <h2 className="font-display text-[22px] font-bold text-ink">
+                  Position History ({historyData.points.length})
+                </h2>
+                <span
+                  data-testid="history-route-badge"
+                  className={historyData.isSimulated ? 'sx-badge-lavender px-2.5 py-0.5 text-[11px] font-semibold' : 'sx-badge-live px-2.5 py-0.5 text-[11px] font-semibold'}
+                >
+                  {historyData.routeLabel}
+                </span>
+              </div>
+              <p className="text-[13px] text-ink-muted">
+                Saved valid fixes (UTC dates) · Live session trail: {trail.length} pts.
+              </p>
+            </div>
+            <label className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-full border border-border bg-surface-subtle px-3 text-[13px] font-semibold text-ink">
+              <input
+                type="checkbox"
+                checked={showHistoryOverlay}
+                onChange={(e) => setShowHistoryOverlay(e.target.checked)}
+                className="h-4 w-4 accent-accent"
+              />
+              Show route on map
+            </label>
           </div>
 
-          {trail.length === 0 ? (
+          {/* Date filter */}
+          <div className="rounded-xl border border-border bg-surface-subtle p-3 space-y-2.5">
+            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+              <div>
+                <label htmlFor="map-hist-from" className="sx-section-label flex items-center gap-1">
+                  <Calendar className="h-3.5 w-3.5" aria-hidden="true" />
+                  From Date (UTC)
+                </label>
+                <input
+                  id="map-hist-from"
+                  type="date"
+                  value={dateFrom}
+                  onChange={(e) => setDateFrom(e.target.value)}
+                  className="mt-1 min-h-11 w-full min-w-0 max-w-full rounded-xl border border-border-strong bg-surface px-3 py-2 text-[16px] text-ink sm:text-[14px]"
+                />
+              </div>
+              <div className="min-w-0">
+                <label htmlFor="map-hist-to" className="sx-section-label flex items-center gap-1">
+                  <Calendar className="h-3.5 w-3.5" aria-hidden="true" />
+                  To Date (UTC)
+                </label>
+                <input
+                  id="map-hist-to"
+                  type="date"
+                  value={dateTo}
+                  onChange={(e) => setDateTo(e.target.value)}
+                  className="mt-1 min-h-11 w-full min-w-0 max-w-full rounded-xl border border-border-strong bg-surface px-3 py-2 text-[16px] text-ink sm:text-[14px]"
+                />
+              </div>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setDateFrom('');
+                  setDateTo('');
+                }}
+                className="sx-btn-secondary sx-btn-compact min-h-11 px-3 text-[13px]"
+              >
+                All Dates
+              </button>
+              {historyData.dates.slice(0, 4).map((d) => (
+                <button
+                  key={d}
+                  type="button"
+                  onClick={() => {
+                    setDateFrom(d);
+                    setDateTo(d);
+                  }}
+                  className="sx-btn-secondary sx-btn-compact min-h-11 px-3 text-[12px] tabular-nums"
+                >
+                  {d}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {historyError && (
+            <ErrorBox compact title="History error" description={historyError} />
+          )}
+
+          {historyLoading ? (
+            <p className="text-[13px] text-ink-muted">Loading position history…</p>
+          ) : historyData.points.length === 0 ? (
             <EmptyBox
               compact
-              title="No position history yet"
-              description="Valid GPS readings will appear here as they arrive."
+              title="No saved positions match this date filter"
+              description="Valid GPS fixes are recorded automatically as they arrive. Try clearing the date filter."
             />
           ) : (
             <>
               <div className="space-y-2.5 md:hidden" aria-label="Position history cards">
-                {[...trail].reverse().map((pt, idx) => (
-                  <article key={`${pt.t}-${idx}`} className="rounded-xl border border-border bg-surface-subtle p-3 text-[12px] tabular-nums space-y-1">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="font-semibold text-ink">{pt.lat.toFixed(5)}°, {pt.lon.toFixed(5)}°</span>
-                      <span className="text-ink-muted">{formatLocalTime(pt.t)}</span>
+                {[...historyData.points].reverse().slice(0, 30).map((pt) => (
+                  <article
+                    key={pt.id}
+                    className="rounded-xl border border-border bg-surface-subtle p-3 text-[12px] tabular-nums space-y-1"
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="font-semibold text-ink">
+                        {pt.lat_deg.toFixed(5)}°, {pt.lon_deg.toFixed(5)}°
+                      </span>
+                      <span className={pt.simulated ? 'sx-badge-lavender px-2 py-0.5 text-[10px] font-semibold' : 'sx-badge-live px-2 py-0.5 text-[10px] font-semibold'}>
+                        {pt.simulated ? 'Simulated' : 'Recorded'}
+                      </span>
                     </div>
+                    <p className="text-ink-muted">{formatUtcTimestamp(pt.timestampUtc)}</p>
                     <p className="text-ink-muted">
-                      {formatFixType(pt.fixType)} · {pt.satellites ?? 'Unknown'} sats · {pt.speed !== null ? `${pt.speed} m/s` : 'Unknown'}
+                      {formatFixType(pt.fix_type)} · {pt.satellites ?? 'Unknown'} sats ·{' '}
+                      {typeof pt.speed_mps === 'number' ? `${pt.speed_mps} m/s` : 'Unknown'}
                     </p>
                   </article>
                 ))}
               </div>
-              <div className="hidden overflow-x-auto rounded-xl border border-border md:block">
-                <table className="w-full min-w-[460px] border-collapse text-left text-[13px]">
-                  <thead className="bg-surface-subtle text-[12px] font-semibold uppercase tracking-[0.06em] text-ink-muted">
+              <div className="hidden max-h-96 overflow-auto rounded-xl border border-border md:block">
+                <table className="w-full min-w-[480px] border-collapse text-left text-[13px]">
+                  <thead className="sticky top-0 bg-surface-subtle text-[12px] font-semibold uppercase tracking-[0.06em] text-ink-muted">
                     <tr>
-                      <th className="border-b border-border px-3 py-2">Time</th>
+                      <th className="border-b border-border px-3 py-2">Time (UTC)</th>
                       <th className="border-b border-border px-3 py-2">Coordinates</th>
                       <th className="border-b border-border px-3 py-2">Fix</th>
                       <th className="border-b border-border px-3 py-2">Sats</th>
-                      <th className="border-b border-border px-3 py-2">Speed</th>
+                      <th className="border-b border-border px-3 py-2">Source</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-border tabular-nums">
-                    {[...trail].reverse().map((pt, idx) => (
-                      <tr key={`${pt.t}-${idx}`}>
+                    {[...historyData.points].reverse().slice(0, 100).map((pt) => (
+                      <tr key={pt.id}>
                         <td className="whitespace-nowrap px-3 py-2 text-ink-muted">
-                          {formatLocalTime(pt.t)}
+                          {formatUtcTimestamp(pt.timestampUtc)}
                         </td>
                         <td className="whitespace-nowrap px-3 py-2 text-ink">
-                          {pt.lat.toFixed(5)}°, {pt.lon.toFixed(5)}°
+                          {pt.lat_deg.toFixed(5)}°, {pt.lon_deg.toFixed(5)}°
                         </td>
-                        <td className="px-3 py-2 text-ink">{formatFixType(pt.fixType)}</td>
+                        <td className="px-3 py-2 text-ink">{formatFixType(pt.fix_type)}</td>
                         <td className="px-3 py-2 text-ink">{pt.satellites ?? 'Unknown'}</td>
-                        <td className="px-3 py-2 text-ink">
-                          {pt.speed !== null ? `${pt.speed} m/s` : 'Unknown'}
+                        <td className="px-3 py-2">
+                          <span className={pt.simulated ? 'sx-badge-lavender px-2 py-0.5 text-[11px] font-semibold' : 'sx-badge-live px-2 py-0.5 text-[11px] font-semibold'}>
+                            {pt.simulated ? 'Simulated' : 'Recorded'}
+                          </span>
                         </td>
                       </tr>
                     ))}
@@ -903,6 +1115,68 @@ export function MapNavigationPage({ page, headingRef }) {
           )}
         </section>
       </div>
+
+      {/* Admin-only simulator GPS test bar (never shown on real rover or non-Admin roles) */}
+      {isAdmin && conn.isSimulated && (
+        <section aria-label="Simulated GPS test controls" className="sx-card p-4 sm:p-5 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <p className="sx-section-label">Admin Only · Simulator</p>
+              <h2 className="font-display text-[18px] font-bold text-ink">
+                Test GPS States
+              </h2>
+            </div>
+            {simGpsStatus && (
+              <span className="text-[12px] text-ink-muted">
+                Mode: <strong className="text-ink">{simGpsStatus.stopped ? 'stale (stopped)' : simGpsStatus.gpsMode}</strong>
+              </span>
+            )}
+          </div>
+          {simError && <ErrorBox compact title="Simulator error" description={simError} />}
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              disabled={simBusy}
+              onClick={() => handleSimGpsPreset({ gpsMode: 'ok', stoppedSensors: { gps: false } })}
+              className="sx-btn-secondary sx-btn-compact min-h-11 px-4 text-[13px]"
+            >
+              Normal Fix
+            </button>
+            <button
+              type="button"
+              disabled={simBusy}
+              onClick={() => handleSimGpsPreset({ gpsMode: 'route', stoppedSensors: { gps: false } })}
+              className="sx-btn-secondary sx-btn-compact min-h-11 px-4 text-[13px]"
+            >
+              Simulated Route
+            </button>
+            <button
+              type="button"
+              disabled={simBusy}
+              onClick={() => handleSimGpsPreset({ gpsMode: 'no_fix', stoppedSensors: { gps: false } })}
+              className="sx-btn-secondary sx-btn-compact min-h-11 px-4 text-[13px]"
+            >
+              No fix
+            </button>
+            <button
+              type="button"
+              disabled={simBusy}
+              onClick={() => handleSimGpsPreset({ gpsMode: 'unavailable', stoppedSensors: { gps: false } })}
+              className="sx-btn-secondary sx-btn-compact min-h-11 px-4 text-[13px]"
+            >
+              No GPS
+            </button>
+            <button
+              type="button"
+              disabled={simBusy}
+              onClick={() => handleSimGpsPreset({ gpsMode: 'ok', stoppedSensors: { gps: true } })}
+              className="sx-btn-secondary sx-btn-compact min-h-11 px-4 text-[13px]"
+            >
+              Stale GPS
+            </button>
+          </div>
+        </section>
+      )}
     </div>
   );
 }

@@ -78,6 +78,7 @@ export function StateBox({
   state = 'empty',
   title,
   description,
+  badgeLabel,
   lastUpdated,
   actionLabel,
   onAction,
@@ -87,6 +88,7 @@ export function StateBox({
 }) {
   const config = STATE_CONFIG[state] || STATE_CONFIG.empty;
   const Icon = config.icon;
+  const resolvedLabel = badgeLabel ?? config.label;
   const resolvedTitle = title ?? config.defaultTitle;
   const resolvedDescription = description ?? config.defaultDescription;
 
@@ -95,7 +97,7 @@ export function StateBox({
       role={config.role}
       aria-live={config.role === 'alert' ? 'assertive' : 'polite'}
       aria-busy={config.ariaBusy || undefined}
-      aria-label={`${config.label}: ${resolvedTitle}`}
+      aria-label={`${resolvedLabel}: ${resolvedTitle}`}
       className={`rounded-2xl border shadow-[0_2px_10px_rgb(23_19_16_/_0.04)] ${compact ? 'p-4' : 'p-6'} ${config.containerClass} ${className}`}
     >
       <div className="flex items-start gap-3">
@@ -113,7 +115,7 @@ export function StateBox({
             <span
               className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-[12px] font-semibold ${config.badgeClass}`}
             >
-              {config.label}
+              {resolvedLabel}
             </span>
             <h3 className="font-display text-[18px] font-bold leading-snug text-ink">
               {resolvedTitle}

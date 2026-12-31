@@ -64,6 +64,37 @@ export function projectToMeters(lat, lon, originLat, originLon) {
   return { x, y };
 }
 
+export function unprojectFromMeters(x, y, originLat, originLon) {
+  const cosLat = Math.max(0.01, Math.cos(originLat * DEG_TO_RAD));
+  const lat = originLat + (y / EARTH_RADIUS_M) / DEG_TO_RAD;
+  const lon = originLon + (x / (EARTH_RADIUS_M * cosLat)) / DEG_TO_RAD;
+  if (!isValidCoordinate(lat, lon)) return null;
+  return {
+    lat_deg: Number(lat.toFixed(6)),
+    lon_deg: Number(lon.toFixed(6)),
+  };
+}
+
+export function bearingDegrees(lat1, lon1, lat2, lon2) {
+  if (!isValidCoordinate(lat1, lon1) || !isValidCoordinate(lat2, lon2)) return null;
+  const phi1 = lat1 * DEG_TO_RAD;
+  const phi2 = lat2 * DEG_TO_RAD;
+  const dLam = (lon2 - lon1) * DEG_TO_RAD;
+  const y = Math.sin(dLam) * Math.cos(phi2);
+  const x =
+    Math.cos(phi1) * Math.sin(phi2) -
+    Math.sin(phi1) * Math.cos(phi2) * Math.cos(dLam);
+  const deg = (Math.atan2(y, x) * 180) / Math.PI;
+  return ((deg % 360) + 360) % 360;
+}
+
+export function formatDistanceMeters(m) {
+  if (typeof m !== 'number' || !Number.isFinite(m)) return 'Unavailable';
+  if (m >= 1000) return `${(m / 1000).toFixed(2)} km`;
+  if (m >= 10) return `${Math.round(m)} m`;
+  return `${m.toFixed(1)} m`;
+}
+
 export function haversineMeters(lat1, lon1, lat2, lon2) {
   if (!isValidCoordinate(lat1, lon1) || !isValidCoordinate(lat2, lon2)) return null;
   const phi1 = lat1 * DEG_TO_RAD;

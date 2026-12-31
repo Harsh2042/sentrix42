@@ -455,6 +455,8 @@ export function installDemoRuntime() {
       aiFailed: false,
     },
     stoppedSensors: { ultrasonic: false, ir: false, gps: false, temperature: false },
+    gpsMode: 'ok',
+    gpsRouteStep: 0,
     simClockMode: 'epoch',
     settings: {
       general: { robotName: 'Sentrix 2', timezone: 'local', hourFormat: '24h', dateOrder: 'iso', updatedAt: null, updatedBy: null },
@@ -501,6 +503,17 @@ export function installDemoRuntime() {
     devices: seededDevices,
     firmwareHistory: seededFirmware,
     analyticsSamples: seededAnalytics,
+    mapMarkers: [],
+    gpsHistory: (() => {
+      const todayIso = new Date(startedAt).toISOString().slice(0, 10);
+      const yestIso = new Date(startedAt - 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+      return [
+        { id: 1, epochMs: startedAt - 24 * 60 * 60 * 1000 - 20000, timestampUtc: `${yestIso}T10:00:00.000Z`, dateUtc: yestIso, simulated: true, fix_type: '3d', lat_deg: 28.6136, lon_deg: 77.2086, alt_m: 215.5, speed_mps: 0.4, heading_deg: 45, hdop: 1.2, satellites: 8, fix_age_ms: 210 },
+        { id: 2, epochMs: startedAt - 24 * 60 * 60 * 1000 - 10000, timestampUtc: `${yestIso}T10:00:10.000Z`, dateUtc: yestIso, simulated: true, fix_type: '3d', lat_deg: 28.6138, lon_deg: 77.2088, alt_m: 215.8, speed_mps: 0.4, heading_deg: 48, hdop: 1.1, satellites: 9, fix_age_ms: 200 },
+        { id: 3, epochMs: startedAt - 20000, timestampUtc: `${todayIso}T09:59:40.000Z`, dateUtc: todayIso, simulated: true, fix_type: '3d', lat_deg: 28.61385, lon_deg: 77.2089, alt_m: 216.0, speed_mps: 0.3, heading_deg: 110, hdop: 1.2, satellites: 8, fix_age_ms: 220 },
+        { id: 4, epochMs: startedAt - 10000, timestampUtc: `${todayIso}T09:59:50.000Z`, dateUtc: todayIso, simulated: true, fix_type: '3d', lat_deg: 28.6139, lon_deg: 77.209, alt_m: 216.0, speed_mps: 0, heading_deg: 142, hdop: 1.2, satellites: 8, fix_age_ms: 220 },
+      ];
+    })(),
     alerts: [],
     modeHistory: [
       {
@@ -808,7 +821,30 @@ export function installDemoRuntime() {
     const p = payloads();
     if (tick % 10 === 0) {
       if (!state.stoppedSensors.ir) { cache.irDist = state.faults.irTriggered ? 0 : 1; cache.irAt = now; }
-      if (!state.stoppedSensors.gps) { cache.gps = { ...cache.gps, speed_mps: state.speedPct > 0 ? Number((state.speedPct * 0.01).toFixed(2)) : 0 }; cache.gpsAt = now; }
+      if (!state.stoppedSensors.gps) {
+        if (state.gpsMode === 'unavailable') {
+          cache.gps = null;
+        } else if (state.gpsMode === 'no_fix') {
+          cache.gps = { fix_type: 'none', lat_deg: null, lon_deg: null, alt_m: null, speed_mps: null, heading_deg: null, hdop: null, satellites: 0, fix_age_ms: null };
+        } else if (state.gpsMode === 'route') {
+          state.gpsRouteStep += 1;
+          const ang = (state.gpsRouteStep * 12) * (Math.PI / 180);
+          cache.gps = {
+            fix_type: '3d',
+            lat_deg: Number((28.6139 + Math.sin(ang) * 0.00045).toFixed(6)),
+            lon_deg: Number((77.209 + Math.cos(ang) * 0.00045).toFixed(6)),
+            alt_m: 216.0,
+            speed_mps: 0.65,
+            heading_deg: Math.round(((state.gpsRouteStep * 12) + 90) % 360),
+            hdop: 1.2,
+            satellites: 8,
+            fix_age_ms: 220,
+          };
+        } else {
+          cache.gps = { fix_type: '3d', lat_deg: 28.6139, lon_deg: 77.209, alt_m: 216.0, speed_mps: state.speedPct > 0 ? Number((state.speedPct * 0.01).toFixed(2)) : 0, heading_deg: 142.0, hdop: 1.2, satellites: 8, fix_age_ms: 220 };
+        }
+        cache.gpsAt = now;
+      }
       broadcast('telemetry.system', p.system);
       broadcast('telemetry.network', p.network);
       broadcast('telemetry.battery', p.battery);
@@ -849,6 +885,7 @@ export function installDemoRuntime() {
       chargingState: state.chargingState,
       maxSpeedPct: state.settings.motors.maxSpeedLimitPct,
       stoppedSensors: { ...state.stoppedSensors },
+      gpsMode: state.gpsMode,
       simClockMode: state.simClockMode,
       faults: { ...state.faults },
       uptimeMs: Date.now() - startedAt,
@@ -862,6 +899,19 @@ export function installDemoRuntime() {
     if (typeof body.hasAiInstalled === 'boolean') state.hasAiInstalled = body.hasAiInstalled;
     if (typeof body.hasCurrentSensor === 'boolean') state.hasCurrentSensor = body.hasCurrentSensor;
     if (typeof body.hasFuelGauge === 'boolean') state.hasFuelGauge = body.hasFuelGauge;
+    if (body.stoppedSensors && typeof body.stoppedSensors === 'object') {
+      for (const k of ['ultrasonic', 'ir', 'gps', 'temperature']) {
+        if (typeof body.stoppedSensors[k] === 'boolean') state.stoppedSensors[k] = body.stoppedSensors[k];
+      }
+    }
+    if (['ok', 'route', 'no_fix', 'unavailable'].includes(body.gpsMode)) {
+      state.gpsMode = body.gpsMode;
+      if (body.gpsMode === 'route') state.gpsRouteStep = 0;
+      if (body.gpsMode === 'unavailable') cache.gps = null;
+      else if (body.gpsMode === 'no_fix') cache.gps = { fix_type: 'none', lat_deg: null, lon_deg: null, alt_m: null, speed_mps: null, heading_deg: null, hdop: null, satellites: 0, fix_age_ms: null };
+      else cache.gps = { fix_type: '3d', lat_deg: 28.6139, lon_deg: 77.209, alt_m: 216.0, speed_mps: 0, heading_deg: 142.0, hdop: 1.2, satellites: 8, fix_age_ms: 220 };
+      cache.gpsAt = Date.now();
+    }
     if (body.chargingState === null || ['charging', 'discharging', 'full', 'idle'].includes(body.chargingState)) {
       state.chargingState = body.chargingState;
     }
@@ -1902,6 +1952,57 @@ export function installDemoRuntime() {
     }
 
     // Simulated Device Management (in-browser only, zero server/rover calls)
+    if (p === '/api/map/markers' && method === 'GET') {
+      return jsonRes({ isSimulated: true, markers: state.mapMarkers });
+    }
+    if (p === '/api/map/markers' && method === 'POST') {
+      if (!isAuth) return jsonRes({ error: 'Operator or Admin role required.' }, 403);
+      const b = readBody();
+      const label = String(b.label || '').trim().slice(0, 40);
+      const lat = Number(b.lat_deg);
+      const lon = Number(b.lon_deg);
+      const kind = b.kind === 'waypoint' ? 'waypoint' : 'marker';
+      if (!label) return jsonRes({ error: 'Enter a marker label (1–40 characters).' }, 400);
+      if (!Number.isFinite(lat) || !Number.isFinite(lon) || lat < -90 || lat > 90 || lon < -180 || lon > 180) {
+        return jsonRes({ error: 'Enter valid latitude (-90 to 90) and longitude (-180 to 180).' }, 400);
+      }
+      const created = {
+        id: `mk-demo-${Date.now().toString(16)}`,
+        label,
+        kind,
+        lat_deg: Number(lat.toFixed(6)),
+        lon_deg: Number(lon.toFixed(6)),
+        notes: '',
+        simulated: true,
+        createdBy: currentUser.username,
+        createdByRole: role,
+        createdAt: Date.now(),
+        timestampUtc: new Date().toISOString(),
+      };
+      state.mapMarkers.push(created);
+      return jsonRes({ ok: true, marker: created, isSimulated: true, markers: state.mapMarkers }, 201);
+    }
+    const mapDelM = p.match(/^\/api\/map\/markers\/([^/]+)$/);
+    if (mapDelM && method === 'DELETE') {
+      if (!isAuth) return jsonRes({ error: 'Operator or Admin role required.' }, 403);
+      const id = decodeURIComponent(mapDelM[1]);
+      const idx = state.mapMarkers.findIndex((m) => m.id === id);
+      if (idx === -1) return jsonRes({ error: 'Marker not found.' }, 404);
+      state.mapMarkers.splice(idx, 1);
+      return jsonRes({ ok: true, deletedId: id, isSimulated: true, markers: state.mapMarkers });
+    }
+    if (p === '/api/map/history' && method === 'GET') {
+      const df = parsed.searchParams.get('dateFrom') || '';
+      const dt = parsed.searchParams.get('dateTo') || '';
+      const pts = state.gpsHistory.filter((pt) => {
+        if (df && pt.dateUtc < df) return false;
+        if (dt && pt.dateUtc > dt) return false;
+        return true;
+      });
+      const dates = [...new Set(state.gpsHistory.map((pt) => pt.dateUtc))].sort().reverse();
+      return jsonRes({ isSimulated: true, routeLabel: 'Simulated', timezone: 'UTC', totalMatching: pts.length, dates, points: pts });
+    }
+
     if (p === '/api/devices' && method === 'GET') {
       return jsonRes({ devices: state.devices, firmwareHistory: state.firmwareHistory });
     }

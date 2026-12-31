@@ -86,6 +86,8 @@ const simState = {
     gps: false,
     temperature: false,
   },
+  gpsMode: 'ok', // 'ok' | 'route' | 'no_fix' | 'unavailable'
+  gpsRouteStep: 0,
   simClockMode: 'epoch', // 'epoch' | 'uptime' | 'omit'
 };
 
@@ -133,6 +135,45 @@ function refreshIrSample(now = Date.now()) {
 
 function refreshGpsSample(now = Date.now()) {
   if (simState.stoppedSensors.gps) return;
+  if (simState.gpsMode === 'unavailable') {
+    sensorCache.gps = null;
+    sensorCache.gpsUpdatedAt = sampleTimestamp(now);
+    return;
+  }
+  if (simState.gpsMode === 'no_fix') {
+    sensorCache.gps = {
+      fix_type: 'none',
+      lat_deg: null,
+      lon_deg: null,
+      alt_m: null,
+      speed_mps: null,
+      heading_deg: null,
+      hdop: null,
+      satellites: 0,
+      fix_age_ms: null,
+    };
+    sensorCache.gpsUpdatedAt = sampleTimestamp(now);
+    return;
+  }
+  if (simState.gpsMode === 'route') {
+    simState.gpsRouteStep += 1;
+    const angle = (simState.gpsRouteStep * 12) * (Math.PI / 180);
+    const radiusDeg = 0.00045; // ~50 m simulated loop near 28.6139, 77.209
+    const heading = Math.round(((simState.gpsRouteStep * 12) + 90) % 360);
+    sensorCache.gps = {
+      fix_type: '3d',
+      lat_deg: Number((28.6139 + Math.sin(angle) * radiusDeg).toFixed(6)),
+      lon_deg: Number((77.209 + Math.cos(angle) * radiusDeg).toFixed(6)),
+      alt_m: 216.0,
+      speed_mps: 0.65,
+      heading_deg: heading,
+      hdop: 1.2,
+      satellites: 8,
+      fix_age_ms: 220,
+    };
+    sensorCache.gpsUpdatedAt = sampleTimestamp(now);
+    return;
+  }
   sensorCache.gps = {
     fix_type: '3d',
     lat_deg: 28.6139,
@@ -910,6 +951,7 @@ function getSimStatus() {
     chargingState: simState.chargingState,
     maxSpeedPct: simMaxSpeedPct,
     stoppedSensors: { ...simState.stoppedSensors },
+    gpsMode: simState.gpsMode,
     simClockMode: simState.simClockMode,
     faults: { ...simState.faults },
     uptimeMs: uptimeMs(),
@@ -1092,6 +1134,13 @@ const server = http.createServer(async (req, res) => {
           }
         }
         console.log(`[SIMULATED] stoppedSensors: ${JSON.stringify(simState.stoppedSensors)}`);
+        emitStream('sensors');
+      }
+      if (['ok', 'route', 'no_fix', 'unavailable'].includes(body.gpsMode)) {
+        simState.gpsMode = body.gpsMode;
+        if (body.gpsMode === 'route') simState.gpsRouteStep = 0;
+        refreshGpsSample(Date.now());
+        console.log(`[SIMULATED] gpsMode: ${simState.gpsMode}`);
         emitStream('sensors');
       }
       if (body.simClockMode === 'epoch' || body.simClockMode === 'uptime' || body.simClockMode === 'omit') {

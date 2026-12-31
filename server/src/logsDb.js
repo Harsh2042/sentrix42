@@ -190,6 +190,38 @@ export function initLogsDb() {
       created_at_ms INTEGER NOT NULL
     );
     CREATE INDEX IF NOT EXISTS idx_fw_hist_created ON firmware_history(created_at_ms DESC, id DESC);
+    CREATE TABLE IF NOT EXISTS map_markers (
+      id TEXT PRIMARY KEY,
+      label TEXT NOT NULL,
+      kind TEXT NOT NULL DEFAULT 'marker',
+      lat_deg REAL NOT NULL,
+      lon_deg REAL NOT NULL,
+      notes TEXT,
+      is_simulated INTEGER NOT NULL DEFAULT 0,
+      created_by TEXT NOT NULL,
+      created_by_role TEXT NOT NULL,
+      created_at_ms INTEGER NOT NULL,
+      timestamp_utc TEXT NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS idx_map_markers_sim ON map_markers(is_simulated, created_at_ms ASC);
+    CREATE TABLE IF NOT EXISTS gps_history (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      epoch_ms INTEGER NOT NULL,
+      timestamp_utc TEXT NOT NULL,
+      date_utc TEXT NOT NULL,
+      is_simulated INTEGER NOT NULL DEFAULT 0,
+      fix_type TEXT NOT NULL,
+      lat_deg REAL NOT NULL,
+      lon_deg REAL NOT NULL,
+      alt_m REAL,
+      speed_mps REAL,
+      heading_deg REAL,
+      hdop REAL,
+      satellites INTEGER,
+      fix_age_ms INTEGER
+    );
+    CREATE INDEX IF NOT EXISTS idx_gps_history_sim_epoch ON gps_history(is_simulated, epoch_ms DESC, id DESC);
+    CREATE INDEX IF NOT EXISTS idx_gps_history_date ON gps_history(is_simulated, date_utc);
   `);
   // Safe migrations for existing sentrix-logs.sqlite files from Phase 19.
   for (const colSql of [
@@ -242,6 +274,7 @@ export function pruneOldLogs(overrideDays = null) {
     const cutoffMs = Date.now() - days * 24 * 60 * 60 * 1000;
     const res = conn.prepare('DELETE FROM logs WHERE epoch_ms < ?').run(cutoffMs);
     conn.prepare('DELETE FROM analytics_samples WHERE epoch_ms < ?').run(cutoffMs);
+    conn.prepare('DELETE FROM gps_history WHERE epoch_ms < ?').run(cutoffMs);
     const expiredAi = conn.prepare('SELECT snapshot_file FROM ai_events WHERE epoch_ms < ?').all(cutoffMs);
     conn.prepare('DELETE FROM ai_events WHERE epoch_ms < ?').run(cutoffMs);
     for (const row of expiredAi) {
