@@ -416,7 +416,8 @@
 | Honest GPS states: `No GPS` → `Unavailable` (never `0, 0`, no marker), `No fix` → `No fix` (no live marker), `Stale` (> 3 s), `Simulated` route trail & history badge, `Recorded` label for real bucket, no autonomous/indoor claims | PASS | Edge `verify-map.mjs`: `MAP-NO-FIX`, `MAP-NO-GPS`, `MAP-STALE`, `MAP-SIM-ROUTE`, `MAP-SIM-LABELS-AND-ESTOP`, `map-grid-1280.png`, `map-nofix-1280.png`. |
 | `360 px` mobile layout (`sw=360, cw=360`, fixed `StatusChip` `sr-only` leak in `TopBar.jsx`, buttons `>= 44 px`, inputs `>= 16 px`, mobile history cards), `Viewer` read-only UI, `Emergency Stop` visible and latches E-stop, zero console errors | PASS | Edge `verify-map.mjs`: `MAP-MOBILE-360`, `MAP-VIEWER-READONLY`, `MAP-ESTOP-WORKS`, `MAP-NO-CONSOLE-ERRORS`. |
 | Production Vite builds (default and Demo Mode `VITE_DEMO_MODE=true`) pass cleanly; zero hardcoded hex colours in new/edited Map files | PASS | `vite build` default & Demo exited `0`; `MapNavigationPage.jsx`, `GoogleMapView.jsx`, `PlainGridMap.jsx`, `googleMapsLoader.js` = `0` hex literals. |
-| Live Google Maps tile rendering with a real billing-enabled `VITE_GOOGLE_MAPS_API_KEY` & real GPS hardware fix | NOT TESTED | No real Google Maps API key or physical GPS receiver present during verification. |
+| Live Google Maps tile rendering with `VITE_GOOGLE_MAPS_API_KEY` loaded from gitignored `web/.env` | PASS | Edge `verify-live-gmaps.mjs` (`gmaps-live-1280.png`): `engine="Google Maps"`, `hasGoogleCanvas=true`, `hasGmStyle=true`, `hasRoverInMap=true`, `24/24` Google Maps requests HTTP `200`, `0` console errors/warnings; `0` keys tracked in Git. |
+| Real GPS hardware fix, accuracy, and outdoor movement trail | NOT TESTED | No physical GPS receiver connected during verification. |
 
 ---
 
@@ -424,10 +425,10 @@
 
 Totals are counted strictly from every table row in **First Check**, **Phases 1–22**, **Telemetry Cadence**, **Design System Rollout**, **Mobile UI/UX, Performance & Vercel Optimization**, **Settings Page**, **Security & Users**, **About Page**, and **Map & Navigation with Google Maps** (verified programmatically via regex; excludes *Required Documents*):
 
-- **PASS:** 121
+- **PASS:** 122
 - **FAIL:** 3 *(0 safety/code bugs: historical pre-Git history + superseded `PROTOCOL.md`/`PARTS.md` names)*
-- **NOT TESTED:** 66 *(18 real-hardware/live-key checks + 1 physical phone touch check + 1 HTTPS/WSS transport check + 1 team/hardware/device check + 45 UI sub-items/earlier checks not re-run)*
-- **Total checks:** 190
+- **NOT TESTED:** 66 *(18 real-hardware checks + 1 physical phone touch check + 1 HTTPS/WSS transport check + 1 team/hardware/device check + 45 UI sub-items/earlier checks not re-run)*
+- **Total checks:** 191
 
 ### Remaining 3 FAIL Rows
 
