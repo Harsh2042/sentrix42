@@ -20,7 +20,7 @@ Preferences g_prefs;
 WebSocketsServer g_ws(sentrix::WS_PORT);
 sentrix::RoverCore g_core(sentrix::MAX_SPEED_PCT);
 
-static const char* kAuthHeaders[] = {"Authorization"};
+static const char* kAuthHeaders[] = {"X-Rover-Token"};
 
 bool g_wsStarted = false;
 bool g_hasActiveClient = false;
@@ -494,15 +494,12 @@ void handleCommand(const uint8_t* raw, size_t length) {
 }
 
 bool validateHttpHeader(String headerName, String headerValue) {
-  if (!headerName.equalsIgnoreCase("Authorization")) {
-    return false;
+  // links2004/WebSockets invokes this callback for every non-WS header (Host, User-Agent, etc.)
+  // and intercepts "Authorization" internally for Basic auth only, so we use "X-Rover-Token".
+  if (!headerName.equalsIgnoreCase("X-Rover-Token")) {
+    return true;
   }
-  if (!headerValue.startsWith("Bearer ")) {
-    g_pendingAuthOk = false;
-    Serial.println("[rover] Rejected WS handshake: missing Bearer scheme.");
-    return false;
-  }
-  String provided = headerValue.substring(7);
+  String provided = headerValue;
   provided.trim();
   const bool ok = sentrix::constantTimeEquals(provided.c_str(), ROVER_AUTH_TOKEN);
   g_pendingAuthOk = ok;
@@ -515,7 +512,7 @@ bool validateHttpHeader(String headerName, String headerValue) {
 void onWebSocketEvent(uint8_t num, WStype_t type, uint8_t* payload, size_t length) {
   switch (type) {
     case WStype_CONNECTED: {
-      // Reject clients that omitted Authorization header or try to open a second link.
+      // Defense-in-depth: reject clients missing X-Rover-Token or trying to open a second link.
       const bool authOk = g_pendingAuthOk;
       g_pendingAuthOk = false;
       if (!authOk) {

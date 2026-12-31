@@ -3,6 +3,8 @@ node_modules/
 dist/
 .pio/
 firmware/.pio/
+.pio-venv/
+firmware/.pio-venv/
 
 # Environment & secrets
 .env

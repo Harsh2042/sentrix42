@@ -607,7 +607,11 @@ function connectToRover() {
 
   const wsOptions = { maxPayload: 4096 };
   if (config.roverAuthToken) {
-    wsOptions.headers = { Authorization: `Bearer ${config.roverAuthToken}` };
+    // Send both standard Bearer and X-Rover-Token (links2004/WebSockets reserves Authorization for Basic auth).
+    wsOptions.headers = {
+      Authorization: `Bearer ${config.roverAuthToken}`,
+      'X-Rover-Token': config.roverAuthToken,
+    };
   }
   const ws = new WebSocket(config.roverUrl, wsOptions);
   roverWs = ws;

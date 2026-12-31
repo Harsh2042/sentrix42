@@ -57,5 +57,5 @@ The brief PDF (Section 2, page 4) describes the Node.js backend as *"Optional ba
 - `pretend-camera/` serves a standalone simulated MJPEG stream on `127.0.0.1:4002` (isolated from rover control; refuses direct browser origins).
 - `ai/webcam_server.py` serves local webcam MJPEG on `127.0.0.1:4003` only; `ai/detector.py` runs offline `yolo26n.pt` (AGPL-3.0, accuracy `Not measured`) and posts neutral detection events to `POST /api/ai/ingest` without movement control rights.
 
-### 5. ESP32 Firmware (`firmware/` v0.1 LED-only — `NOT TESTED`)
-- `firmware/` contains an Arduino + PlatformIO sketch (`0.1.0-esp32-led`, built-in LED GPIO `2` proxy, **no motors** yet, motor/sensor pins `TBD`). Enforces `ROVER_AUTH_TOKEN`, single active link, `standby` startup, `250–500 ms` lease stop, and latched E-stop; keeps Wi-Fi/token in gitignored `secrets.h`. PlatformIO compilation and board testing remain `NOT TESTED`.
+### 5. ESP32 Firmware (`firmware/` v0.1 LED-only — Compiled, Board `NOT TESTED`)
+- `firmware/` contains an Arduino + PlatformIO sketch (`0.1.0-esp32-led`, built-in LED GPIO `2` proxy, **no motors** yet, motor/sensor pins `TBD`). Compiles cleanly with pinned `espressif32 @ 6.10.0`, `ArduinoJson @ 7.2.1`, and `WebSockets @ 2.6.1`. Enforces `ROVER_AUTH_TOKEN` (`X-Rover-Token`), single active link, `standby` startup, `250–500 ms` lease stop, and latched E-stop; keeps Wi-Fi/token in gitignored `secrets.h`. Physical board testing remains `NOT TESTED`.

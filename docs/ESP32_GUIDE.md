@@ -30,9 +30,9 @@ ROVER_SIMULATED=false
 ROVER_MAX_SPEED_PCT=<your-tested-safe-limit>
 ```
 
-The server sends `Authorization: Bearer <ROVER_AUTH_TOKEN>` on the WebSocket HTTP Upgrade handshake (never inside JSON messages). `ROVER_SIMULATED=false` automatically turns off **`Simulated`** labels and `/api/sim/*` fault buttons across the entire web app — there is no separate frontend simulated flag.
+The server sends `Authorization: Bearer <ROVER_AUTH_TOKEN>` (and `X-Rover-Token: <ROVER_AUTH_TOKEN>` for `links2004/WebSockets` ESP32 compatibility) on the WebSocket HTTP Upgrade handshake — never inside JSON messages. `ROVER_SIMULATED=false` automatically turns off **`Simulated`** labels and `/api/sim/*` fault buttons across the entire web app — there is no separate frontend simulated flag.
 
-> **Current status:** `firmware/` v0.1 is **NOT TESTED** on a physical board and has **not been compiled yet** (PlatformIO is not installed). Motor pins stay `TBD`.
+> **Current status:** `firmware/` v0.1 **compiles cleanly** (`pio run`, pinned `espressif32 @ 6.10.0`, `ArduinoJson @ 7.2.1`, `WebSockets @ 2.6.1`) but is **NOT TESTED** on a physical board. Motor pins stay `TBD`.
 
 ## 4. How to Test (Wheels Off the Ground First!)
 
