@@ -29,5 +29,5 @@
 
 ## Ethical / Privacy Notes
 
-- Camera feeds may capture bystanders during demos (`TECHEXPO 2027`).
+- Camera feeds may capture bystanders during project demos.
 - Event snapshots stay strictly local on the laptop (`server/data/ai-snapshots/`, excluded from Git) and are pruned with the configured log retention window. See [privacy-specification.md](./privacy-specification.md).

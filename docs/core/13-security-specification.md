@@ -20,7 +20,7 @@
 ## Not Built Yet / Deployment Gaps (`TBD`)
 
 - **Local HTTP is NOT encrypted (TLS / HTTPS / WSS `TBD`):** Local prototype traffic uses plain HTTP/WS (`COOKIE_SECURE=false`). Passwords, session cookies, and rover commands are **not** encrypted on the wire. Only run on `127.0.0.1` or a trusted private demo network until HTTPS/WSS is configured.
-- **Network firewall / VLAN isolation:** `TBD` before TECHEXPO 2027 demo.
+- **Network firewall / VLAN isolation:** `TBD` before any project demo on a shared network.
 - **ESP32 authentication & secure boot:** `TBD` (no firmware yet).
 - **Content Security Policy (CSP) & security headers:** `TBD`.
 - **Penetration testing / dependency audit cadence:** `TBD`.

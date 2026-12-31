@@ -616,7 +616,7 @@ test('SecurityPage shows unencrypted HTTP notice, active sessions, root-only Adm
   assert.match(auth, /setOnAuthExpired/);
 });
 
-test('AboutPage is wired in App.jsx, shows TECHEXPO 2027, honest statuses, Not confirmed parts, Not added yet team, credits, and no usernames/passwords', () => {
+test('AboutPage is wired in App.jsx, shows SENTRIX identity, honest statuses, Not confirmed parts, Not added yet team, credits, and no usernames/passwords', () => {
   const app = fs.readFileSync(new URL('../src/App.jsx', import.meta.url), 'utf8');
   const viteCfg = fs.readFileSync(new URL('../vite.config.js', import.meta.url), 'utf8');
   const ap = fs.readFileSync(new URL('../src/pages/AboutPage.jsx', import.meta.url), 'utf8');
@@ -626,7 +626,8 @@ test('AboutPage is wired in App.jsx, shows TECHEXPO 2027, honest statuses, Not c
   assert.match(viteCfg, /__APP_VERSION__/);
   assert.match(viteCfg, /__APP_LAST_UPDATED__/);
 
-  assert.match(ap, /TECHEXPO 2027/);
+  assert.match(ap, /SENTRIX/);
+  assert.doesNotMatch(ap, /TECHEXPO|2027|\bexpo\b|\bjudges?\b/i);
   assert.match(ap, /Tested with pretend rover/);
   assert.match(ap, /Not tested yet/);
   assert.match(ap, /Not built/);

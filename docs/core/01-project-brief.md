@@ -14,15 +14,14 @@ Build one responsive web platform (**SENTRIX / Sentrix 2**) for laptop and mobil
 - Raise and track alerts, and save event logs for troubleshooting and demos.
 - Keep control, monitoring, AI, and storage separate so parts can be upgraded later.
 
-## Target Event & Users
+## Target Users & Platform
 
-- **Event:** TECHEXPO 2027 (from the brief PDF).
 - **Roles:** Administrator (`Admin`), Operator (`Operator`), and Viewer (`Viewer`).
 - **Platform:** Laptop and mobile browsers (tested in Microsoft Edge at `1366×768`, `1280×720`, and `360–915 px` emulation across all 19 pages; physical phone testing remains pending).
 
 ## Scope Today
 
-- **Built (tested with simulated rover/camera):** All **19** web pages — Overview, Robot Control, Live Surveillance, AI Intelligence, Sensor Monitoring, Battery & Power, Motor Management, System Health, Alerts, Operating Modes, Map & Navigation, Logs & History (SQLite + CSV), Analytics & Reports, Device Management, Network, Settings, Security & Users, About (`TECHEXPO 2027`), and Mission Sessions — plus login/roles (flag-based `isRoot`), shared WebSocket manager, Emergency Stop latch, `pretend-rover/`, `pretend-camera/`, and local Python `ai/` detector (`yolo26n.pt` / AGPL-3.0, observations only).
+- **Built (tested with simulated rover/camera):** All **19** web pages — Overview, Robot Control, Live Surveillance, AI Intelligence, Sensor Monitoring, Battery & Power, Motor Management, System Health, Alerts, Operating Modes, Map & Navigation, Logs & History (SQLite + CSV), Analytics & Reports, Device Management, Network, Settings, Security & Users, About, and Mission Sessions — plus login/roles (flag-based `isRoot`), shared WebSocket manager, Emergency Stop latch, `pretend-rover/`, `pretend-camera/`, and local Python `ai/` detector (`yolo26n.pt` / AGPL-3.0, observations only).
 - **Not built yet:** ESP32 motor/sensor firmware (`firmware/` holds the v0.1 LED-only PlatformIO firmware — compiles cleanly, **not tested on a physical board** yet), autonomous navigation & route planning (future scope), video recording (waits on final camera choice), and remote firmware flashing (excluded for prototype safety).
 - **Not tested yet / Hardware `TBD`:** Physical emergency stop & real rover driving, real ESP32 sensors/encoders/current sensor/GPS (`Not confirmed` in [parts-list.md](../parts-list.md)), real rover camera & AI detection accuracy (`Not measured`), physical iOS/Android phone touch testing, and HTTPS/WSS encrypted local deployment.
 

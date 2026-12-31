@@ -140,9 +140,6 @@ export function AboutPage({ page, headingRef }) {
               >
                 {page.title}
               </h1>
-              <span className="sx-badge-lavender px-2.5 py-0.5 text-[12px] font-semibold">
-                TECHEXPO 2027
-              </span>
             </div>
             <p className="text-[15px] text-ink-muted">
               Project overview, honest feature status, architecture, build details, and credits.
@@ -160,7 +157,7 @@ export function AboutPage({ page, headingRef }) {
               SENTRIX — Robot Command, Control, Intelligence &amp; Monitoring Platform
             </h2>
             <p className="max-w-3xl text-[15px] text-ink">
-              Built for <strong>TECHEXPO 2027</strong>. SENTRIX is one unified web console for connecting to the rover, driving it safely with automatic stop timeouts, watching live camera and sensor readings, reviewing alerts and logs, and tracking missions and system health.
+              SENTRIX is one unified web console for connecting to the rover, driving it safely with automatic stop timeouts, watching live camera and sensor readings, reviewing alerts and logs, and tracking missions and system health.
             </p>
           </div>
         </div>

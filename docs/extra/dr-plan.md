@@ -12,5 +12,5 @@ A formal cloud disaster recovery plan (multi-region failover, RTO/RPO SLAs, repl
 
 ## Simple Local Safety Habit
 
-- Before a big event demo (e.g., `TECHEXPO 2027`), manually copy `server/data/` to a safe offline backup (never commit `server/data/` to Git).
+- Before a project demo, manually copy `server/data/` to a safe offline backup (never commit `server/data/` to Git).
 - Full field backup schedule and recovery targets (RTO/RPO): `TBD`.

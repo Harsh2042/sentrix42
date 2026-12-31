@@ -24,6 +24,6 @@ Only the minimum operational data needed to run the local console:
 ## Future Hardware Privacy (`Planned` / `TBD`)
 
 - **Camera / video recordings:** Not built yet. Decide before demos whether video is live-only or recorded, where files are stored, and who may view/delete them (`TBD`).
-- **Public demo signage / consent (`TECHEXPO 2027`):** `TBD`.
+- **Public demo signage / consent:** `TBD`.
 - **GPS coordinates:** Not fitted yet (`TBD`). Avoid logging or publishing live location publicly.
 - **Legal / campus privacy compliance:** `TBD`.

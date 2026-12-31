@@ -1,6 +1,6 @@
 # SENTRIX — Project Handover Index
 
-This page links every guide, technical contract, and test report for the **SENTRIX** rover web console (`TECHEXPO 2027`).
+This page links every guide, technical contract, and test report for the **SENTRIX** rover web console.
 
 ## Handover Documents (Start Here)
 

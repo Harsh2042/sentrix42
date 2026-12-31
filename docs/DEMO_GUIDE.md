@@ -80,7 +80,7 @@ Open **`http://localhost:5173`** (for Options A or B) and sign in with your loca
 | **2:00–2:45** | **Emergency Stop** (top bar) | Press the red **Emergency Stop** (works on any page, even with two fingers). Show it locks in `Emergency` and stays latched after refreshing the page. Use **Reset Emergency** with confirmation to return safely to `Standby`. |
 | **2:45–3:45** | **Live Surveillance** & **AI Intelligence** | Show the camera feed (`Offline`/`Stale` if paused), then AI observations (`detected`, never `intruder`/`threat`, accuracy **`Not measured`**). Emphasize AI cannot move the rover. |
 | **3:45–4:30** | **Monitoring & Records** | Briefly click **Sensor Monitoring**, **Alerts**, **Mission Sessions**, **Logs & History** (CSV export), and **Analytics & Reports**. Mention real hardware models are still **`Not confirmed`**. |
-| **4:30–5:00** | **Security & Users** & **About** | Show role separation (`Admin`, `Operator`, `Viewer`), active sessions, local HTTP notice, and **About** (`TECHEXPO 2027`, honest `Tested with pretend rover` / `Not tested yet` / `Not built` labels). |
+| **4:30–5:00** | **Security & Users** & **About** | Show role separation (`Admin`, `Operator`, `Viewer`), active sessions, local HTTP notice, and **About** (`SENTRIX`, honest `Tested with pretend rover` / `Not tested yet` / `Not built` labels). |
 
 ---
 
