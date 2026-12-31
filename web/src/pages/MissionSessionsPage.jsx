@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { apiFetch } from '../lib/apiConfig';
 import {
   AlertTriangle,
   ArrowLeft,
@@ -185,7 +186,7 @@ export function MissionSessionsPage({ page, headingRef }) {
 
   const fetchList = useCallback(async () => {
     try {
-      const res = await fetch('/api/missions', { cache: 'no-store' });
+      const res = await apiFetch('/api/missions', { cache: 'no-store' });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
         setError(data.error || `Failed to load missions (HTTP ${res.status}).`);
@@ -208,7 +209,7 @@ export function MissionSessionsPage({ page, headingRef }) {
     if (!missionId) return;
     setDetailLoading(true);
     try {
-      const res = await fetch(`/api/missions/${encodeURIComponent(missionId)}`, { cache: 'no-store' });
+      const res = await apiFetch(`/api/missions/${encodeURIComponent(missionId)}`, { cache: 'no-store' });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
         setDetailError(data.error || `Failed to load mission summary (HTTP ${res.status}).`);
@@ -245,7 +246,7 @@ export function MissionSessionsPage({ page, headingRef }) {
     setActionBusy(true);
     setNotice(null);
     try {
-      const res = await fetch('/api/missions/start', {
+      const res = await apiFetch('/api/missions/start', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ title: draftTitle.trim() }),
@@ -270,7 +271,7 @@ export function MissionSessionsPage({ page, headingRef }) {
     setActionBusy(true);
     setNotice(null);
     try {
-      const res = await fetch(`/api/missions/${encodeURIComponent(missionId)}/${verb}`, {
+      const res = await apiFetch(`/api/missions/${encodeURIComponent(missionId)}/${verb}`, {
         method: 'POST',
       });
       const data = await res.json().catch(() => ({}));
@@ -306,7 +307,7 @@ export function MissionSessionsPage({ page, headingRef }) {
 
   async function handleExportCsv(missionId) {
     try {
-      const res = await fetch(`/api/missions/${encodeURIComponent(missionId)}/export.csv`, {
+      const res = await apiFetch(`/api/missions/${encodeURIComponent(missionId)}/export.csv`, {
         cache: 'no-store',
       });
       if (!res.ok) {

@@ -1,7 +1,13 @@
 import { createContext, useCallback, useContext, useEffect, useState } from 'react';
+import { apiFetch, BACKEND_CONFIG } from '../lib/apiConfig';
+import { IS_DEMO_MODE } from '../lib/demoFlag';
 import { wsManager } from '../lib/wsManager';
 
 const AuthContext = createContext(null);
+
+function isJsonResponse(res) {
+  return String(res.headers?.get?.('content-type') || '').toLowerCase().includes('application/json');
+}
 
 export function AuthProvider({ children }) {
   const [authState, setAuthState] = useState('loading'); // 'loading' | 'authenticated' | 'unauthenticated'
@@ -10,16 +16,32 @@ export function AuthProvider({ children }) {
   const [authNotice, setAuthNotice] = useState(null);
 
   const checkStatusAndSession = useCallback(async () => {
+    if (!IS_DEMO_MODE && BACKEND_CONFIG.configError) {
+      setUser(null);
+      setAuthState('unauthenticated');
+      setAuthNotice(BACKEND_CONFIG.configError);
+      return;
+    }
     try {
       const [statusRes, meRes] = await Promise.all([
-        fetch('/api/auth/status', { credentials: 'same-origin' }),
-        fetch('/api/auth/me', { credentials: 'same-origin' }),
+        apiFetch('/api/auth/status'),
+        apiFetch('/api/auth/me'),
       ]);
+      if (!isJsonResponse(statusRes)) {
+        setUser(null);
+        setAuthState('unauthenticated');
+        setAuthNotice(
+          !IS_DEMO_MODE && BACKEND_CONFIG.isBackendUnconfiguredOnRemoteHttps
+            ? 'Backend URL is not configured yet. Set VITE_API_BASE_URL (https://...) in Vercel environment variables and redeploy.'
+            : 'Could not reach the backend API (unexpected non-JSON response).'
+        );
+        return;
+      }
       if (statusRes.ok) {
         const statusData = await statusRes.json();
         setInitialized(Boolean(statusData.initialized));
       }
-      if (meRes.ok) {
+      if (meRes.ok && isJsonResponse(meRes)) {
         const meData = await meRes.json();
         setUser(meData.user);
         setAuthState('authenticated');
@@ -31,7 +53,11 @@ export function AuthProvider({ children }) {
     } catch {
       setUser(null);
       setAuthState('unauthenticated');
-      setAuthNotice('Could not reach the server. Make sure server/ is running.');
+      setAuthNotice(
+        !IS_DEMO_MODE && BACKEND_CONFIG.isBackendUnconfiguredOnRemoteHttps
+          ? 'Backend URL is not configured yet. Set VITE_API_BASE_URL (https://...) in Vercel environment variables and redeploy.'
+          : 'Could not reach the server. Check VITE_API_BASE_URL or make sure server/ is running.'
+      );
     }
   }, []);
 
@@ -52,8 +78,8 @@ export function AuthProvider({ children }) {
 
   const refreshSession = useCallback(async () => {
     try {
-      const res = await fetch('/api/auth/me', { credentials: 'same-origin' });
-      if (res.ok) {
+      const res = await apiFetch('/api/auth/me');
+      if (res.ok && isJsonResponse(res)) {
         const data = await res.json();
         setUser(data.user);
         return true;
@@ -73,12 +99,23 @@ export function AuthProvider({ children }) {
   }, []);
 
   const login = useCallback(async (username, password) => {
-    const res = await fetch('/api/auth/login', {
+    if (!IS_DEMO_MODE && BACKEND_CONFIG.configError) {
+      return { ok: false, error: BACKEND_CONFIG.configError };
+    }
+    const res = await apiFetch('/api/auth/login', {
       method: 'POST',
-      credentials: 'same-origin',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ username, password }),
     });
+    if (!isJsonResponse(res)) {
+      return {
+        ok: false,
+        error:
+          !IS_DEMO_MODE && BACKEND_CONFIG.isBackendUnconfiguredOnRemoteHttps
+            ? 'Backend URL is not configured yet. Set VITE_API_BASE_URL (https://...) in Vercel environment variables and redeploy.'
+            : 'Backend returned an invalid response. Check VITE_API_BASE_URL and server logs.',
+      };
+    }
     const data = await res.json().catch(() => ({}));
     if (!res.ok) {
       return { ok: false, error: data.error || 'Login failed.' };
@@ -94,9 +131,8 @@ export function AuthProvider({ children }) {
     wsManager.disconnect();
     wsManager.resetSessionData();
     try {
-      await fetch('/api/auth/logout', {
+      await apiFetch('/api/auth/logout', {
         method: 'POST',
-        credentials: 'same-origin',
       });
     } finally {
       setUser(null);
@@ -106,9 +142,8 @@ export function AuthProvider({ children }) {
   }, []);
 
   const changePassword = useCallback(async (currentPassword, newPassword) => {
-    const res = await fetch('/api/auth/change-password', {
+    const res = await apiFetch('/api/auth/change-password', {
       method: 'POST',
-      credentials: 'same-origin',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ currentPassword, newPassword }),
     });

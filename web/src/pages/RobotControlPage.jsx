@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { apiFetch, apiUrl } from '../lib/apiConfig';
 import {
   ArrowDown,
   ArrowLeft,
@@ -85,7 +86,7 @@ function DriveCameraPanel({ userRole }) {
   const loadCamera = useCallback(async () => {
     if (IS_DEMO_MODE) return;
     try {
-      const sRes = await fetch('/api/settings/camera', { cache: 'no-store', credentials: 'same-origin' });
+      const sRes = await apiFetch('/api/settings/camera', { cache: 'no-store' });
       if (!sRes.ok) {
         setCamSettings({ configured: false, viewerAllowed: false });
         return;
@@ -100,7 +101,7 @@ function DriveCameraPanel({ userRole }) {
         setCamStatus({ state: 'unavailable', error: 'No camera set up yet.' });
         return;
       }
-      const stRes = await fetch('/api/camera/status', { cache: 'no-store', credentials: 'same-origin' });
+      const stRes = await apiFetch('/api/camera/status', { cache: 'no-store' });
       if (!stRes.ok) {
         setCamStatus({ state: 'offline', error: 'Camera unavailable.' });
         return;
@@ -196,7 +197,7 @@ function DriveCameraPanel({ userRole }) {
           <>
             <img
               key={streamKey}
-              src={`/api/camera/stream?r=${streamKey}`}
+              src={apiUrl(`/api/camera/stream?r=${streamKey}`)}
               alt="Live rover camera view"
               onLoad={() => {
                 imgFailedRef.current = false;
@@ -490,8 +491,7 @@ export function RobotControlPage({ page, headingRef }) {
 
   const fetchControlStatus = useCallback(async () => {
     try {
-      const res = await fetch('/api/control/status', {
-        credentials: 'same-origin',
+      const res = await apiFetch('/api/control/status', {
         headers: { 'X-Sentrix-Tab-Id': TAB_ID },
       });
       if (res.status === 401) {
@@ -518,7 +518,7 @@ export function RobotControlPage({ page, headingRef }) {
       setSimEncoders(null);
       return;
     }
-    fetch('/api/sim/status', { credentials: 'same-origin' })
+    apiFetch('/api/sim/status')
       .then((r) => (r.ok ? r.json() : null))
       .then((d) => {
         if (d?.simulated && typeof d.hasEncoders === 'boolean') setSimEncoders(d.hasEncoders);
@@ -719,9 +719,8 @@ export function RobotControlPage({ page, headingRef }) {
     setControlError(null);
     setControlBusy(true);
     try {
-      const res = await fetch('/api/control/take', {
+      const res = await apiFetch('/api/control/take', {
         method: 'POST',
-        credentials: 'same-origin',
         headers: { 'X-Sentrix-Tab-Id': TAB_ID },
       });
       const data = await res.json().catch(() => ({}));
@@ -739,9 +738,8 @@ export function RobotControlPage({ page, headingRef }) {
     setControlError(null);
     setControlBusy(true);
     try {
-      const res = await fetch('/api/control/release', {
+      const res = await apiFetch('/api/control/release', {
         method: 'POST',
-        credentials: 'same-origin',
         headers: { 'X-Sentrix-Tab-Id': TAB_ID },
       });
       const data = await res.json().catch(() => ({}));
@@ -795,9 +793,8 @@ export function RobotControlPage({ page, headingRef }) {
     if (!isAdmin) return;
     const next = !(simEncoders ?? true);
     try {
-      const res = await fetch('/api/sim/faults', {
+      const res = await apiFetch('/api/sim/faults', {
         method: 'POST',
-        credentials: 'same-origin',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ hasEncoders: next }),
       });

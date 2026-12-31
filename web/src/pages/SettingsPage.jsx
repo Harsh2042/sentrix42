@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { apiFetch } from '../lib/apiConfig';
 import {
   ArrowRight,
   BrainCircuit,
@@ -248,9 +249,8 @@ export function SettingsPage({ page, headingRef, onNavigate }) {
   }
 
   async function postJson(url, body) {
-    const res = await fetch(url, {
+    const res = await apiFetch(url, {
       method: 'POST',
-      credentials: 'same-origin',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(body),
     });
@@ -374,7 +374,7 @@ export function SettingsPage({ page, headingRef, onNavigate }) {
     setBackupMsg(null);
     setBackupErr(null);
     try {
-      const res = await fetch('/api/settings/backup', { credentials: 'same-origin' });
+      const res = await apiFetch('/api/settings/backup');
       if (res.status === 401) {
         await refreshSession();
         return;

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { apiFetch } from '../lib/apiConfig';
 import {
   Activity,
   ArrowRight,
@@ -232,9 +233,9 @@ export function OverviewPage({ page, headingRef, onNavigate }) {
 
   const fetchActivity = useCallback(async () => {
     try {
-      const reqs = [fetch('/api/modes/history', { credentials: 'same-origin' })];
+      const reqs = [apiFetch('/api/modes/history')];
       if (user?.role === 'Admin') {
-        reqs.push(fetch('/api/audit?limit=8', { credentials: 'same-origin' }));
+        reqs.push(apiFetch('/api/audit?limit=8'));
       }
       const results = await Promise.all(reqs);
       if (results.some((r) => r.status === 401)) {
@@ -267,7 +268,7 @@ export function OverviewPage({ page, headingRef, onNavigate }) {
       return;
     }
     try {
-      const res = await fetch('/api/sim/status', { credentials: 'same-origin' });
+      const res = await apiFetch('/api/sim/status');
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const d = await res.json();
       setSimStatus(d?.simulated ? d : null);
@@ -288,9 +289,8 @@ export function OverviewPage({ page, headingRef, onNavigate }) {
     if (!isAdmin) return;
     setActionBusy(true);
     try {
-      const res = await fetch('/api/sim/faults', {
+      const res = await apiFetch('/api/sim/faults', {
         method: 'POST',
-        credentials: 'same-origin',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ [key]: !(simStatus?.faults?.[key] ?? false) }),
       });
@@ -309,9 +309,8 @@ export function OverviewPage({ page, headingRef, onNavigate }) {
     if (!isAdmin) return;
     setActionBusy(true);
     try {
-      const res = await fetch('/api/sim/drop', {
+      const res = await apiFetch('/api/sim/drop', {
         method: 'POST',
-        credentials: 'same-origin',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ durationMs: 5000 }),
       });

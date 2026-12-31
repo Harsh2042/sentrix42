@@ -472,6 +472,11 @@ export function exportLogsCsv(filters = {}) {
 export function closeLogsDb() {
   if (db) {
     try {
+      db.exec('PRAGMA wal_checkpoint(PASSIVE);');
+    } catch {
+      // ignore if read-only or already closing
+    }
+    try {
       db.close();
     } catch {
       // ignore

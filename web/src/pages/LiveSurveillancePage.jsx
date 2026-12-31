@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { apiFetch, apiUrl } from '../lib/apiConfig';
 import {
   Camera,
   Maximize2,
@@ -145,7 +146,7 @@ export function LiveSurveillancePage({ page, headingRef }) {
 
   const loadSettings = useCallback(async () => {
     try {
-      const res = await fetch('/api/settings/camera', { cache: 'no-store' });
+      const res = await apiFetch('/api/settings/camera', { cache: 'no-store' });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
         setSettingsError(data.error || `Failed to load camera settings (HTTP ${res.status}).`);
@@ -176,7 +177,7 @@ export function LiveSurveillancePage({ page, headingRef }) {
   const fetchStatus = useCallback(async () => {
     if (!camSettings || viewerBlocked) return;
     try {
-      const res = await fetch('/api/camera/status', { cache: 'no-store' });
+      const res = await apiFetch('/api/camera/status', { cache: 'no-store' });
       if (res.status === 403) {
         // Admin may have just turned off Viewer access.
         loadSettings();
@@ -284,7 +285,7 @@ export function LiveSurveillancePage({ page, headingRef }) {
         });
         return;
       }
-      const res = await fetch('/api/camera/snapshot', { cache: 'no-store' });
+      const res = await apiFetch('/api/camera/snapshot', { cache: 'no-store' });
       if (!res.ok) {
         const data = await res.json().catch(() => ({}));
         setSnapshotMsg({ ok: false, text: data.error || `Snapshot failed (HTTP ${res.status}).` });
@@ -315,7 +316,7 @@ export function LiveSurveillancePage({ page, headingRef }) {
     setSavingSettings(true);
     setSaveFeedback(null);
     try {
-      const res = await fetch('/api/settings/camera', {
+      const res = await apiFetch('/api/settings/camera', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -487,7 +488,7 @@ export function LiveSurveillancePage({ page, headingRef }) {
                 <img
                   key={streamKey}
                   data-testid="camera-stream-img"
-                  src={`/api/camera/stream?t=${streamKey}`}
+                  src={apiUrl(`/api/camera/stream?t=${streamKey}`)}
                   alt={`Live camera feed from ${status?.name || 'configured camera'}`}
                   onLoad={() => {
                     setImgLoaded(true);

@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import { apiFetch } from '../lib/apiConfig';
 import {
   isEpochTimestamp,
 } from '../lib/telemetryRates';
@@ -26,7 +27,7 @@ export function RoverConnectionProvider({ children }) {
 
   const refreshUnreadAlerts = useCallback(async () => {
     try {
-      const res = await fetch('/api/alerts', { credentials: 'same-origin' });
+      const res = await apiFetch('/api/alerts');
       if (res.ok) {
         const data = await res.json();
         if (typeof data.unreadCount === 'number') {
@@ -49,7 +50,7 @@ export function RoverConnectionProvider({ children }) {
     wsManager.connect();
 
     // Hydrate latched server Emergency state across browser reloads.
-    fetch('/api/emergency/status', { credentials: 'same-origin' })
+    apiFetch('/api/emergency/status')
       .then((res) => (res.ok ? res.json() : null))
       .then((data) => {
         if (data) wsManager.applyServerEmergencyStatus(data);

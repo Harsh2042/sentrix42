@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { apiFetch } from '../lib/apiConfig';
 import { Download, RefreshCw, Search, Settings } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useRoverConnection } from '../context/RoverConnectionContext';
@@ -133,9 +134,7 @@ export function LogsHistoryPage({ page, headingRef }) {
     }
     try {
       const qs = buildQueryString();
-      const res = await fetch(`/api/logs${qs ? `?${qs}` : ''}`, {
-        credentials: 'same-origin',
-      });
+      const res = await apiFetch(`/api/logs${qs ? `?${qs}` : ''}`);
       if (res.status === 401) {
         await refreshSession();
         return;
@@ -163,7 +162,7 @@ export function LogsHistoryPage({ page, headingRef }) {
   const fetchRetention = useCallback(async () => {
     if (!canReadLogs) return;
     try {
-      const res = await fetch('/api/settings/logs', { credentials: 'same-origin' });
+      const res = await apiFetch('/api/settings/logs');
       if (res.ok) {
         const d = await res.json();
         setRetentionDays(d.retentionDays);
@@ -184,9 +183,8 @@ export function LogsHistoryPage({ page, headingRef }) {
     setRetentionMsg(null);
     setRetentionErr(null);
     try {
-      const res = await fetch('/api/settings/logs', {
+      const res = await apiFetch('/api/settings/logs', {
         method: 'POST',
-        credentials: 'same-origin',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ retentionDays: Number(retentionInput) }),
       });
@@ -208,7 +206,7 @@ export function LogsHistoryPage({ page, headingRef }) {
   async function handleExportCsv() {
     setLoadErr(null);
     try {
-      const res = await fetch(exportUrl, { credentials: 'same-origin' });
+      const res = await apiFetch(exportUrl);
       if (res.status === 401) {
         await refreshSession();
         return;

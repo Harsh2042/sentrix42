@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { apiFetch } from '../lib/apiConfig';
 import {
   AlertOctagon,
   Cog,
@@ -185,9 +186,8 @@ export function MotorManagementPage({ page, headingRef }) {
   const loadSettings = useCallback(async () => {
     try {
       const [sRes, cRes] = await Promise.all([
-        fetch('/api/settings/motors', { credentials: 'same-origin' }),
-        fetch('/api/control/status', {
-          credentials: 'same-origin',
+        apiFetch('/api/settings/motors'),
+        apiFetch('/api/control/status', {
           headers: { 'X-Sentrix-Tab-Id': TAB_ID },
         }),
       ]);
@@ -219,7 +219,7 @@ export function MotorManagementPage({ page, headingRef }) {
       return;
     }
     try {
-      const res = await fetch('/api/sim/status', { credentials: 'same-origin' });
+      const res = await apiFetch('/api/sim/status');
       if (res.ok) {
         const d = await res.json();
         setSimStatus(d?.simulated ? d : null);
@@ -236,9 +236,8 @@ export function MotorManagementPage({ page, headingRef }) {
   async function updateSim(patch) {
     if (!isAdmin) return;
     try {
-      const res = await fetch('/api/sim/faults', {
+      const res = await apiFetch('/api/sim/faults', {
         method: 'POST',
-        credentials: 'same-origin',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(patch),
       });
@@ -255,9 +254,8 @@ export function MotorManagementPage({ page, headingRef }) {
     setSaveErr(null);
     setSaving(true);
     try {
-      const res = await fetch('/api/settings/motors', {
+      const res = await apiFetch('/api/settings/motors', {
         method: 'POST',
-        credentials: 'same-origin',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           maxSpeedLimitPct: Number(limitInput),

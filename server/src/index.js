@@ -257,13 +257,43 @@ function buildEmergencyAlertPayload(em, event = 'raised') {
 }
 
 function getClientIp(req) {
+  if (config.trustProxy) {
+    const fwd = req.headers['x-forwarded-for'];
+    if (typeof fwd === 'string' && fwd.trim()) {
+      return fwd.split(',')[0].trim();
+    }
+  }
   return req.socket?.remoteAddress || null;
 }
 
+function normalizeOriginHeader(origin) {
+  return typeof origin === 'string' ? origin.trim().replace(/\/+$/, '') : '';
+}
+
 function isAllowedOrigin(req) {
-  const origin = req.headers.origin;
+  const origin = normalizeOriginHeader(req.headers.origin);
   if (!origin) return true; // non-browser CLI/curl requests have no Origin header
   return config.allowedOrigins.has(origin);
+}
+
+function applyCorsHeaders(req, res) {
+  const origin = normalizeOriginHeader(req.headers.origin);
+  if (!origin || !config.allowedOrigins.has(origin)) return;
+  res.setHeader('Access-Control-Allow-Origin', origin);
+  res.setHeader('Access-Control-Allow-Credentials', 'true');
+  res.setHeader('Access-Control-Expose-Headers', 'Content-Disposition, X-Sentrix-Simulated');
+  res.setHeader('Vary', 'Origin');
+}
+
+function isPrivateOrTunnelHost(hostname) {
+  const h = String(hostname || '').toLowerCase();
+  if (h === '127.0.0.1' || h === 'localhost' || h === '::1') return true;
+  if (h.endsWith('.ts.net') || h.endsWith('.internal') || h.endsWith('.local')) return true;
+  if (/^10\.\d+\.\d+\.\d+$/.test(h)) return true;
+  if (/^192\.168\.\d+\.\d+$/.test(h)) return true;
+  if (/^172\.(1[6-9]|2\d|3[0-1])\.\d+\.\d+$/.test(h)) return true;
+  if (/^100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\.\d+\.\d+$/.test(h)) return true; // Tailscale CGNAT
+  return false;
 }
 
 function extractSessionToken(req) {
@@ -606,12 +636,19 @@ function connectToRover() {
   console.log(`[server] Connecting to rover at ${config.roverUrl} ...`);
 
   const wsOptions = { maxPayload: 4096 };
+  const upgradeHeaders = {};
   if (config.roverAuthToken) {
     // Send both standard Bearer and X-Rover-Token (links2004/WebSockets reserves Authorization for Basic auth).
-    wsOptions.headers = {
-      Authorization: `Bearer ${config.roverAuthToken}`,
-      'X-Rover-Token': config.roverAuthToken,
-    };
+    upgradeHeaders.Authorization = `Bearer ${config.roverAuthToken}`;
+    upgradeHeaders['X-Rover-Token'] = config.roverAuthToken;
+  }
+  if (config.roverTunnelClientId && config.roverTunnelClientSecret) {
+    // Optional Cloudflare Access Service Token headers when the ESP32 sits behind an authenticated private tunnel.
+    upgradeHeaders['CF-Access-Client-Id'] = config.roverTunnelClientId;
+    upgradeHeaders['CF-Access-Client-Secret'] = config.roverTunnelClientSecret;
+  }
+  if (Object.keys(upgradeHeaders).length > 0) {
+    wsOptions.headers = upgradeHeaders;
   }
   const ws = new WebSocket(config.roverUrl, wsOptions);
   roverWs = ws;
@@ -1616,6 +1653,31 @@ const httpServer = http.createServer(async (req, res) => {
     sendJson(res, 200, { ok: true, frameId: result.frameId, savedEvents: result.savedEvents });
     return;
   }
+
+  // Handle CORS preflight strictly for allowlisted origins (never wildcard '*' with credentials).
+  if (req.method === 'OPTIONS') {
+    if (!isAllowedOrigin(req)) {
+      recordAudit({
+        event: 'rejected_action',
+        channel: 'http',
+        action,
+        reason: 'invalid_origin',
+        ip,
+      });
+      sendJson(res, 403, { error: 'Origin not allowed.' });
+      return;
+    }
+    applyCorsHeaders(req, res);
+    res.writeHead(204, {
+      'Access-Control-Allow-Methods': 'GET, POST, PATCH, PUT, DELETE, OPTIONS',
+      'Access-Control-Allow-Headers': 'Content-Type, X-Sentrix-Tab-Id',
+      'Access-Control-Max-Age': '600',
+    });
+    res.end();
+    return;
+  }
+
+  applyCorsHeaders(req, res);
 
   if (req.method !== 'GET' && !isAllowedOrigin(req)) {
     recordAudit({
@@ -3285,8 +3347,23 @@ httpServer.listen(config.port, config.host, () => {
   });
   console.log(`[server] Listening on http://${config.host}:${config.port} (WS: ${config.wsPath})`);
   console.log(`[server] Configured rover address (ROVER_URL): ${config.roverUrl} (simulated=${config.roverSimulated})`);
+  console.log(`[server] Data directory (DATA_DIR): ${config.dataDir}`);
+  if (config.cookieSecureMismatch) {
+    console.warn('[server] WARNING: COOKIE_SAMESITE=none requires HTTPS; forcing Secure cookie flag.');
+  }
+  if ((config.host === '0.0.0.0' || config.host === '::') && !config.cookieSecure) {
+    console.warn('[server] WARNING: Binding to non-loopback host without COOKIE_SECURE=true. Terminate TLS (HTTPS/WSS) in front of the server and set COOKIE_SECURE=true.');
+  }
   if (!config.roverSimulated && !config.roverAuthToken) {
     console.warn('[server] WARNING: ROVER_SIMULATED=false but ROVER_AUTH_TOKEN is empty. Real ESP32 firmware requires a shared token.');
+  }
+  try {
+    const parsedRover = new URL(config.roverUrl);
+    if (!config.roverSimulated && parsedRover.protocol === 'ws:' && !isPrivateOrTunnelHost(parsedRover.hostname)) {
+      console.warn('[server] WARNING: ROVER_URL uses unencrypted ws:// to a non-private host. Use wss:// behind a VPN/tunnel (Tailscale or Cloudflare Tunnel) and never expose the ESP32 directly to the public internet.');
+    }
+  } catch {
+    console.warn('[server] WARNING: ROVER_URL is not a valid URL.');
   }
   if (!hasAdminUser()) {
     console.warn('[server] WARNING: No Admin account exists yet. Run "npm run setup-admin" in server/ to create the first Admin.');

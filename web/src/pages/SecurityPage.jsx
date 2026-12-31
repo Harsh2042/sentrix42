@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { apiFetch } from '../lib/apiConfig';
 import {
   KeyRound,
   LogOut,
@@ -304,9 +305,9 @@ export function SecurityPage({ page, headingRef, onOpenChangePassword }) {
 
     try {
       const [uRes, sRes, aRes] = await Promise.all([
-        fetch('/api/users', { credentials: 'same-origin' }),
-        fetch('/api/sessions', { credentials: 'same-origin' }),
-        fetch('/api/audit?limit=150', { credentials: 'same-origin' }),
+        apiFetch('/api/users'),
+        apiFetch('/api/sessions'),
+        apiFetch('/api/audit?limit=150'),
       ]);
 
       if (uRes.status === 401 || sRes.status === 401 || aRes.status === 401) {
@@ -378,9 +379,8 @@ export function SecurityPage({ page, headingRef, onOpenChangePassword }) {
     setCreateErr(null);
     setCreating(true);
     try {
-      const res = await fetch('/api/users', {
+      const res = await apiFetch('/api/users', {
         method: 'POST',
-        credentials: 'same-origin',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           username: newUsername,
@@ -413,9 +413,8 @@ export function SecurityPage({ page, headingRef, onOpenChangePassword }) {
     setActionErr(null);
     setActionBusy(true);
     try {
-      const res = await fetch(`/api/users/${encodeURIComponent(target.id)}`, {
+      const res = await apiFetch(`/api/users/${encodeURIComponent(target.id)}`, {
         method: 'PATCH',
-        credentials: 'same-origin',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(patch),
       });
@@ -442,9 +441,8 @@ export function SecurityPage({ page, headingRef, onOpenChangePassword }) {
     setActionErr(null);
     setActionBusy(true);
     try {
-      const res = await fetch(`/api/users/${encodeURIComponent(targetId)}/reset-password`, {
+      const res = await apiFetch(`/api/users/${encodeURIComponent(targetId)}/reset-password`, {
         method: 'POST',
-        credentials: 'same-origin',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ newPassword: password }),
       });
@@ -472,9 +470,8 @@ export function SecurityPage({ page, headingRef, onOpenChangePassword }) {
     setActionErr(null);
     setActionBusy(true);
     try {
-      const res = await fetch(`/api/users/${encodeURIComponent(targetId)}`, {
+      const res = await apiFetch(`/api/users/${encodeURIComponent(targetId)}`, {
         method: 'DELETE',
-        credentials: 'same-origin',
       });
       const data = await res.json().catch(() => ({}));
       if (res.status === 401) {
@@ -502,9 +499,8 @@ export function SecurityPage({ page, headingRef, onOpenChangePassword }) {
     setActionErr(null);
     setActionBusy(true);
     try {
-      const res = await fetch(`/api/sessions/${encodeURIComponent(sessionId)}`, {
+      const res = await apiFetch(`/api/sessions/${encodeURIComponent(sessionId)}`, {
         method: 'DELETE',
-        credentials: 'same-origin',
       });
       const data = await res.json().catch(() => ({}));
       if (res.status === 401) {
@@ -530,7 +526,7 @@ export function SecurityPage({ page, headingRef, onOpenChangePassword }) {
   async function testAdminEndpoint() {
     setRoleTestResult(null);
     try {
-      const res = await fetch('/api/audit?limit=5', { credentials: 'same-origin' });
+      const res = await apiFetch('/api/audit?limit=5');
       const data = await res.json().catch(() => ({}));
       setRoleTestResult({
         status: res.status,

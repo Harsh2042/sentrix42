@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useState } from 'react';
+import { apiFetch } from '../lib/apiConfig';
 
 const DEFAULT_SETTINGS = {
   general: {
@@ -77,9 +78,8 @@ export function SettingsProvider({ children }) {
 
   const refreshSettings = useCallback(async () => {
     try {
-      const res = await fetch('/api/settings', {
+      const res = await apiFetch('/api/settings', {
         cache: 'no-store',
-        credentials: 'same-origin',
       });
       if (!res.ok) return null;
       const data = await res.json().catch(() => null);

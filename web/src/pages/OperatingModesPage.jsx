@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { apiFetch } from '../lib/apiConfig';
 import {
   AlertOctagon,
   BrainCircuit,
@@ -130,9 +131,8 @@ export function OperatingModesPage({ page, headingRef, onNavigate }) {
   const fetchData = useCallback(async () => {
     try {
       const [histRes, ctrlRes] = await Promise.all([
-        fetch('/api/modes/history', { credentials: 'same-origin' }),
-        fetch('/api/control/status', {
-          credentials: 'same-origin',
+        apiFetch('/api/modes/history'),
+        apiFetch('/api/control/status', {
           headers: { 'X-Sentrix-Tab-Id': TAB_ID },
         }),
       ]);
@@ -164,9 +164,8 @@ export function OperatingModesPage({ page, headingRef, onNavigate }) {
   async function handleTakeControl() {
     setLastRejection(null);
     try {
-      const res = await fetch('/api/control/take', {
+      const res = await apiFetch('/api/control/take', {
         method: 'POST',
-        credentials: 'same-origin',
         headers: { 'X-Sentrix-Tab-Id': TAB_ID },
       });
       const data = await res.json().catch(() => ({}));
@@ -191,9 +190,8 @@ export function OperatingModesPage({ page, headingRef, onNavigate }) {
   async function handleReleaseControl() {
     setLastRejection(null);
     try {
-      const res = await fetch('/api/control/release', {
+      const res = await apiFetch('/api/control/release', {
         method: 'POST',
-        credentials: 'same-origin',
         headers: { 'X-Sentrix-Tab-Id': TAB_ID },
       });
       const data = await res.json().catch(() => ({}));

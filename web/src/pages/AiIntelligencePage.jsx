@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { apiFetch, apiUrl } from '../lib/apiConfig';
 import {
   Camera,
   CheckCircle2,
@@ -164,7 +165,7 @@ function SnapshotModal({ event, onClose }) {
         {event.snapshotUrl ? (
           <div className="relative overflow-hidden rounded-[12px] bg-ink">
             <img
-              src={event.snapshotUrl}
+              src={apiUrl(event.snapshotUrl)}
               alt={`${event.label} detected snapshot`}
               className="mx-auto max-h-[65vh] w-full object-contain"
             />
@@ -218,7 +219,7 @@ export function AiIntelligencePage({ page, headingRef }) {
 
   const fetchStatus = useCallback(async () => {
     try {
-      const res = await fetch('/api/ai/status', { cache: 'no-store' });
+      const res = await apiFetch('/api/ai/status', { cache: 'no-store' });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
         setStatusError(data.error || `Failed to load AI status (HTTP ${res.status}).`);
@@ -239,7 +240,7 @@ export function AiIntelligencePage({ page, headingRef }) {
 
   const fetchSettingsOnce = useCallback(async () => {
     try {
-      const res = await fetch('/api/settings/ai', { cache: 'no-store' });
+      const res = await apiFetch('/api/settings/ai', { cache: 'no-store' });
       if (!res.ok) return;
       const data = await res.json().catch(() => null);
       if (!data) return;
@@ -262,7 +263,7 @@ export function AiIntelligencePage({ page, headingRef }) {
       if (dateTo) params.set('dateTo', dateTo);
       if (labelFilter.trim()) params.set('label', labelFilter.trim());
       params.set('limit', '100');
-      const res = await fetch(`/api/ai/events?${params.toString()}`, { cache: 'no-store' });
+      const res = await apiFetch(`/api/ai/events?${params.toString()}`, { cache: 'no-store' });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
         setEventsError(data.error || `Failed to load detection history (HTTP ${res.status}).`);
@@ -345,7 +346,7 @@ export function AiIntelligencePage({ page, headingRef }) {
       return;
     }
     try {
-      const res = await fetch('/api/settings/ai', {
+      const res = await apiFetch('/api/settings/ai', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -656,7 +657,7 @@ export function AiIntelligencePage({ page, headingRef }) {
             <div className="relative overflow-hidden rounded-[12px] bg-ink">
               <img
                 key={currentFrameId}
-                src={status.frameUrl}
+                src={apiUrl(status.frameUrl)}
                 alt="Latest camera frame checked by AI detector"
                 className="block h-auto w-full"
                 onLoad={(e) => {
@@ -976,7 +977,7 @@ export function AiIntelligencePage({ page, headingRef }) {
                         className="sx-btn-secondary sx-btn-compact inline-flex min-h-11 items-center gap-2 cursor-pointer"
                       >
                         <img
-                          src={ev.snapshotUrl}
+                          src={apiUrl(ev.snapshotUrl)}
                           alt={`Thumbnail: ${ev.label} detected`}
                           className="h-7 w-10 rounded-[8px] object-cover"
                         />
@@ -1023,7 +1024,7 @@ export function AiIntelligencePage({ page, headingRef }) {
                             className="sx-btn-secondary sx-btn-compact inline-flex min-h-11 items-center gap-2 cursor-pointer"
                           >
                             <img
-                              src={ev.snapshotUrl}
+                              src={apiUrl(ev.snapshotUrl)}
                               alt={`Thumbnail: ${ev.label} detected`}
                               className="h-7 w-10 rounded-[8px] object-cover"
                             />

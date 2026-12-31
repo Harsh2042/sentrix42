@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { apiFetch } from '../lib/apiConfig';
 import {
   Activity,
   AlertOctagon,
@@ -197,7 +198,7 @@ export function SystemHealthPage({ page, headingRef }) {
 
   const refreshServerHealth = useCallback(async () => {
     try {
-      const res = await fetch('/api/auth/status', { credentials: 'same-origin' });
+      const res = await apiFetch('/api/auth/status');
       setServerHealth({
         ok: res.ok,
         status: res.status,
@@ -224,7 +225,7 @@ export function SystemHealthPage({ page, headingRef }) {
       return;
     }
     try {
-      const res = await fetch('/api/sim/status', { credentials: 'same-origin' });
+      const res = await apiFetch('/api/sim/status');
       if (res.ok) {
         const d = await res.json();
         setSimStatus(d?.simulated ? d : null);
@@ -241,9 +242,8 @@ export function SystemHealthPage({ page, headingRef }) {
   async function toggleAiInstalled() {
     if (!isAdmin || !simStatus) return;
     try {
-      const res = await fetch('/api/sim/faults', {
+      const res = await apiFetch('/api/sim/faults', {
         method: 'POST',
-        credentials: 'same-origin',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ hasAiInstalled: !simStatus.hasAiInstalled }),
       });
@@ -343,7 +343,7 @@ export function SystemHealthPage({ page, headingRef }) {
 
     // 1. Server HTTP
     try {
-      const res = await fetch('/api/auth/status', { credentials: 'same-origin' });
+      const res = await apiFetch('/api/auth/status');
       results.push({
         name: 'Server HTTP API',
         status: res.ok ? 'pass' : 'fail',
@@ -394,9 +394,8 @@ export function SystemHealthPage({ page, headingRef }) {
     setRestartErr(null);
     setRestarting(true);
     try {
-      const res = await fetch('/api/system/restart', {
+      const res = await apiFetch('/api/system/restart', {
         method: 'POST',
-        credentials: 'same-origin',
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {

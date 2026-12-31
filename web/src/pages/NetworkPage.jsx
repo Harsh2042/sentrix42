@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { apiFetch } from '../lib/apiConfig';
 import {
   Activity,
   AlertTriangle,
@@ -132,7 +133,7 @@ export function NetworkPage({ page, headingRef }) {
       return;
     }
     try {
-      const res = await fetch('/api/sim/status', { credentials: 'same-origin' });
+      const res = await apiFetch('/api/sim/status');
       if (res.ok) {
         const d = await res.json();
         setSimStatus(d?.simulated ? d : null);
@@ -150,9 +151,8 @@ export function NetworkPage({ page, headingRef }) {
     if (!isAdmin) return;
     const next = !(simStatus?.faults?.weakSignal ?? false);
     try {
-      const res = await fetch('/api/sim/faults', {
+      const res = await apiFetch('/api/sim/faults', {
         method: 'POST',
-        credentials: 'same-origin',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ weakSignal: next }),
       });
@@ -170,7 +170,7 @@ export function NetworkPage({ page, headingRef }) {
     // 1. Server HTTP health check
     const httpStart = Date.now();
     try {
-      const res = await fetch('/api/auth/status', { credentials: 'same-origin' });
+      const res = await apiFetch('/api/auth/status');
       const latency = Date.now() - httpStart;
       if (res.ok) {
         results.push({

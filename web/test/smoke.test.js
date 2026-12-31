@@ -600,3 +600,54 @@ test('Simulated labels come solely from server ROVER_SIMULATED (no VITE_SIMULATE
     assert.doesNotMatch(src, /\bIS_SIMULATED\b|\bVITE_SIMULATED\b/, `${name} still references static IS_SIMULATED/VITE_SIMULATED`);
   }
 });
+
+test('Real Robot Mode production config: Vercel does not force Demo Mode, apiConfig validates HTTPS/WSS, and all fetches use apiFetch', async () => {
+  const rootVercel = JSON.parse(fs.readFileSync(new URL('../../vercel.json', import.meta.url), 'utf8'));
+  const webVercel = JSON.parse(fs.readFileSync(new URL('../vercel.json', import.meta.url), 'utf8'));
+  assert.equal(rootVercel.build?.env?.VITE_DEMO_MODE, undefined, 'root vercel.json must not force VITE_DEMO_MODE');
+  assert.equal(webVercel.build?.env?.VITE_DEMO_MODE, undefined, 'web/vercel.json must not force VITE_DEMO_MODE');
+
+  const { resolveBackendConfig } = await import('../src/lib/apiConfig.js');
+  const httpsLoc = { protocol: 'https:', host: 'sentrix42.vercel.app', hostname: 'sentrix42.vercel.app', origin: 'https://sentrix42.vercel.app' };
+
+  // Unconfigured remote HTTPS production flags clearly instead of silently faking data
+  const missing = resolveBackendConfig({ apiBaseUrl: '', serverWsUrl: '', windowLocation: httpsLoc });
+  assert.equal(missing.isBackendUnconfiguredOnRemoteHttps, true);
+
+  // Valid HTTPS backend auto-derives WSS and enables cross-origin credentials
+  const ok = resolveBackendConfig({ apiBaseUrl: 'https://sentrix-api.up.railway.app/', serverWsUrl: '', windowLocation: httpsLoc });
+  assert.equal(ok.configError, null);
+  assert.equal(ok.apiBaseUrl, 'https://sentrix-api.up.railway.app');
+  assert.equal(ok.wsUrl, 'wss://sentrix-api.up.railway.app/ws/client');
+  assert.equal(ok.crossOrigin, true);
+  assert.equal(ok.credentials, 'include');
+  assert.equal(ok.isBackendUnconfiguredOnRemoteHttps, false);
+
+  // Insecure http:// or ws:// rejected on HTTPS production pages
+  const badHttp = resolveBackendConfig({ apiBaseUrl: 'http://example.com:3001', serverWsUrl: '', windowLocation: httpsLoc });
+  assert.ok(badHttp.configError);
+  const badWs = resolveBackendConfig({ apiBaseUrl: 'https://sentrix-api.up.railway.app', serverWsUrl: 'ws://example.com/ws/client', windowLocation: httpsLoc });
+  assert.ok(badWs.configError);
+
+  // Embedded credentials rejected
+  const badCreds = resolveBackendConfig({ apiBaseUrl: 'https://user:pass@example.com', serverWsUrl: '', windowLocation: httpsLoc });
+  assert.ok(badCreds.configError);
+
+  // Local dev stays same-origin
+  const local = resolveBackendConfig({ apiBaseUrl: '', serverWsUrl: '', windowLocation: { protocol: 'http:', host: 'localhost:5173', hostname: 'localhost', origin: 'http://localhost:5173' } });
+  assert.equal(local.crossOrigin, false);
+  assert.equal(local.credentials, 'same-origin');
+  assert.equal(local.wsUrl, 'ws://localhost:5173/ws/client');
+  assert.equal(local.isBackendUnconfiguredOnRemoteHttps, false);
+
+  // Every page/context API fetch must route through apiFetch (no hardcoded same-origin /api/ fetch)
+  const checkDirs = ['../src/context/', '../src/pages/'];
+  for (const dirRel of checkDirs) {
+    const dir = new URL(dirRel, import.meta.url);
+    for (const name of fs.readdirSync(dir)) {
+      if (!name.endsWith('.js') && !name.endsWith('.jsx')) continue;
+      const src = fs.readFileSync(new URL(name, dir), 'utf8');
+      assert.doesNotMatch(src, /\bfetch\(/, `${name} must use apiFetch instead of raw fetch()`);
+    }
+  }
+});

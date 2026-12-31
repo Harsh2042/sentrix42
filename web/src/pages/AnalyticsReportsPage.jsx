@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { apiFetch } from '../lib/apiConfig';
 import { Download, Printer, RefreshCw } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import {
@@ -244,7 +245,7 @@ export function AnalyticsReportsPage({ page, headingRef }) {
       if (dateFrom) p.set('dateFrom', dateFrom);
       if (dateTo) p.set('dateTo', dateTo);
       if (missionId) p.set('missionId', missionId);
-      const res = await fetch(`/api/analytics?${p.toString()}`, { cache: 'no-store' });
+      const res = await apiFetch(`/api/analytics?${p.toString()}`, { cache: 'no-store' });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
         setError(data.error || `Failed to load analytics (HTTP ${res.status}).`);
@@ -274,7 +275,7 @@ export function AnalyticsReportsPage({ page, headingRef }) {
       if (dateFrom) p.set('dateFrom', dateFrom);
       if (dateTo) p.set('dateTo', dateTo);
       if (missionId) p.set('missionId', missionId);
-      const res = await fetch(`/api/analytics/export.csv?${p.toString()}`, { cache: 'no-store' });
+      const res = await apiFetch(`/api/analytics/export.csv?${p.toString()}`, { cache: 'no-store' });
       if (!res.ok) {
         const d = await res.json().catch(() => ({}));
         setExportError(d.error || `Export failed (HTTP ${res.status}).`);

@@ -8,6 +8,7 @@ import {
 } from './telemetryRates.js';
 import { hasValidGpsFix, shouldAppendGpsPoint } from './geo.js';
 import { IS_DEMO_MODE } from './demoFlag.js';
+import { BACKEND_CONFIG, getDefaultWsUrl } from './apiConfig.js';
 
 const PROTOCOL_VERSION = '1.0';
 const MAX_MESSAGE_BYTES = 4096;
@@ -19,17 +20,6 @@ export {
   STREAM_STALE_AFTER_MS,
   TELEMETRY_INTERVAL_MS,
 };
-
-function getDefaultWsUrl() {
-  if (import.meta.env.VITE_SERVER_WS_URL) {
-    return import.meta.env.VITE_SERVER_WS_URL;
-  }
-  if (typeof window !== 'undefined') {
-    const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-    return `${proto}//${window.location.host}/ws/client`;
-  }
-  return 'ws://127.0.0.1:3001/ws/client';
-}
 
 const COMMAND_TIMEOUTS_MS = {
   'control.move': 250,
@@ -332,6 +322,14 @@ class RoverWsManager {
 
   connect() {
     this.manualDisconnect = false;
+    if (!IS_DEMO_MODE && BACKEND_CONFIG.configError) {
+      this.updateState({
+        connectionState: 'disconnected',
+        roverLinkState: 'unknown',
+        lastError: BACKEND_CONFIG.configError,
+      });
+      return;
+    }
     if (
       this.ws &&
       (this.ws.readyState === WebSocket.OPEN ||

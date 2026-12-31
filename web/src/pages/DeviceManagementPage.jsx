@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { apiFetch } from '../lib/apiConfig';
 import {
   CheckCircle2,
   ClockAlert,
@@ -262,7 +263,7 @@ export function DeviceManagementPage({ page, headingRef }) {
 
   const fetchDevices = useCallback(async () => {
     try {
-      const res = await fetch('/api/devices', { cache: 'no-store' });
+      const res = await apiFetch('/api/devices', { cache: 'no-store' });
       const d = await res.json().catch(() => ({}));
       if (!res.ok) {
         setError(d.error || `Failed to load devices (HTTP ${res.status}).`);
@@ -296,7 +297,7 @@ export function DeviceManagementPage({ page, headingRef }) {
     setBusy(true);
     setNotice(null);
     try {
-      const res = await fetch('/api/devices', {
+      const res = await apiFetch('/api/devices', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -332,7 +333,7 @@ export function DeviceManagementPage({ page, headingRef }) {
     setBusy(true);
     setNotice(null);
     try {
-      const res = await fetch(`/api/devices/${encodeURIComponent(deviceId)}`, {
+      const res = await apiFetch(`/api/devices/${encodeURIComponent(deviceId)}`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(patch),
@@ -361,7 +362,7 @@ export function DeviceManagementPage({ page, headingRef }) {
         ? `/api/devices/firmware-history/${encodeURIComponent(deleteTarget.id)}`
         : `/api/devices/${encodeURIComponent(deleteTarget.id)}`;
     try {
-      const res = await fetch(url, { method: 'DELETE' });
+      const res = await apiFetch(url, { method: 'DELETE' });
       const d = await res.json().catch(() => ({}));
       if (!res.ok) {
         setNotice({ kind: 'error', text: d.error || `Remove failed (HTTP ${res.status}).` });
@@ -383,7 +384,7 @@ export function DeviceManagementPage({ page, headingRef }) {
     setBusy(true);
     setNotice(null);
     try {
-      const res = await fetch('/api/devices/firmware-history', {
+      const res = await apiFetch('/api/devices/firmware-history', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({

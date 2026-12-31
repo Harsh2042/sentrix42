@@ -619,6 +619,9 @@ void setup() {
   g_ws.onValidateHttpHeader(validateHttpHeader, kAuthHeaders, 1);
   g_ws.begin();
   g_ws.onEvent(onWebSocketEvent);
+  // Drop half-open/dead backend links quickly (~4 s) so the reconnecting server can reclaim the single-client slot.
+  // Motion stops independently within lease_ms (default 300 ms) via g_core.tickLease().
+  g_ws.enableHeartbeat(1500, 1000, 2);
   g_wsStarted = true;
 }
 
@@ -632,6 +635,14 @@ void loop() {
   g_ws.loop();
 
   const uint64_t nowMs = millis();
+  if (WiFi.status() != WL_CONNECTED && g_hasActiveClient) {
+    g_core.onClientDisconnected(nowMs);
+    g_ws.disconnect(g_activeClientNum);
+    g_hasActiveClient = false;
+    updateStatusLed(nowMs);
+    Serial.println("[rover] Wi-Fi lost; disconnected active link and stopped output immediately.");
+  }
+
   if (g_core.tickLease(nowMs)) {
     updateStatusLed(nowMs);
     emitAlert("raised", "warning", "safety", "LEASE_EXPIRED",

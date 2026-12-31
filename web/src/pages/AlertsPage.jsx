@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { apiFetch } from '../lib/apiConfig';
 import {
   AlertOctagon,
   Bell,
@@ -115,7 +116,7 @@ export function AlertsPage({ page, headingRef }) {
 
   const fetchAlerts = useCallback(async () => {
     try {
-      const res = await fetch('/api/alerts', { credentials: 'same-origin' });
+      const res = await apiFetch('/api/alerts');
       if (res.status === 401) {
         await refreshSession();
         return;
@@ -165,7 +166,7 @@ export function AlertsPage({ page, headingRef }) {
       return;
     }
     try {
-      const res = await fetch('/api/sim/status', { credentials: 'same-origin' });
+      const res = await apiFetch('/api/sim/status');
       if (res.ok) {
         const d = await res.json();
         setSimStatus(d?.simulated ? d : null);
@@ -182,9 +183,8 @@ export function AlertsPage({ page, headingRef }) {
   async function toggleSimFault(key, value) {
     if (!isAdmin) return;
     try {
-      const res = await fetch('/api/sim/faults', {
+      const res = await apiFetch('/api/sim/faults', {
         method: 'POST',
-        credentials: 'same-origin',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ [key]: value }),
       });
@@ -224,9 +224,8 @@ export function AlertsPage({ page, headingRef }) {
     setActionErr(null);
     setBusyId(id);
     try {
-      const res = await fetch(`/api/alerts/${id}/ack`, {
+      const res = await apiFetch(`/api/alerts/${id}/ack`, {
         method: 'POST',
-        credentials: 'same-origin',
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
@@ -243,9 +242,8 @@ export function AlertsPage({ page, headingRef }) {
     setActionErr(null);
     setBusyId(id);
     try {
-      const res = await fetch(`/api/alerts/${id}/resolve`, {
+      const res = await apiFetch(`/api/alerts/${id}/resolve`, {
         method: 'POST',
-        credentials: 'same-origin',
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {

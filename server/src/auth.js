@@ -803,15 +803,24 @@ export function parseCookies(cookieHeader) {
   return out;
 }
 
+function sameSiteAttr() {
+  if (config.cookieSameSite === 'none') return 'SameSite=None';
+  if (config.cookieSameSite === 'lax') return 'SameSite=Lax';
+  return 'SameSite=Strict';
+}
+
 export function formatSessionCookie(rawToken, maxAgeSeconds) {
   const parts = [
     `${config.sessionCookieName}=${encodeURIComponent(rawToken)}`,
     'Path=/',
     'HttpOnly',
-    'SameSite=Strict',
+    sameSiteAttr(),
     `Max-Age=${Math.max(0, Math.floor(maxAgeSeconds))}`,
   ];
-  if (config.cookieSecure) parts.push('Secure');
+  if (config.cookieSecure || config.cookieSameSite === 'none') parts.push('Secure');
+  if (config.cookiePartitioned && (config.cookieSecure || config.cookieSameSite === 'none')) {
+    parts.push('Partitioned');
+  }
   return parts.join('; ');
 }
 
@@ -820,10 +829,13 @@ export function formatClearSessionCookie() {
     `${config.sessionCookieName}=`,
     'Path=/',
     'HttpOnly',
-    'SameSite=Strict',
+    sameSiteAttr(),
     'Max-Age=0',
   ];
-  if (config.cookieSecure) parts.push('Secure');
+  if (config.cookieSecure || config.cookieSameSite === 'none') parts.push('Secure');
+  if (config.cookiePartitioned && (config.cookieSecure || config.cookieSameSite === 'none')) {
+    parts.push('Partitioned');
+  }
   return parts.join('; ');
 }
 

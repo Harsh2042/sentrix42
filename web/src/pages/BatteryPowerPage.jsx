@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { apiFetch } from '../lib/apiConfig';
 import {
   AlertOctagon,
   BatteryCharging,
@@ -66,7 +67,7 @@ export function BatteryPowerPage({ page, headingRef }) {
 
   const loadLimits = useCallback(async () => {
     try {
-      const res = await fetch('/api/settings/battery', { credentials: 'same-origin' });
+      const res = await apiFetch('/api/settings/battery');
       if (res.status === 401) {
         await refreshSession();
         return;
@@ -92,7 +93,7 @@ export function BatteryPowerPage({ page, headingRef }) {
       return;
     }
     try {
-      const res = await fetch('/api/sim/status', { credentials: 'same-origin' });
+      const res = await apiFetch('/api/sim/status');
       if (res.ok) {
         const d = await res.json();
         setSimStatus(d?.simulated ? d : null);
@@ -109,9 +110,8 @@ export function BatteryPowerPage({ page, headingRef }) {
   async function updateSim(patch) {
     if (!isAdmin) return;
     try {
-      const res = await fetch('/api/sim/faults', {
+      const res = await apiFetch('/api/sim/faults', {
         method: 'POST',
-        credentials: 'same-origin',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(patch),
       });
@@ -127,9 +127,8 @@ export function BatteryPowerPage({ page, headingRef }) {
     setLimitsErr(null);
     setSavingLimits(true);
     try {
-      const res = await fetch('/api/settings/battery', {
+      const res = await apiFetch('/api/settings/battery', {
         method: 'POST',
-        credentials: 'same-origin',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           lowVoltageV: Number(lowInput),

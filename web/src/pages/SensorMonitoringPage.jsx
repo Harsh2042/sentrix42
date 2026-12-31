@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { apiFetch } from '../lib/apiConfig';
 import {
   AlertOctagon,
   BatteryCharging,
@@ -251,7 +252,7 @@ export function SensorMonitoringPage({ page, headingRef }) {
       return;
     }
     try {
-      const res = await fetch('/api/sim/status', { credentials: 'same-origin' });
+      const res = await apiFetch('/api/sim/status');
       if (res.ok) {
         const d = await res.json();
         setSimStatus(d?.simulated ? d : null);
@@ -269,9 +270,8 @@ export function SensorMonitoringPage({ page, headingRef }) {
     if (!isAdmin) return;
     const next = !(simStatus?.faults?.[key] ?? false);
     try {
-      const res = await fetch('/api/sim/faults', {
+      const res = await apiFetch('/api/sim/faults', {
         method: 'POST',
-        credentials: 'same-origin',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ [key]: next }),
       });
