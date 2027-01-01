@@ -114,7 +114,7 @@ export const TopBar = memo(function TopBar({
       className="sticky top-0 z-30 border-b border-border bg-surface pt-[env(safe-area-inset-top)] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)]"
       aria-label="Robot status bar"
     >
-      <div className="landscape-topbar-row flex flex-wrap items-center justify-between gap-x-2 gap-y-1 px-3 py-1 sm:px-4 sm:py-2 xl:flex-nowrap xl:gap-2">
+      <div className="landscape-topbar-row flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 px-2.5 py-1 sm:gap-y-1 sm:px-4 sm:py-2 xl:flex-nowrap xl:gap-2">
         {/* Left: mobile menu button + robot name */}
         <div className="order-1 flex min-w-0 shrink-0 items-center gap-2">
           <button
@@ -131,7 +131,7 @@ export const TopBar = memo(function TopBar({
 
           <div className="min-w-0">
             <div className="flex items-center gap-1.5">
-              <p className="whitespace-nowrap font-display text-[15px] font-bold leading-tight text-ink">
+              <p className="landscape-brand-name whitespace-nowrap font-display text-[15px] font-bold leading-tight text-ink">
                 {robotName}
               </p>
               {isSimulated && (
@@ -141,7 +141,7 @@ export const TopBar = memo(function TopBar({
                 </span>
               )}
             </div>
-            <p className="whitespace-nowrap text-[11px] leading-tight text-ink-muted sm:text-[12px]">
+            <p className="landscape-hide-id whitespace-nowrap text-[11px] leading-tight text-ink-muted sm:text-[12px]">
               ID: <span className="font-medium text-ink">{robotId}</span>
             </p>
           </div>
@@ -156,14 +156,14 @@ export const TopBar = memo(function TopBar({
             icon={conn.icon}
             label="Link"
             value={conn.label}
-            toneClass={`${conn.tone} shrink-0`}
+            toneClass={`landscape-topbar-chip shrink-0 ${conn.tone}`}
             spin={Boolean(conn.spin)}
           />
           <StatusChip
             icon={SlidersHorizontal}
             label="Mode"
             value={mode}
-            toneClass={`shrink-0 ${
+            toneClass={`landscape-topbar-chip shrink-0 ${
               emergencyLatched
                 ? 'border border-danger-solid bg-danger-solid text-on-solid rounded-full'
                 : 'border border-soft-purple-border bg-soft-purple text-ink rounded-full'
@@ -173,7 +173,7 @@ export const TopBar = memo(function TopBar({
             icon={batteryWarning ? BatteryWarning : Battery}
             label="Battery"
             value={battery}
-            toneClass={`shrink-0 ${
+            toneClass={`landscape-topbar-chip shrink-0 ${
               batteryWarning
                 ? 'sx-badge-stale'
                 : 'border border-border bg-canvas text-ink rounded-full'

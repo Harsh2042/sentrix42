@@ -2,6 +2,7 @@ import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import { DEFAULT_PAGE_ID, getPageById, PAGES } from './data/pages';
 import { Sidebar } from './components/Sidebar';
 import { TopBar } from './components/TopBar';
+import { MobileBottomNav } from './components/MobileBottomNav';
 import { LoginView } from './components/LoginView';
 import { ChangePasswordModal } from './components/ChangePasswordModal';
 import { EmergencyBanner } from './components/EmergencyBanner';
@@ -190,7 +191,7 @@ function AuthenticatedShell() {
         <main
           id="main-content"
           tabIndex={-1}
-          className="landscape-main flex-1 p-2 pl-[max(0.5rem,env(safe-area-inset-left))] pr-[max(0.5rem,env(safe-area-inset-right))] pb-[max(1rem,env(safe-area-inset-bottom))] sm:p-4 lg:overflow-y-auto lg:p-4 focus:outline-none"
+          className="landscape-main flex-1 p-2 pl-[max(0.5rem,env(safe-area-inset-left))] pr-[max(0.5rem,env(safe-area-inset-right))] pb-[calc(4.5rem+env(safe-area-inset-bottom))] sm:p-4 sm:pb-[calc(4.75rem+env(safe-area-inset-bottom))] lg:overflow-y-auto lg:p-4 lg:pb-4 focus:outline-none"
         >
           <Suspense fallback={<LoadingBox title="Loading page" description="Opening selected screen." />}>
           {activePage.id === 'overview' ? (
@@ -257,6 +258,14 @@ function AuthenticatedShell() {
           </Suspense>
         </main>
       </div>
+
+      <MobileBottomNav
+        activePageId={activePageId}
+        onSelectPage={handleSelectPage}
+        onOpenMore={handleOpenMobile}
+        mobileMenuOpen={mobileMenuOpen}
+        unreadAlerts={unreadAlertsLabel}
+      />
 
       <ChangePasswordModal
         open={changePasswordOpen}

@@ -681,3 +681,23 @@ test('Device Management GPS section is Admin-only, masked, explains browser-visi
   assert.match(demo, /\/api\/gps\/sources/);
   assert.match(demo, /\/api\/map\/gps/);
 });
+
+test('MobileBottomNav renders Drive, Camera, Map, Alerts, More with >=44px targets and is wired into App.jsx', () => {
+  const nav = fs.readFileSync(new URL('../src/components/MobileBottomNav.jsx', import.meta.url), 'utf8');
+  const app = fs.readFileSync(new URL('../src/App.jsx', import.meta.url), 'utf8');
+  const css = fs.readFileSync(new URL('../src/index.css', import.meta.url), 'utf8');
+
+  assert.match(nav, /data-testid="mobile-bottom-nav"/);
+  assert.match(nav, /label:\s*'Drive'/);
+  assert.match(nav, /label:\s*'Camera'/);
+  assert.match(nav, /label:\s*'Map'/);
+  assert.match(nav, /label:\s*'Alerts'/);
+  assert.match(nav, />\s*More\s*</);
+  assert.match(nav, /min-h-1[12]/);
+  assert.doesNotMatch(nav, /#[0-9a-fA-F]{3,8}\b/);
+
+  assert.match(app, /import \{ MobileBottomNav \} from '\.\/components\/MobileBottomNav';/);
+  assert.match(app, /<MobileBottomNav[\s\S]*onOpenMore=\{handleOpenMobile\}/);
+  assert.match(css, /scroll-padding-top:\s*9rem;/);
+  assert.match(css, /\.landscape-bottom-nav-btn[\s\S]*min-height:\s*44px;/);
+});
