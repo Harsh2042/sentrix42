@@ -47,6 +47,7 @@ import {
   getGeneralSettings,
   getLogRetentionSettings,
   getMotorSettings,
+  getRecordingSettings,
   getSensorSettings,
   restoreSettingsBackup,
   saveAiSettings,
@@ -56,9 +57,11 @@ import {
   saveGeneralSettings,
   saveLogRetentionSettings,
   saveMotorSettings,
+  saveRecordingSettings,
   saveSensorSettings,
 } from './settings.js';
 import { createCameraProxy, resolveCameraConfig } from './cameraProxy.js';
+import { createRecordingService } from './recordingService.js';
 import { createAiService, verifyAiIngestToken } from './aiService.js';
 import { createMissionService } from './missions.js';
 import { createAnalyticsService } from './analytics.js';
@@ -110,6 +113,10 @@ let shuttingDown = false;
 
 const cameraProxy = createCameraProxy({
   addLog,
+  getSessionId: currentLinkSession,
+});
+
+const recordingService = createRecordingService({
   getSessionId: currentLinkSession,
 });
 
@@ -200,7 +207,10 @@ const analyticsService = createAnalyticsService({
 const aiService = createAiService({
   onBroadcastTelemetry: (payload) => broadcastTelemetry('telemetry.ai', payload, 'ai'),
   onBroadcastAlert: (payload) => broadcastTelemetry('telemetry.alerts', payload, 'ai'),
-  onDetectionEvent: (ev) => missionService.recordDetection(ev),
+  onDetectionEvent: (ev) => {
+    missionService.recordDetection(ev);
+    recordingService.triggerAiClip(ev);
+  },
   onPerformanceSample: (sample) => analyticsService.recordAiPerformanceSample(sample),
 });
 
@@ -1783,6 +1793,7 @@ const httpServer = http.createServer(async (req, res) => {
         updatedBy: camCfg.updatedBy,
       },
       ai: all.ai,
+      recording: all.recording,
       versions: {
         serverVersion: '0.1.0',
         nodeVersion: process.version,
@@ -1933,6 +1944,9 @@ const httpServer = http.createServer(async (req, res) => {
     }
     if (result.applied.includes('logs')) {
       pruneOldLogs(result.settings.logs.retentionDays);
+    }
+    if (result.applied.includes('recording')) {
+      recordingService.enforceStorageAndRetention(result.settings.recording);
     }
     if (result.applied.includes('control') && result.settings.control.movementLock) {
       sendSafeStopToRover('operator_button');
@@ -2238,6 +2252,157 @@ const httpServer = http.createServer(async (req, res) => {
     const auth = requireHttpSession(req, res, action, ['Admin', 'Operator'], { touch: true });
     if (!auth) return;
     await cameraProxy.proxySnapshot(req, res, auth.session);
+    return;
+  }
+
+  // Video recording & compressed clip storage (isolated from rover control & Emergency Stop).
+  if (req.method === 'GET' && url.pathname === '/api/settings/recording') {
+    const auth = requireHttpSession(req, res, action, null, { touch: false });
+    if (!auth) return;
+    sendJson(res, 200, getRecordingSettings());
+    return;
+  }
+
+  if (req.method === 'POST' && url.pathname === '/api/settings/recording') {
+    const auth = requireHttpSession(req, res, action, ['Admin']);
+    if (!auth) return;
+    let body;
+    try {
+      body = await readJsonBody(req);
+    } catch (err) {
+      sendJson(res, 400, { error: err.message });
+      return;
+    }
+    const result = saveRecordingSettings({
+      maxStorageMb: body.maxStorageMb !== undefined ? Number(body.maxStorageMb) : undefined,
+      retentionDays: body.retentionDays !== undefined ? Number(body.retentionDays) : undefined,
+      autoRecordOnDetection:
+        typeof body.autoRecordOnDetection === 'boolean' ? body.autoRecordOnDetection : undefined,
+      username: auth.session.username,
+    });
+    if (!result.ok) {
+      recordAudit({
+        event: 'rejected_action',
+        username: auth.session.username,
+        role: auth.session.role,
+        channel: 'http',
+        action,
+        reason: result.error,
+        ip,
+      });
+      sendJson(res, 400, { error: result.error });
+      return;
+    }
+    const cleanup = recordingService.enforceStorageAndRetention(result.settings);
+    recordAudit({
+      event: 'recording_settings_updated',
+      username: auth.session.username,
+      role: auth.session.role,
+      channel: 'http',
+      action,
+      reason: `maxStorageMb=${result.settings.maxStorageMb} retentionDays=${result.settings.retentionDays} auto=${result.settings.autoRecordOnDetection}`,
+      ip,
+    });
+    sendJson(res, 200, { ...result.settings, cleanup });
+    return;
+  }
+
+  if (req.method === 'GET' && url.pathname === '/api/clips/status') {
+    const auth = requireHttpSession(req, res, action, null, { touch: false });
+    if (!auth) return;
+    const allowed = auth.session.role !== 'Viewer' || resolveCameraConfig().viewerAllowed;
+    if (!allowed) {
+      sendJson(res, 403, { error: 'Admin has not enabled camera & clip access for Viewers.' });
+      return;
+    }
+    sendJson(res, 200, recordingService.getStatus());
+    return;
+  }
+
+  if (req.method === 'GET' && url.pathname === '/api/clips') {
+    const auth = requireHttpSession(req, res, action, null, { touch: false });
+    if (!auth) return;
+    const allowed = auth.session.role !== 'Viewer' || resolveCameraConfig().viewerAllowed;
+    if (!allowed) {
+      sendJson(res, 403, { error: 'Admin has not enabled camera & clip access for Viewers.' });
+      return;
+    }
+    sendJson(res, 200, { ...recordingService.listClips(), status: recordingService.getStatus() });
+    return;
+  }
+
+  if (req.method === 'POST' && url.pathname === '/api/clips/record') {
+    const auth = requireHttpSession(req, res, action, ['Admin', 'Operator']);
+    if (!auth) return;
+    const resRec = recordingService.startRecording({
+      triggerType: 'manual',
+      createdBy: auth.session.username,
+    });
+    if (!resRec.ok) {
+      sendJson(res, resRec.status, { error: resRec.error });
+      return;
+    }
+    recordAudit({
+      event: 'clip_record_started',
+      username: auth.session.username,
+      role: auth.session.role,
+      channel: 'http',
+      action,
+      reason: resRec.clipId,
+      ip,
+    });
+    sendJson(res, 202, {
+      ok: true,
+      clipId: resRec.clipId,
+      triggerType: resRec.triggerType,
+      durationSec: resRec.durationSec,
+    });
+    return;
+  }
+
+  const clipVideoMatch = url.pathname.match(/^\/api\/clips\/(clp-[a-zA-Z0-9-]+)\/(video|download)$/);
+  if (req.method === 'GET' && clipVideoMatch) {
+    const auth = requireHttpSession(req, res, action, null, { touch: false });
+    if (!auth) return;
+    const allowed = auth.session.role !== 'Viewer' || resolveCameraConfig().viewerAllowed;
+    if (!allowed) {
+      recordAudit({
+        event: 'rejected_action',
+        username: auth.session.username,
+        role: auth.session.role,
+        channel: 'http',
+        action,
+        reason: 'viewer_clips_disabled',
+        ip,
+      });
+      sendJson(res, 403, { error: 'Admin has not enabled camera & clip access for Viewers.' });
+      return;
+    }
+    recordingService.streamClipVideo(req, res, clipVideoMatch[1], {
+      download: clipVideoMatch[2] === 'download',
+    });
+    return;
+  }
+
+  const clipDeleteMatch = url.pathname.match(/^\/api\/clips\/(clp-[a-zA-Z0-9-]+)$/);
+  if (req.method === 'DELETE' && clipDeleteMatch) {
+    const auth = requireHttpSession(req, res, action, ['Admin']);
+    if (!auth) return;
+    const result = recordingService.deleteClip(clipDeleteMatch[1]);
+    if (!result.ok) {
+      sendJson(res, result.status, { error: result.error });
+      return;
+    }
+    recordAudit({
+      event: 'clip_deleted',
+      username: auth.session.username,
+      role: auth.session.role,
+      channel: 'http',
+      action,
+      reason: result.deletedClipId,
+      ip,
+    });
+    sendJson(res, 200, result);
     return;
   }
 
@@ -3453,6 +3618,7 @@ function shutdown() {
   analyticsService?.stopSampler();
   gpsSourceService.stop();
   closeLogsDb();
+  recordingService.shutdown();
   cameraProxy.shutdown();
   clearInterval(sessionSweepTimer);
   clearRoverTimers();
@@ -3467,7 +3633,10 @@ process.on('SIGINT', shutdown);
 process.on('SIGTERM', shutdown);
 
 // Periodic hourly retention sweep.
-setInterval(() => pruneOldLogs(), 60 * 60 * 1000).unref?.();
+setInterval(() => {
+  pruneOldLogs();
+  recordingService.enforceStorageAndRetention();
+}, 60 * 60 * 1000).unref?.();
 
 // Mirror security/operator/emergency audit events into SQLite logs (no passwords or IP addresses).
 setAuditMirror((entry) => {

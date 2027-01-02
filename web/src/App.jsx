@@ -21,6 +21,7 @@ const PlaceholderPage = lazy(() => import('./pages/PlaceholderPage').then((m) =>
 const OverviewPage = lazy(() => import('./pages/OverviewPage').then((m) => ({ default: m.OverviewPage })));
 const RobotControlPage = lazy(() => import('./pages/RobotControlPage').then((m) => ({ default: m.RobotControlPage })));
 const LiveSurveillancePage = lazy(() => import('./pages/LiveSurveillancePage').then((m) => ({ default: m.LiveSurveillancePage })));
+const VideoClipsPage = lazy(() => import('./pages/VideoClipsPage').then((m) => ({ default: m.VideoClipsPage })));
 const AiIntelligencePage = lazy(() => import('./pages/AiIntelligencePage').then((m) => ({ default: m.AiIntelligencePage })));
 const OperatingModesPage = lazy(() => import('./pages/OperatingModesPage').then((m) => ({ default: m.OperatingModesPage })));
 const SensorMonitoringPage = lazy(() => import('./pages/SensorMonitoringPage').then((m) => ({ default: m.SensorMonitoringPage })));
@@ -203,7 +204,13 @@ function AuthenticatedShell() {
           ) : activePage.id === 'robot-control' ? (
             <RobotControlPage page={activePage} headingRef={headingRef} />
           ) : activePage.id === 'live-surveillance' ? (
-            <LiveSurveillancePage page={activePage} headingRef={headingRef} />
+            <LiveSurveillancePage
+              page={activePage}
+              headingRef={headingRef}
+              onNavigate={handleSelectPage}
+            />
+          ) : activePage.id === 'video-clips' ? (
+            <VideoClipsPage page={activePage} headingRef={headingRef} />
           ) : activePage.id === 'ai-intelligence' ? (
             <AiIntelligencePage page={activePage} headingRef={headingRef} />
           ) : activePage.id === 'operating-modes' ? (

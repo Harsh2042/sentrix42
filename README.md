@@ -83,7 +83,9 @@ npm --prefix web run dev
 npm --prefix pretend-camera start
 ```
 
-Set `CAMERA_URL=http://127.0.0.1:4002` when starting `server/` (PowerShell: `$env:CAMERA_URL="http://127.0.0.1:4002"; npm --prefix server start`; bash: `CAMERA_URL=http://127.0.0.1:4002 npm --prefix server start`), or enter it in **Live Surveillance → Admin Camera Settings**. Camera address is never hardcoded in code. Video recording waits for the final camera choice.
+Set `CAMERA_URL=http://127.0.0.1:4002` when starting `server/` (PowerShell: `$env:CAMERA_URL="http://127.0.0.1:4002"; npm --prefix server start`; bash: `CAMERA_URL=http://127.0.0.1:4002 npm --prefix server start`), or enter it in **Live Surveillance → Admin Camera Settings**. Camera address is never hardcoded in code.
+
+**Video Clips & Compression (`#/video-clips`):** Install FFmpeg (`winget install --id Gyan.FFmpeg -e`) on the server laptop to enable clip recording. Continuous video is never saved — only 10 s clips triggered by AI object detection or the manual **Record 10 s Clip** button, compressed to H.264 MP4 (`640×480`, `10 FPS`). Clips are stored locally under gitignored `server/data/recordings/` (default **2 GB** / `2048 MB` storage limit and **7-day** auto-delete, both editable by Admin) and require signed-in allowed roles to play or download. Recording and AI failures never affect driving or Emergency Stop.
 
 Open `http://localhost:5173` in your browser and sign in with the Admin user you created. Vite proxies `/api` and `/ws/client` to `http://127.0.0.1:3001` so `HttpOnly; SameSite=Strict` session cookies work on the same origin.
 

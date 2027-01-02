@@ -222,6 +222,27 @@ export function initLogsDb() {
     );
     CREATE INDEX IF NOT EXISTS idx_gps_history_sim_epoch ON gps_history(is_simulated, epoch_ms DESC, id DESC);
     CREATE INDEX IF NOT EXISTS idx_gps_history_date ON gps_history(is_simulated, date_utc);
+    CREATE TABLE IF NOT EXISTS video_clips (
+      clip_id TEXT PRIMARY KEY,
+      filename TEXT NOT NULL,
+      trigger_type TEXT NOT NULL,
+      trigger_label TEXT,
+      started_at_ms INTEGER NOT NULL,
+      ended_at_ms INTEGER NOT NULL,
+      timestamp_utc TEXT NOT NULL,
+      duration_sec REAL NOT NULL,
+      width_px INTEGER NOT NULL,
+      height_px INTEGER NOT NULL,
+      fps INTEGER NOT NULL,
+      codec TEXT NOT NULL,
+      raw_bytes INTEGER NOT NULL,
+      compressed_bytes INTEGER NOT NULL,
+      frame_count INTEGER NOT NULL,
+      is_simulated INTEGER NOT NULL DEFAULT 0,
+      source_label TEXT,
+      created_by TEXT
+    );
+    CREATE INDEX IF NOT EXISTS idx_video_clips_started ON video_clips(started_at_ms DESC);
   `);
   // Safe migrations for existing sentrix-logs.sqlite files from Phase 19.
   for (const colSql of [
@@ -500,6 +521,124 @@ export function exportLogsCsv(filters = {}) {
       .join(',')
   );
   return `${header}\r\n${lines.join('\r\n')}\r\n`;
+}
+
+function mapVideoClipRow(r) {
+  if (!r) return null;
+  const rawBytes = Number(r.raw_bytes) || 0;
+  const compressedBytes = Number(r.compressed_bytes) || 0;
+  const savingsPct =
+    rawBytes > 0 ? Number((((rawBytes - compressedBytes) / rawBytes) * 100).toFixed(1)) : null;
+  return {
+    clipId: r.clip_id,
+    filename: r.filename,
+    triggerType: r.trigger_type,
+    triggerLabel: r.trigger_label || null,
+    startedAtMs: r.started_at_ms,
+    endedAtMs: r.ended_at_ms,
+    timestampUtc: r.timestamp_utc,
+    durationSec: r.duration_sec,
+    widthPx: r.width_px,
+    heightPx: r.height_px,
+    fps: r.fps,
+    codec: r.codec,
+    rawBytes,
+    compressedBytes,
+    savingsPct,
+    frameCount: r.frame_count,
+    simulated: Boolean(r.is_simulated),
+    sourceLabel: r.source_label || null,
+    createdBy: r.created_by || null,
+    videoUrl: `/api/clips/${r.clip_id}/video`,
+    downloadUrl: `/api/clips/${r.clip_id}/download`,
+  };
+}
+
+export function addVideoClip({
+  clipId,
+  filename,
+  triggerType,
+  triggerLabel = null,
+  startedAtMs,
+  endedAtMs,
+  durationSec,
+  widthPx,
+  heightPx,
+  fps,
+  codec = 'h264',
+  rawBytes,
+  compressedBytes,
+  frameCount,
+  simulated = false,
+  sourceLabel = null,
+  createdBy = null,
+}) {
+  const conn = initLogsDb();
+  const safeId = sanitizeText(clipId).slice(0, 64);
+  const safeFile = /^[a-zA-Z0-9._-]+\.mp4$/.test(String(filename || '')) ? String(filename) : '';
+  if (!safeId || !safeFile) throw new Error('Invalid clipId or filename.');
+  const tsMs = typeof startedAtMs === 'number' && Number.isFinite(startedAtMs) ? Math.round(startedAtMs) : Date.now();
+  const endMs = typeof endedAtMs === 'number' && Number.isFinite(endedAtMs) ? Math.round(endedAtMs) : tsMs;
+  const isoUtc = new Date(tsMs).toISOString();
+  conn
+    .prepare(
+      `INSERT OR REPLACE INTO video_clips
+       (clip_id, filename, trigger_type, trigger_label, started_at_ms, ended_at_ms, timestamp_utc, duration_sec, width_px, height_px, fps, codec, raw_bytes, compressed_bytes, frame_count, is_simulated, source_label, created_by)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+    )
+    .run(
+      safeId,
+      safeFile,
+      triggerType === 'ai' ? 'ai' : 'manual',
+      triggerLabel ? sanitizeText(triggerLabel).slice(0, 64) : null,
+      tsMs,
+      endMs,
+      isoUtc,
+      Number(Number(durationSec || 0).toFixed(2)),
+      Math.round(Number(widthPx || 640)),
+      Math.round(Number(heightPx || 480)),
+      Math.round(Number(fps || 10)),
+      sanitizeText(codec || 'h264').slice(0, 24),
+      Math.max(0, Math.round(Number(rawBytes || 0))),
+      Math.max(0, Math.round(Number(compressedBytes || 0))),
+      Math.max(0, Math.round(Number(frameCount || 0))),
+      simulated ? 1 : 0,
+      sourceLabel ? sanitizeText(sourceLabel).slice(0, 120) : null,
+      createdBy ? sanitizeText(createdBy).slice(0, 64) : null
+    );
+  return getVideoClipById(safeId);
+}
+
+export function listVideoClips({ limit = 200, order = 'desc' } = {}) {
+  const conn = initLogsDb();
+  const safeLimit = Math.max(1, Math.min(1000, Number(limit) || 200));
+  const dir = order === 'asc' ? 'ASC' : 'DESC';
+  const rows = conn
+    .prepare(
+      `SELECT clip_id, filename, trigger_type, trigger_label, started_at_ms, ended_at_ms, timestamp_utc, duration_sec, width_px, height_px, fps, codec, raw_bytes, compressed_bytes, frame_count, is_simulated, source_label, created_by
+       FROM video_clips ORDER BY started_at_ms ${dir}, clip_id ${dir} LIMIT ?`
+    )
+    .all(safeLimit);
+  return rows.map(mapVideoClipRow);
+}
+
+export function getVideoClipById(clipId) {
+  if (!/^clp-[a-zA-Z0-9-]+$/.test(String(clipId || ''))) return null;
+  const conn = initLogsDb();
+  const r = conn
+    .prepare(
+      `SELECT clip_id, filename, trigger_type, trigger_label, started_at_ms, ended_at_ms, timestamp_utc, duration_sec, width_px, height_px, fps, codec, raw_bytes, compressed_bytes, frame_count, is_simulated, source_label, created_by
+       FROM video_clips WHERE clip_id = ? LIMIT 1`
+    )
+    .get(clipId);
+  return mapVideoClipRow(r);
+}
+
+export function deleteVideoClipRow(clipId) {
+  if (!/^clp-[a-zA-Z0-9-]+$/.test(String(clipId || ''))) return false;
+  const conn = initLogsDb();
+  const res = conn.prepare('DELETE FROM video_clips WHERE clip_id = ?').run(clipId);
+  return (res.changes ?? 0) > 0;
 }
 
 export function closeLogsDb() {

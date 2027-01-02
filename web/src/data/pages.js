@@ -2,6 +2,7 @@ import {
   LayoutDashboard,
   Gamepad2,
   Video,
+  Film,
   BrainCircuit,
   Radar,
   BatteryCharging,
@@ -51,6 +52,7 @@ export const NAV_GROUPS = [
     label: 'Camera and AI',
     pages: [
       { id: 'live-surveillance', title: 'Live Surveillance', icon: Video },
+      { id: 'video-clips', title: 'Video Clips', icon: Film },
       { id: 'ai-intelligence', title: 'AI Intelligence', icon: BrainCircuit },
     ],
   },

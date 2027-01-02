@@ -433,14 +433,28 @@
 
 ---
 
+## Video Recording with FFmpeg H.264 Compression (`#/video-clips`)
+
+| Check | Result | Proof |
+| --- | --- | --- |
+| FFmpeg `9.1` (`Gyan.FFmpeg`) installed via `winget`, auto-detected by `server/src/recordingService.js`, H.264 MP4 (`640×480`, `10 FPS`, `yuv420p`, `+faststart`) verified with `ffprobe` | PASS | `server/test/recordings.test.js`: `raw=2044308B -> mp4=34854B (98.3% saved)`, `640x480@10fps`, `10s`, `frames=92`; `ffprobe` confirmed `h264`, `640`, `480`, `10/1`. |
+| Event-only 10 s clips (AI detection trigger via `onDetectionEvent` + manual **Record 10 s Clip** button); continuous video never saved; temp MJPEG always deleted; zero videos in Git (`server/data/recordings/` + `.gitignore`) | PASS | `server/test/recordings.test.js` + `verify-clips-ui.mjs`; `.gitignore` ignores `server/data/`, `recordings/`, and `*.mp4`. |
+| Storage limit (`2048 MB` = `2 GB` default) and auto-delete (`7 days` default) configurable by Admin only (`403` for Operator/Viewer), automatic cleanup & oldest-first eviction, backup/restore included | PASS | `server/test/recordings.test.js` (unit test: expired + over-limit clips deleted from disk & SQLite; HTTP `403` for Operator write; bounds validation enforced). |
+| Role-protected playback (`HTTP 206` Range), download (`attachment`), delete (Admin only, `403` for Operator), Viewer blocked (`403`) until Admin enables `viewerAllowed` | PASS | `server/test/recordings.test.js` (`401` unauth, `403` Viewer → `200` when enabled, `206` Range `1024` bytes, `attachment`, Operator `DELETE` `403`, Admin `DELETE` `200`). |
+| Recording & AI failure never affect driving or Emergency Stop (`control.estop` accepted mid-recording; missing FFmpeg returns graceful `503`) | PASS | `server/test/recordings.test.js` (`estopReply.status === 'accepted'` while recording; missing FFmpeg `503` without crash). |
+| `Video Clips` page (`#/video-clips`) & `Live Surveillance` manual Record button verified in Edge (`1280×720` & `360×740`): `<video>` plays `640×480`, `10 s` MP4, shows before/after sizes & % saved, mobile cards, `>= 44 px` buttons, `16 px` inputs, `0` console errors | PASS | `verify-clips-ui.mjs`: `video={w:640,h:480,dur:10}`, `mob={sw:360,cw:360,shortBtns:[],smallInputs:[],visTables:0}`, `hasRecBtn=true`, `errors=[]`. |
+| Real laptop webcam (`ai/webcam_server.py`) + offline YOLO (`ai/detector.py`) end-to-end clip test | NOT TESTED | `ai/.venv` / OpenCV / Ultralytics are not installed yet on this laptop; tested end-to-end with `pretend-camera` (`640×480`, `10 FPS`) and `POST /api/ai/ingest`. |
+
+---
+
 ## Summary Totals
 
-Totals are counted strictly from every table row in **First Check**, **Phases 1–22**, **Telemetry Cadence**, **Design System Rollout**, **Mobile UI/UX, Performance & Vercel Optimization**, **Settings Page**, **Security & Users**, **About Page**, **Map & Navigation with Google Maps**, and **GPS Sources in Device Management** (verified programmatically via regex; excludes *Required Documents*):
+Totals are counted strictly from every table row in **First Check**, **Phases 1–22**, **Telemetry Cadence**, **Design System Rollout**, **Mobile UI/UX, Performance & Vercel Optimization**, **Settings Page**, **Security & Users**, **About Page**, **Map & Navigation with Google Maps**, **GPS Sources in Device Management**, and **Video Recording with FFmpeg H.264 Compression** (verified programmatically via regex; excludes *Required Documents*):
 
-- **PASS:** 126
+- **PASS:** 132
 - **FAIL:** 3 *(0 safety/code bugs: historical pre-Git history + superseded `PROTOCOL.md`/`PARTS.md` names)*
-- **NOT TESTED:** 67 *(19 real-hardware/live-external-API checks + 1 physical phone touch check + 1 HTTPS/WSS transport check + 1 team/hardware/device check + 45 UI sub-items/earlier checks not re-run)*
-- **Total checks:** 196
+- **NOT TESTED:** 68 *(real-hardware/live-external-API checks, physical phone touch check, HTTPS/WSS transport check, team/hardware/device check, laptop webcam + Python AI venv not yet installed, and earlier UI sub-items not re-run)*
+- **Total checks:** 203
 
 ### Remaining 3 FAIL Rows
 

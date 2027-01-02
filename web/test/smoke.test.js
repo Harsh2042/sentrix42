@@ -701,3 +701,27 @@ test('MobileBottomNav renders Drive, Camera, Map, Alerts, More with >=44px targe
   assert.match(css, /scroll-padding-top:\s*9rem;/);
   assert.match(css, /\.landscape-bottom-nav-btn[\s\S]*min-height:\s*44px;/);
 });
+
+test('VideoClipsPage is wired in App.jsx and pages.js, enforces mobile cards, shows before/after size, and avoids hardcoded hex colors', () => {
+  const app = fs.readFileSync(new URL('../src/App.jsx', import.meta.url), 'utf8');
+  const pages = fs.readFileSync(new URL('../src/data/pages.js', import.meta.url), 'utf8');
+  const vc = fs.readFileSync(new URL('../src/pages/VideoClipsPage.jsx', import.meta.url), 'utf8');
+  const ls = fs.readFileSync(new URL('../src/pages/LiveSurveillancePage.jsx', import.meta.url), 'utf8');
+
+  assert.match(pages, /id:\s*'video-clips',\s*title:\s*'Video Clips'/);
+  assert.match(app, /VideoClipsPage/);
+  assert.match(app, /activePage\.id === 'video-clips'/);
+  assert.match(vc, /Before Compression/);
+  assert.match(vc, /After Compression/);
+  assert.match(vc, /640×480/);
+  assert.match(vc, /10 FPS/);
+  assert.match(vc, /H\.264 MP4/);
+  assert.match(vc, /2048/);
+  assert.match(vc, /retentionDays/);
+  assert.match(vc, /<video/);
+  assert.match(vc, /\/api\/clips\/record/);
+  assert.match(vc, /\/api\/settings\/recording/);
+  assert.doesNotMatch(vc, /#[0-9a-fA-F]{3,8}\b/);
+  assert.match(ls, /Record 10 s Clip/);
+  assert.match(ls, /\/api\/clips\/record/);
+});

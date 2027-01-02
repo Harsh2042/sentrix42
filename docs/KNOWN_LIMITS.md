@@ -2,13 +2,12 @@
 
 This file lists what is **not built**, **not tested yet**, and **simulated** today. Nothing below should be presented as finished hardware capability during a demo.
 
-## 1. Not Built Yet (`4` Items)
+## 1. Not Built Yet (`3` Items)
 
 | Item | Why It Is Not Built | Brief Required? |
 | --- | --- | --- |
 | **ESP32 motor/sensor firmware** | First LED-only version (`firmware/`, `v0.1.0-esp32-led`, no motors) compiles cleanly with pinned PlatformIO dependencies (`espressif32 @ 6.10.0`, `ArduinoJson @ 7.2.1`, `WebSockets @ 2.6.1`), but is **NOT TESTED on a physical board**. Motor/sensor code waits for confirmed parts in [parts-list.md](parts-list.md) and [PIN_MAP.md](PIN_MAP.md). | **Yes** — required for real-hardware prototype. |
 | **Autonomous navigation & route planning** | Explicitly future scope; turned off in the UI and rejected by the server (`MODE_TRANSITION_DENIED`). | **No** — future scope only. |
-| **Video recording** | Waiting for the final camera choice and storage plan. | **No** — optional / conditional. |
 | **Remote firmware flashing (OTA upload)** | Excluded on purpose for safety; Device Management only records manual update notes. | **No** — excluded from first prototype. |
 
 ## 2. Not Tested Yet (`5` Items)
@@ -36,6 +35,7 @@ This file lists what is **not built**, **not tested yet**, and **simulated** tod
 - **External GPS API tokens:** Stored server-side only in gitignored `server/data/gps-sources.json` (`0o600`), shown masked (`••••xxxx`), excluded from logs/audits/settings backups, and never sent to the browser. External URLs are polled server-side only with strict `http`/`https`, public-IP DNS verification, redirect blocking (`3xx`), and `64 KiB` response limits.
 - **AI licence notice:** `yolo26n.pt` (Ultralytics) is **AGPL-3.0**. Check licensing before any closed-source or commercial use.
 - **Legacy webcam privacy shutter:** If a laptop camera shutter or OS privacy toggle is closed, `webcam_server.py` may stream a valid static grey frame (`0` errors, `10 fps`) because the driver returns a placeholder image.
+- **Compressed video clip recording (requires FFmpeg):** Only 10 s clips are recorded (on AI object detection or manual **Record 10 s Clip**), compressed on the laptop via FFmpeg to H.264 MP4 (`640×480`, `10 FPS`), stored locally under gitignored `server/data/recordings/` with default **2 GB** (`2048 MB`) limit and **7-day** auto-delete (both changeable by Admin). Recording runs separately from rover control and Emergency Stop. Continuous 24/7 recording is intentionally not performed, and static Vercel Demo Mode does not record clips.
 - **Legacy `VERIFY_REPORT.md` `3` old FAIL rows:** Historical pre-Git history, `PROTOCOL.md` (kept `messages.md`), and `PARTS.md` (kept `parts-list.md`) remain unchanged and documented in [FINAL_TEST.md](FINAL_TEST.md).
 
 ## Related Files

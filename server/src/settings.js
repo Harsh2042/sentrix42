@@ -276,6 +276,71 @@ export function saveAiSettings({ confidenceThreshold, alertsEnabled, username })
   return { ok: true, settings: next };
 }
 
+const DEFAULT_RECORDING_SETTINGS = {
+  maxStorageMb: 2048,
+  retentionDays: 7,
+  autoRecordOnDetection: true,
+  clipDurationSec: 10,
+  updatedAt: null,
+  updatedBy: null,
+};
+
+export function getRecordingSettings() {
+  const all = loadSettingsFile();
+  return {
+    ...DEFAULT_RECORDING_SETTINGS,
+    ...(all.recording || {}),
+  };
+}
+
+export function validateRecordingSettings(input = {}, base = getRecordingSettings()) {
+  const rawMax = input.maxStorageMb !== undefined ? input.maxStorageMb : base.maxStorageMb;
+  const rawDays = input.retentionDays !== undefined ? input.retentionDays : base.retentionDays;
+  const rawAuto =
+    input.autoRecordOnDetection !== undefined ? input.autoRecordOnDetection : base.autoRecordOnDetection;
+
+  const maxStorageMb = Number(rawMax);
+  if (!Number.isInteger(maxStorageMb) || maxStorageMb < 10 || maxStorageMb > 102400) {
+    return {
+      ok: false,
+      error: 'Storage limit must be an integer between 10 MB and 102400 MB (100 GB).',
+    };
+  }
+  const retentionDays = Number(rawDays);
+  if (!Number.isInteger(retentionDays) || retentionDays < 1 || retentionDays > 365) {
+    return {
+      ok: false,
+      error: 'Auto-delete retention must be an integer between 1 and 365 days.',
+    };
+  }
+  if (typeof rawAuto !== 'boolean') {
+    return { ok: false, error: 'autoRecordOnDetection must be true or false.' };
+  }
+  return {
+    ok: true,
+    values: {
+      maxStorageMb,
+      retentionDays,
+      autoRecordOnDetection: rawAuto,
+      clipDurationSec: 10,
+    },
+  };
+}
+
+export function saveRecordingSettings({ maxStorageMb, retentionDays, autoRecordOnDetection, username }) {
+  const check = validateRecordingSettings({ maxStorageMb, retentionDays, autoRecordOnDetection });
+  if (!check.ok) return check;
+  const all = loadSettingsFile();
+  const next = {
+    ...check.values,
+    updatedAt: new Date().toISOString(),
+    updatedBy: username || null,
+  };
+  all.recording = next;
+  writeSettingsFile(all);
+  return { ok: true, settings: next };
+}
+
 // ---------------------------------------------------------------------------
 // General, Control & Sensor settings (single source of truth in settings.json)
 // ---------------------------------------------------------------------------
@@ -516,6 +581,7 @@ export function getAllSettings() {
     logs: getLogRetentionSettings(),
     camera: getCameraSettings(),
     ai: getAiSettings(),
+    recording: getRecordingSettings(),
   };
 }
 
@@ -530,6 +596,7 @@ const ALLOWED_BACKUP_SECTIONS = new Set([
   'logs',
   'camera',
   'ai',
+  'recording',
 ]);
 
 export function buildSettingsBackup() {
@@ -576,6 +643,11 @@ export function buildSettingsBackup() {
       ai: {
         confidenceThreshold: s.ai.confidenceThreshold,
         alertsEnabled: Boolean(s.ai.alertsEnabled),
+      },
+      recording: {
+        maxStorageMb: s.recording.maxStorageMb,
+        retentionDays: s.recording.retentionDays,
+        autoRecordOnDetection: Boolean(s.recording.autoRecordOnDetection),
       },
     },
   };
@@ -709,6 +781,14 @@ export function restoreSettingsBackup(payload, username) {
       updatedBy: username || null,
     };
     applied.push('ai');
+  }
+  if (incoming.recording !== undefined) {
+    const rec = incoming.recording;
+    if (!rec || typeof rec !== 'object') return { ok: false, error: 'Invalid recording section.' };
+    const r = validateRecordingSettings(rec, getRecordingSettings());
+    if (!r.ok) return { ok: false, error: `recording: ${r.error}` };
+    nextAll.recording = { ...r.values, updatedAt: nowIso, updatedBy: username || null };
+    applied.push('recording');
   }
 
   if (applied.length === 0) {

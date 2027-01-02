@@ -11,7 +11,7 @@ All pages open inside the same web app at `http://localhost:5173/#/<page-id>` (o
 | Emergency Stop button | `web/src/components/TopBar.jsx`, `web/src/components/EmergencyBanner.jsx`, `web/src/components/ResetEmergencyModal.jsx`, `server/src/emergency.js` | **Admin, Operator, Viewer** can press; **Admin & Operator** can reset | Visible on every signed-in page. Fires `control.estop` on `pointerdown`; reset requires confirmation dialog. |
 | Change Password popup | `web/src/components/ChangePasswordModal.jsx`, `server/src/auth.js` | All signed-in roles (own password only) | Calls `POST /api/auth/change-password`. |
 
-## All 19 Application Pages
+## All 20 Application Pages
 
 *(Access column reflects server-enforced rules — not just hidden buttons.)*
 
@@ -26,7 +26,8 @@ All pages open inside the same web app at `http://localhost:5173/#/<page-id>` (o
 | Monitor | Motor Management | `#/motor-management` | `web/src/pages/MotorManagementPage.jsx` | WS `telemetry.motors`, `/api/settings/motors` | View + edit limits | View only | View only |
 | Monitor | System Health | `#/system-health` | `web/src/pages/SystemHealthPage.jsx` | WS `telemetry.system`, `/api/system/restart`, `/api/sim/*` | View + safe restart + Admin sim faults | View only | View only |
 | Monitor | Network | `#/network` | `web/src/pages/NetworkPage.jsx` | WS `telemetry.network`, WS `system.ping` | View + ping test | View + ping test | View + ping test |
-| Camera & AI | Live Surveillance | `#/live-surveillance` | `web/src/pages/LiveSurveillancePage.jsx` | `/api/camera/stream`, `/snapshot`, `/status`, `/api/settings/camera`, `cameraProxy.js` | View + snapshot + camera settings | View + snapshot | View only if Admin enabled Viewer camera (no snapshot) |
+| Camera & AI | Live Surveillance | `#/live-surveillance` | `web/src/pages/LiveSurveillancePage.jsx` | `/api/camera/stream`, `/snapshot`, `/status`, `/api/settings/camera`, `/api/clips/record`, `cameraProxy.js` | View + snapshot + record 10 s clip + camera settings | View + snapshot + record 10 s clip | View only if Admin enabled Viewer camera (no snapshot/record) |
+| Camera & AI | Video Clips | `#/video-clips` | `web/src/pages/VideoClipsPage.jsx` | `/api/clips`, `/api/clips/status`, `/api/clips/record`, `/api/clips/:id/video`, `/download`, `DELETE`, `/api/settings/recording`, `recordingService.js` | View + play + download + record + delete + storage/retention limits | View + play + download + record | Play/download only if Admin enabled Viewer camera (`403` otherwise; no record/delete/settings) |
 | Camera & AI | AI Intelligence | `#/ai-intelligence` | `web/src/pages/AiIntelligencePage.jsx` | `/api/ai/status`, `/events`, `/frame`, `/api/settings/ai`, `aiService.js` | View + history + edit AI settings | View + history | View + history |
 | Records | Alerts | `#/alerts` | `web/src/pages/AlertsPage.jsx` | WS `telemetry.alerts`, `/api/alerts`, `alerts.js` | View + ack + resolve | View + ack + resolve | View only |
 | Records | Mission Sessions | `#/mission-sessions` | `web/src/pages/MissionSessionsPage.jsx` | `/api/missions`, `/api/missions/start`, `missions.js` | Start, pause, resume, end, CSV export | Start, pause, resume, end, CSV export | Read-only (no start/export) |

@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Camera,
+  CircleDot,
+  Film,
   Maximize2,
   Minimize2,
   Play,
@@ -113,7 +115,7 @@ function MetricCard({ label, value, subtext = null, lastUpdatedText = 'Unknown' 
   );
 }
 
-export function LiveSurveillancePage({ page, headingRef }) {
+export function LiveSurveillancePage({ page, headingRef, onNavigate }) {
   const Icon = page.icon;
   const { user } = useAuth();
   const isAdmin = user?.role === 'Admin';
@@ -137,6 +139,9 @@ export function LiveSurveillancePage({ page, headingRef }) {
 
   const [snapshotBusy, setSnapshotBusy] = useState(false);
   const [snapshotMsg, setSnapshotMsg] = useState(null);
+  const [recordBusy, setRecordBusy] = useState(false);
+  const [recordStatus, setRecordStatus] = useState(null);
+  const [recordMsg, setRecordMsg] = useState(null);
 
   const [draftUrl, setDraftUrl] = useState('');
   const [draftViewerAllowed, setDraftViewerAllowed] = useState(false);
@@ -214,6 +219,48 @@ export function LiveSurveillancePage({ page, headingRef }) {
     const timer = setInterval(fetchStatus, 1000);
     return () => clearInterval(timer);
   }, [camSettings, viewerBlocked, fetchStatus]);
+
+  const fetchRecordStatus = useCallback(async () => {
+    if (IS_DEMO_MODE || !camSettings || viewerBlocked) return;
+    try {
+      const res = await fetch('/api/clips/status', { cache: 'no-store' });
+      if (!res.ok) return;
+      const data = await res.json().catch(() => null);
+      if (data) setRecordStatus(data);
+    } catch {
+      // Recording failures must never disturb live viewing or driving.
+    }
+  }, [camSettings, viewerBlocked]);
+
+  useEffect(() => {
+    if (IS_DEMO_MODE || !camSettings || viewerBlocked) return undefined;
+    fetchRecordStatus();
+    const timer = setInterval(fetchRecordStatus, 2000);
+    return () => clearInterval(timer);
+  }, [camSettings, viewerBlocked, fetchRecordStatus]);
+
+  const handleRecordClip = async () => {
+    if (!canSnapshot || IS_DEMO_MODE) return;
+    setRecordBusy(true);
+    setRecordMsg(null);
+    try {
+      const res = await fetch('/api/clips/record', { method: 'POST' });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setRecordMsg({ ok: false, text: data.error || `Could not start recording (HTTP ${res.status}).` });
+        return;
+      }
+      setRecordMsg({
+        ok: true,
+        text: `Recording ${data.durationSec || 10} s clip (${data.clipId}). Compresses to H.264 MP4 (640×480, 10 FPS).`,
+      });
+      fetchRecordStatus();
+    } catch {
+      setRecordMsg({ ok: false, text: 'Could not reach server to start recording.' });
+    } finally {
+      setRecordBusy(false);
+    }
+  };
 
   useEffect(() => {
     function onFsChange() {
@@ -622,28 +669,67 @@ export function LiveSurveillancePage({ page, headingRef }) {
               </button>
 
               {canSnapshot && (
+                <>
+                  <button
+                    type="button"
+                    onClick={handleSnapshot}
+                    disabled={
+                      snapshotBusy ||
+                      !configured ||
+                      effectiveState === 'offline' ||
+                      effectiveState === 'error' ||
+                      effectiveState === 'unavailable' ||
+                      (IS_DEMO_MODE && !streamActive)
+                    }
+                    className="sx-btn-primary inline-flex min-h-11 items-center gap-2 cursor-pointer"
+                  >
+                    <Camera className="h-4 w-4" aria-hidden="true" />
+                    {snapshotBusy ? 'Saving...' : 'Snapshot'}
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={handleRecordClip}
+                    disabled={
+                      IS_DEMO_MODE ||
+                      recordBusy ||
+                      !configured ||
+                      !recordStatus?.ffmpegAvailable ||
+                      recordStatus?.state === 'recording' ||
+                      recordStatus?.state === 'compressing' ||
+                      effectiveState === 'offline' ||
+                      effectiveState === 'error' ||
+                      effectiveState === 'unavailable'
+                    }
+                    className="sx-btn-secondary inline-flex min-h-11 items-center gap-2 cursor-pointer"
+                  >
+                    <CircleDot className="h-4 w-4 text-accent" aria-hidden="true" />
+                    {recordStatus?.state === 'recording'
+                      ? 'Recording...'
+                      : recordStatus?.state === 'compressing'
+                        ? 'Compressing...'
+                        : recordBusy
+                          ? 'Starting...'
+                          : 'Record 10 s Clip'}
+                  </button>
+                </>
+              )}
+
+              {onNavigate && (
                 <button
                   type="button"
-                  onClick={handleSnapshot}
-                  disabled={
-                    snapshotBusy ||
-                    !configured ||
-                    effectiveState === 'offline' ||
-                    effectiveState === 'error' ||
-                    effectiveState === 'unavailable' ||
-                    (IS_DEMO_MODE && !streamActive)
-                  }
-                  className="sx-btn-primary inline-flex min-h-11 items-center gap-2 cursor-pointer"
+                  onClick={() => onNavigate('video-clips')}
+                  className="sx-btn-secondary inline-flex min-h-11 items-center gap-2 cursor-pointer"
                 >
-                  <Camera className="h-4 w-4" aria-hidden="true" />
-                  {snapshotBusy ? 'Saving...' : 'Snapshot'}
+                  <Film className="h-4 w-4" aria-hidden="true" />
+                  Video Clips
                 </button>
               )}
             </div>
 
             {!canSnapshot && (
               <p className="text-[12px] text-ink-muted">
-                Saving snapshots is allowed for Operator and Admin accounts only.
+                Saving snapshots and recording clips are allowed for Operator and Admin accounts only.
               </p>
             )}
 
@@ -657,6 +743,25 @@ export function LiveSurveillancePage({ page, headingRef }) {
                 }`}
               >
                 {snapshotMsg.text}
+              </p>
+            )}
+
+            {recordMsg && (
+              <p
+                role={recordMsg.ok ? 'status' : 'alert'}
+                className={`rounded-[12px] border px-4 py-2 text-[14px] ${
+                  recordMsg.ok
+                    ? 'border-border bg-canvas text-ink'
+                    : 'border-error-border bg-error-bg text-error-ink'
+                }`}
+              >
+                {recordMsg.text}
+              </p>
+            )}
+
+            {!IS_DEMO_MODE && recordStatus && !recordStatus.ffmpegAvailable && canSnapshot && (
+              <p className="text-[12px] text-stale-ink">
+                Recording unavailable: FFmpeg is not installed on the server. Live viewing and driving are unaffected.
               </p>
             )}
           </section>
@@ -823,9 +928,9 @@ export function LiveSurveillancePage({ page, headingRef }) {
       )}
 
       <aside className="sx-card-purple p-4 text-[14px] text-ink">
-        <p className="sx-section-label">Note</p>
+        <p className="sx-section-label">Clip Recording</p>
         <p className="mt-1">
-          Video recording is not built yet and waits for the final camera choice.
+          Only 10 s clips are saved (on AI object detection or manual Record), compressed on the laptop to H.264 MP4 (640×480, 10 FPS). Open Video Clips to play, download, delete, or adjust storage limits.
         </p>
       </aside>
     </div>
